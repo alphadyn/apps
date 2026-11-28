@@ -19,6 +19,9 @@ export function toKg(value, unit) {
   if (!["kg", "lb"].includes(unit) || !Number.isFinite(value) || value <= 0 || value > 2000) {
     throw new Error("Enter a weight greater than zero and no more than 2,000.");
   }
+  if (unit === "lb" && !Number.isInteger(value)) {
+    throw new Error("Enter a whole number of pounds.");
+  }
   return unit === "lb" ? value * 0.45359237 : value;
 }
 

@@ -15,7 +15,7 @@ Add measurements for today or earlier dates. Every measurement is preserved, and
 
 Choose all time, the last 30/90 calendar days including today, or an inclusive custom date range. The chart, summary cards, check-in table, and chart exports all use the applied range. An empty boundary is unbounded. The latest average and change refer to that selected period, not necessarily today.
 
-Changing display units also changes the unit for new entries. Existing measurements retain their original precision in kilograms and are converted for display, never reinterpreted. An unsaved weight input is cleared when changing units to prevent mislabeling it.
+Changing display units also changes the unit for new entries. New pounds entries must be whole numbers; kilogram entries can include decimals. Existing measurements retain their original precision in kilograms and are converted for display, never reinterpreted. An unsaved weight input is cleared when changing units to prevent mislabeling it.
 
 ## JSON persistence, backups, and exports
 

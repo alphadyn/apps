@@ -1,6 +1,6 @@
 import { STORAGE_KEY, today, validDate, toKg, fromKg, validateData, dailyAverages,
   DecryptionError, derivePasswordMaterial, deriveKeyFromMaterial, encryptData, unlockData,
-  unlockDataWithKey, unlockDataWithMaterial, chartSvg } from "./model.js";
+  unlockDataWithKey, unlockDataWithMaterial, chartSvg } from "./model.js?v=2";
 import { JournalServer } from "./server.js?v=3";
 import { supabaseConfig } from "./supabase-config.js?v=3";
 
@@ -182,6 +182,13 @@ function render() {
   const entries = filteredEntries();
   $("#greeting").textContent = `Your journal, ${data.name}.`;
   $("#weight-unit").textContent = data.unit;
+  const weight = $("#weight");
+  weight.min = data.unit === "lb" ? "1" : "0.01";
+  weight.step = data.unit === "lb" ? "1" : "any";
+  weight.inputMode = data.unit === "lb" ? "numeric" : "decimal";
+  weight.placeholder = data.unit === "lb" ? "0" : "0.0";
+  $("#weight-hint").textContent = data.unit === "lb"
+    ? "Enter a whole number of pounds." : "Enter your weight in kilograms.";
   $("#latest").textContent = days.length ? formatWeight(days.at(-1).weight) : "—";
   $("#latest-date").textContent = days.length ? days.at(-1).date : "No check-ins in this period";
   const change = days.length > 1 ? days.at(-1).weight - days[0].weight : null;

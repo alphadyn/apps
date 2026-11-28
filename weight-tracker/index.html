@@ -24,8 +24,8 @@
   <meta name="twitter:image" content="https://alphadyn.github.io/apps/weight-tracker/social-preview.png?v=1">
   <meta name="twitter:image:alt" content="Weight Tracker with a decreasing-trend logo, a daily average chart, and the words Small steps. A clearer picture.">
   <link rel="icon" href="icon.svg?v=2" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=6">
-  <script type="module" src="app.js?v=7"></script>
+  <link rel="stylesheet" href="styles.css?v=7">
+  <script type="module" src="app.js?v=8"></script>
 </head>
 <body>
   <header class="header">
@@ -76,11 +76,6 @@
         <div><span class="eyebrow">THE BIG PICTURE</span><h1 id="greeting"></h1><p>One check-in at a time. Every day tells part of your story.</p></div>
         <div class="welcome-actions"><button id="edit-profile" type="button">Edit profile</button><label class="unit-control">Display unit<select id="display-unit"><option value="lb">Pounds (lb)</option><option value="kg">Kilograms (kg)</option></select></label></div>
       </section>
-      <section class="stats" aria-label="Weight summary for selected dates">
-        <article class="card stat"><span>Latest daily average</span><strong id="latest">—</strong><small id="latest-date">No check-ins yet</small></article>
-        <article class="card stat"><span>Change in this period</span><strong id="change">—</strong><small>Last daily mean minus first</small></article>
-        <article class="card stat"><span>Days checked in</span><strong id="day-count">0</strong><small id="entry-count">0 measurements in this period</small></article>
-      </section>
       <div class="workspace">
         <section class="card chart-card" aria-labelledby="chart-title">
           <div class="section-heading"><div><span class="eyebrow">YOUR JOURNEY</span><h2 id="chart-title">Weight over time</h2></div><span class="pill"><span aria-hidden="true">●</span> Daily mean</span></div>
@@ -99,12 +94,18 @@
           <span class="eyebrow">A MOMENT FOR YOU</span><h2>Daily check-in</h2><p>Record a measurement.<br>Let the bigger picture unfold.</p>
           <form id="entry-form">
             <label>Date<input id="entry-date" type="date" min="1900-01-01" required></label>
-            <label id="weight-label">Weight<span class="weight-input"><input id="weight" type="number" min="0.01" max="2000" step="any" inputmode="decimal" placeholder="0.0" required><span id="weight-unit">lb</span></span></label>
+            <label id="weight-label">Weight<span class="weight-input"><input id="weight" type="number" min="1" max="2000" step="1" inputmode="numeric" placeholder="0" aria-describedby="weight-hint" required><span id="weight-unit">lb</span></span></label>
+            <p id="weight-hint" class="hint">Enter a whole number of pounds.</p>
             <button class="primary wide" type="submit">Save check-in <span aria-hidden="true">+</span></button>
           </form>
           <div class="save-note"><span aria-hidden="true">◈</span><div>Just for you.<small>Encrypted in this browser and saved to your account.</small></div></div>
         </aside>
       </div>
+      <section class="stats" aria-label="Weight summary for selected dates">
+        <article class="card stat"><span>Latest daily average</span><strong id="latest">—</strong><small id="latest-date">No check-ins yet</small></article>
+        <article class="card stat"><span>Change in this period</span><strong id="change">—</strong><small>Last daily mean minus first</small></article>
+        <article class="card stat"><span>Days checked in</span><strong id="day-count">0</strong><small id="entry-count">0 measurements in this period</small></article>
+      </section>
       <section class="card history" aria-labelledby="history-title">
         <div class="section-heading"><div><span class="eyebrow">THE DAILY DETAILS</span><h2 id="history-title">Your check-ins</h2></div><span id="history-count" class="pill">All measurements</span></div>
         <p class="hint">Showing the selected date range. Remove an incorrect measurement and add a corrected check-in.</p>

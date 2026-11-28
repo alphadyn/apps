@@ -43,6 +43,16 @@ check("daily means preserve measurements, convert units, and filter inclusive ca
   ]) assert.throws(() => validateData(invalid));
 });
 
+check("new pound measurements must be whole numbers while kilograms may be fractional", () => {
+  assert.equal(toKg(1, "lb"), 0.45359237);
+  assert.equal(toKg(2000, "lb"), 2000 * 0.45359237);
+  for (const value of [0.5, 1.01, 180.5, 1999.99]) {
+    assert.throws(() => toKg(value, "lb"), /whole number of pounds/);
+  }
+  assert.equal(toKg(80.5, "kg"), 80.5);
+  assert.deepEqual(validateData({ ...journal, unit: "lb" }), { ...journal, unit: "lb" });
+});
+
 check("encrypted JSON round-trips and server storage handles authentication and conflicts", async () => {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const key = await deriveKey("correct-password", salt);

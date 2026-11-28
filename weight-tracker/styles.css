@@ -31,7 +31,7 @@ p { color: var(--muted); }
 label { display: block; font-size: 12px; color: #5d6b61; font-weight: 600; }
 input, select { display: block; width: 100%; margin-top: 7px; background: #fff; border: 1px solid #dfe5dc; border-radius: 8px; padding: 11px 12px; color: var(--ink); min-width: 0; }
 .unit-control { min-width: 145px; }
-.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-bottom: 26px; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 26px; }
 .stat { padding: 23px 25px; }
 .stat > span { font-size: 12px; color: var(--muted); }
 .stat strong { display: block; font-size: 33px; line-height: 1.4; font-weight: 600; letter-spacing: -1px; margin: 7px 0; }

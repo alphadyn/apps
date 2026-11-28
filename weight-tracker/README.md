@@ -61,7 +61,7 @@ node --test weight-tracker/model.test.js
 
 ## Link preview
 
-The page provides static Open Graph and Twitter metadata with a 1200 x 630 PNG preview, so sharing crawlers do not need JavaScript or access to a journal. The chart artwork is illustrative and contains no user data. Regenerate the committed image after changing its artwork or the logo:
+The page provides static Open Graph and Twitter metadata with a 1200 x 630 PNG preview, so sharing crawlers do not need JavaScript or access to a journal. The dashboard artwork is illustrative and contains no user data. Regenerate the committed image after changing its artwork or the logo:
 
 ```bash
 python3 weight-tracker/generate_social_preview.py

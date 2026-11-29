@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#31765a">
   <meta name="description" content="A private daily weight journal with daily averages, date filters, and encrypted JSON backups.">
   <title>Weight Tracker · Alphadyn</title>
@@ -24,7 +24,7 @@
   <meta name="twitter:image" content="https://alphadyn.github.io/apps/weight-tracker/social-preview.png?v=2">
   <meta name="twitter:image:alt" content="Weight Tracker preview with an illustrative daily average chart, check-in form, and summary cards.">
   <link rel="icon" href="icon.svg?v=2" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=8">
+  <link rel="stylesheet" href="styles.css?v=9">
   <script type="module" src="app.js?v=11"></script>
 </head>
 <body>
@@ -109,7 +109,7 @@
       <section class="card history" aria-labelledby="history-title">
         <div class="section-heading"><div><span class="eyebrow">THE DAILY DETAILS</span><h2 id="history-title">Your check-ins</h2></div><span id="history-count" class="pill">All measurements</span></div>
         <p class="hint">Showing the selected date range. Remove an incorrect measurement and add a corrected check-in.</p>
-        <div class="table-scroll"><table><thead><tr><th>Date</th><th>Weight</th><th>Daily average</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody id="history-body"></tbody></table></div>
+        <div class="table-scroll" role="region" aria-label="Check-in history table" tabindex="0"><table><thead><tr><th>Date</th><th>Weight</th><th>Daily average</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody id="history-body"></tbody></table></div>
         <p id="history-empty" class="empty">Your first check-in is a fresh start. Add it above.</p>
         <button id="show-more" hidden>Show more check-ins</button>
       </section>

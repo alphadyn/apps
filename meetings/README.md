@@ -80,7 +80,6 @@ windows, or devices.
 - `styles.css` — layout and visual styling
 - `crypto.js` — shared secret generation, key derivation, and authenticated encryption
 - `media-worker.js` — encoded audio/video frame encryption and decryption
-- `tests/` — dependency-free browser regression tests; open `/tests/` on the local server
 
 ## Encryption
 - **Secret and keys**: `crypto.getRandomValues` generates a 32-byte secret encoded as 43

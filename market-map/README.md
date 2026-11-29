@@ -53,8 +53,8 @@ Preview support depends on the messaging client (plain SMS itself does not carry
 ## Validation
 
 ```bash
-node --test market-map/model.test.js
-python3 -m unittest discover -s market-map -p 'test_*.py'
+cd ..
+./run_tests.sh
 ```
 
-Tests cover constituent coverage, multi-class grouping, missing values, continuous signed colors, financial formatting, and 503-tile area conservation, bounds, and non-overlap across desktop, mobile, landscape, and unit-square layouts.
+Run the repository-wide suite from the repository root.

@@ -82,12 +82,12 @@ python3 -m http.server 8000
 Open <http://localhost:8000>. The builder uses only Python's standard library.
 The generated `news.json` is ignored by Git and is regenerated during deployment.
 
-Snapshot and browser-script regression tests run during deployment. To run them
-locally (the browser-script tests require Node.js 18 or newer):
+The repository-wide test suite runs during deployment. To run it locally from
+the repository root (requires Node.js 22 or newer):
 
 ```sh
-python3 -m unittest discover -s . -p test_build_data.py
-node --test app.test.js
+python3 -m pip install -r requirements-dev.txt
+./run_tests.sh
 ```
 
 ## Local Flask requirements

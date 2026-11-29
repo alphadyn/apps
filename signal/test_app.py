@@ -15,7 +15,7 @@ format_capture_json = _app.format_capture_json
 save_news_json = _app.save_news_json
 
 
-def test_web_home_and_capture_status_routes():
+def check_web_home_and_capture_status_routes():
     client = app.test_client()
 
     page = client.get("/")
@@ -85,6 +85,7 @@ def check_save_news_json_creates_parent_and_writes_text_file(tmp_path):
 
 
 def test_news_capture_and_persistence(tmp_path):
+    check_web_home_and_capture_status_routes()
     check_extract_news_items_normalizes_links_and_deduplicates()
     check_format_capture_json_is_structured_and_preserves_unicode()
     check_save_news_json_creates_parent_and_writes_text_file(tmp_path)

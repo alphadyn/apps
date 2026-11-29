@@ -101,29 +101,12 @@ This repo includes automated tests for application utilities and generated pages
 
 ```bash
 python3 -m pip install -r requirements-dev.txt
-python3 -m pytest
-```
-
-A convenience wrapper is also included:
-
-```bash
 ./run_tests.sh
 ```
 
+The wrapper runs the complete Python and Node.js suite and enforces a repository-wide maximum of 10 tests, counting both runtimes together, with no more than two tests per top-level project. Node.js 22 or newer is required. Related checks can be grouped within a test; Python parametrized tests are not supported by this limit. Timing-sensitive browser/WebRTC integration tests are excluded.
+
 The pytest configuration is defined in [pytest.ini](pytest.ini).
-
-The wrapper enforces at most two tests per top-level project directory, counting Python and JavaScript tests together. Related checks can be grouped within a test; Python parametrized tests are not supported by this limit. Browser-only tests, such as Meetings' two regression groups, must also respect the limit.
-
-Signal, Pulse, Daily Brief, and Market Insights also have focused regression tests (JavaScript tests require Node.js 18 or newer):
-
-```bash
-python3 -m unittest discover -s signal -p test_build_data.py
-python3 -m unittest discover -s pulse -p 'test_*.py'
-python3 -m unittest discover -s market-insights -p test_build_data.py
-python3 -m unittest discover -s market-insights -p test_build_share_pages.py
-node --test signal/app.test.js market-insights/ranking.test.js market-insights/history.test.js
-node --test daily-brief/api.test.js
-```
 
 ## GitHub Pages updates
 

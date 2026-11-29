@@ -40,7 +40,7 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v6
 
-      - name: Run test suite
+      - name: Install test dependencies and run suite
         run: |
           python3 -m pip install --disable-pip-version-check -r requirements-dev.txt
           ./run_tests.sh
@@ -48,8 +48,6 @@ jobs:
       - name: Test and build Market Insights snapshot
         run: |
           python3 -m pip install --disable-pip-version-check -r market-insights/requirements-build.txt
-          python3 -m unittest discover -s fund-map -p 'test_*.py'
-          python3 -m unittest discover -s market-map -p 'test_*.py'
           python3 market-insights/build_data.py
           python3 fund-map/build_assets.py
           python3 fund-map/build_holdings.py

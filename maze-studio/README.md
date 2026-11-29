@@ -80,5 +80,4 @@ To regenerate it and validate the metadata and image (requires Pillow):
 
 ```bash
 python3 maze-studio/generate_social_preview.py
-python3 -m unittest discover -s maze-studio -p 'test_social_preview.py'
 ```

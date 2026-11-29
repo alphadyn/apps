@@ -70,10 +70,9 @@ python3 build_share_pages.py
 | [history.js](history.js), [detail.js](detail.js) | Range math and chart helpers; the security detail view |
 | [quotes.js](quotes.js), [../api/market-quotes.js](../api/market-quotes.js) | Automatic quote polling, valuation updates, and the Vercel Yahoo Finance proxy |
 | [share-preview.html](share-preview.html) | Mobile Messages / SMS link preview mockup |
-| [build_share_pages.py](build_share_pages.py), [test_build_share_pages.py](test_build_share_pages.py) | Builds static crawler-readable preview pages for the current constituent list |
+| [build_share_pages.py](build_share_pages.py) | Builds static crawler-readable preview pages for the current constituent list |
 | [generate_social_preview.py](generate_social_preview.py) | Renders `social-preview.png` and `apple-touch-icon.png` |
 | [build_data.py](build_data.py) | Builds `data.json` and `history/*.json` from public sources |
-| [ranking.test.js](ranking.test.js), [history.test.js](history.test.js), [test_build_data.py](test_build_data.py) | Unit tests |
 
 ## Data and methodology
 
@@ -115,12 +114,12 @@ python3 build_data.py          # refresh data.json and history/ (~3–4 minutes;
 python3 -m http.server 8000    # then open http://localhost:8000
 ```
 
-## Test
+## Repository tests
 
 ```bash
-python3 -m unittest discover -s . -p test_build_data.py
-python3 -m unittest discover -s . -p test_build_share_pages.py
-node --test *.test.js
+cd ..
+python3 -m pip install -r requirements-dev.txt
+./run_tests.sh
 ```
 
 ## Limitations

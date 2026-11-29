@@ -27,6 +27,7 @@ def test_build_generates_experience_specific_page_and_cover(tmp_path):
     assert f'<meta property="og:image" content="{IMAGE_URL}">' in page
     assert f'location.replace("{previews.APP_URL}?experience={EXPERIENCE_ID}")' in page
     assert '<script>alert(1)' not in page
+    check_private_and_invalid_experiences(tmp_path / 'edge_cases')
 
 
 def check_build_skips_private_experiences_and_removes_stale_pages(tmp_path):
@@ -56,10 +57,10 @@ def check_invalid_experience_id_does_not_replace_existing_pages(tmp_path):
     assert (output / EXPERIENCE_ID / 'index.html').exists()
 
 
-def test_private_and_invalid_experiences(tmp_path):
+def check_private_and_invalid_experiences(tmp_path):
     private_path = tmp_path / 'private'
     invalid_path = tmp_path / 'invalid'
-    private_path.mkdir()
+    private_path.mkdir(parents=True)
     invalid_path.mkdir()
     check_build_skips_private_experiences_and_removes_stale_pages(private_path)
     check_invalid_experience_id_does_not_replace_existing_pages(invalid_path)

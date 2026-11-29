@@ -46,12 +46,6 @@ Run the repository-wide test suite from the project root:
 ./run_tests.sh
 ```
 
-Run the focused catalog tests without installing dependencies:
-
-```bash
-python3 -m unittest scripts.test_photo_gallery
-```
-
 ## Refresh the catalog
 
 From the project root, run:

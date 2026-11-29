@@ -31,15 +31,20 @@ for directory, dirs, files in os.walk('.'):
 excess = {project: count for project, count in counts.items() if count > 2}
 if excess:
     raise SystemExit('Projects exceed two tests: ' + ', '.join(f'{project} ({count})' for project, count in sorted(excess.items())))
-print('Tests per project: ' + ', '.join(f'{project} {count}/2' for project, count in sorted(counts.items())))
+total = sum(counts.values())
+if total > 10:
+    raise SystemExit(f'Repository has {total} tests; the maximum is 10')
+print(f'Total tests: {total}/10 (' + ', '.join(f'{project} {count}/2' for project, count in sorted(counts.items())) + ')')
 PY
 
-python3 -m pip install -r requirements-dev.txt
+if ! command -v node >/dev/null 2>&1; then
+  echo 'Node.js is required to run the complete test suite' >&2
+  exit 1
+fi
+
 python3 -m pytest "$@"
 
-if command -v node >/dev/null 2>&1; then
-  node --test \
-    daily-brief/api.test.js \
-    forma/project.test.js \
-    weight-tracker/model.test.js
-fi
+node --test \
+  daily-brief/api.test.js \
+  forma/project.test.js \
+  weight-tracker/model.test.js

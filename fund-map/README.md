@@ -29,6 +29,6 @@ Share <https://alphadyn.github.io/apps/fund-map/>. Static Open Graph and Twitter
 ## Validation
 
 ```bash
-node --test fund-map/model.test.js market-map/model.test.js
-python3 -m unittest discover -s fund-map -p 'test_*.py'
+cd ..
+./run_tests.sh
 ```

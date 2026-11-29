@@ -12,9 +12,7 @@ App header brand and icon controls are app-specific: some reload or return to an
 
 Deployment configuration and host-specific setup are documented in [DEPLOYMENT.md](DEPLOYMENT.md).
 
-## Featured projects
-
-The landing page's Top apps section highlights these projects:
+## Top apps
 
 1. [Market Map](market-map/) — See the S&P 500 in one market-cap-weighted treemap, colored by implied DCF upside and downside
 2. [Fund Map](fund-map/) — Explore index funds and ETFs sized by reported net assets, with illustrative S&P 500 DCF proxy estimates

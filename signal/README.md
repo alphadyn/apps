@@ -83,7 +83,7 @@ Open <http://localhost:8000>. The builder uses only Python's standard library.
 The generated `news.json` is ignored by Git and is regenerated during deployment.
 
 The repository-wide test suite runs during deployment. To run it locally from
-the repository root (requires Node.js 22 or newer):
+the repository root:
 
 ```sh
 python3 -m pip install -r requirements-dev.txt

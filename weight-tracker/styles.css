@@ -10,6 +10,7 @@ button:disabled { opacity: .5; cursor: wait; }
 @media (hover: hover) and (pointer: fine) {
   button:hover { border-color: var(--green); background: #f0f5ee; }
   a:not(.brand):hover { text-decoration: underline; }
+  .primary:hover { background: #255f47; color: white; }
 }
 a { color: var(--green); text-decoration: none; }
 :focus-visible { outline: 3px solid #b1cb80; outline-offset: 3px; }
@@ -66,7 +67,6 @@ form label { margin-bottom: 18px; }
 .weight-input input { padding-right: 42px; font-size: 25px; font-weight: 500; }
 .weight-input > span { position: absolute; right: 14px; top: 18px; font-size: 14px; color: var(--muted); }
 .primary { background: var(--green); color: white; border-color: var(--green); }
-.primary:hover { background: #255f47; color: white; }
 .wide { width: 100%; display: flex; justify-content: space-between; align-items: center; }
 .save-note { margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--line); display: flex; gap: 12px; color: #719069; font-size: 12px; }
 .save-note small { display: block; font-size: 10px; color: var(--muted); margin-top: 2px; }

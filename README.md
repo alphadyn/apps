@@ -97,14 +97,14 @@ Signal runs as a local web app. After starting it, open <http://127.0.0.1:5000> 
 
 ## Testing
 
-This repo includes automated tests for application utilities and generated pages. Install the dev dependencies and run the suite:
+This repo includes a small Python test suite for application utilities and generated pages. Install the dev dependencies and run the suite:
 
 ```bash
 python3 -m pip install -r requirements-dev.txt
 ./run_tests.sh
 ```
 
-The wrapper runs the complete Python and Node.js suite and enforces a repository-wide maximum of 10 tests, counting both runtimes together, with no more than two tests per top-level project. Node.js 22 or newer is required. Related checks can be grouped within a test; Python parametrized tests are not supported by this limit. Timing-sensitive browser/WebRTC integration tests are excluded.
+The wrapper runs the Python suite and enforces a repository-wide maximum of 10 tests, with no more than two tests per top-level project. Related checks can be grouped within a test; Python parametrized tests are not supported by this limit.
 
 The pytest configuration is defined in [pytest.ini](pytest.ini).
 

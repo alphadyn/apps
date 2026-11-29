@@ -186,10 +186,6 @@ The Forma logo reloads the locally saved workspace. No accounts or backend are r
 
 This is a conceptual planning tool, **not construction or permit documentation**. Wall thickness, openings, furniture, and site landscaping are illustrative. Specified openings are checked for span, height, references, and mutual overlap, but the app does not check building regulations, structural safety, accessibility, circulation, general room collisions, or staircase compliance. Floor area is the sum of room outlines across all floors, including terraces and stairs; overlapping areas count separately. Work with licensed professionals before construction.
 
-## Validation
+## Preview
 
-```sh
-node --test forma/project.test.js
-```
-
-The tests cover all space types, totals, room placement, edits, saved-design file validation, legacy import, lot validation, union footprint area, exterior wall detection, orbit projection and angle limits, surface ordering, and both 3D renderers from every viewing quadrant. Space-edit tests cover expansion and contraction, perpendicular wall movement, corner reshaping, shared and partial-wall junctions, invalid edits, opening constraints, and serialization. Opening-edit tests cover movement and resizing on every wall, fixed opposite endpoints, width and wall limits, shared-wall collisions, unit-aware controls, and saved-design round trips. Sample tests check exact metrics, lot fit, non-overlapping rooms, supported upper-floor rooms, aligned stairs, fresh-copy isolation, project round trips, and preview rendering. Architecture tests cover specification validation, shared-wall overlaps, host geometry, saved features, full-perimeter rooftop railings, boundary fences, gate cutouts, and fence visibility from every quadrant. UI can be previewed with the repository's **Preview apps portfolio** VS Code task.
+Preview the UI with the repository's **Preview apps portfolio** VS Code task.

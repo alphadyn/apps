@@ -4,7 +4,7 @@ This repository uses GitHub Pages for the portfolio site and dedicated Vercel pr
 
 ## GitHub Pages
 
-The [deploy-pages.yml](.github/workflows/deploy-pages.yml) workflow builds and publishes the repository to GitHub Pages. It runs on pushes, hourly, and on manual dispatch. The workflow prepares the Market Insights data snapshot and generates Pulse and Experiences share-preview pages before uploading the repository as the Pages artifact.
+The [deploy-pages.yml](.github/workflows/deploy-pages.yml) workflow builds and publishes the repository to GitHub Pages. It runs on pushes to `main`, hourly, and on manual dispatch. Before uploading the Pages artifact, it runs the Python test suite, refreshes the Market Insights and Fund Map data, builds the Signal news snapshot, and generates Pulse and Experiences share-preview pages.
 
 GitHub repository settings should use **Settings → Pages → Build and deployment → GitHub Actions**. Do not also publish from a branch source; the workflow owns the deployment artifact.
 
@@ -28,13 +28,13 @@ The same endpoint supports `?marketCaps=1` to recover stock valuations directly 
 
 ## Local validation
 
-Before changing deployment settings, run the repository tests and verify the workflow YAML parses:
+Before changing deployment settings, run the repository tests:
 
 ```bash
 ./run_tests.sh
 ```
 
-Each top-level project directory (and the repository-root scripts directory) is limited to two test cases, with related checks grouped together. The wrapper checks this limit before running the Python and Node.js suite, including Weight Tracker's aggregation, encryption, and chart exports. The GitHub Pages workflow runs the suite before building data snapshots or uploading the deployment artifact. A failed test run blocks deployment, preventing broken catalog or app updates from reaching GitHub Pages.
+Each top-level project directory is limited to two test cases, with related checks grouped together. The wrapper checks the repository-wide maximum of 10 tests before running the Python suite. The GitHub Pages workflow runs it before building data snapshots or uploading the deployment artifact. A failed test run or data build blocks deployment, leaving the previous deployment live.
 
 GitHub Actions validates the workflow when it runs. The static portfolio can be previewed locally from the repository root with:
 

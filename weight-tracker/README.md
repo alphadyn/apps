@@ -49,7 +49,7 @@ Earlier email-account and case-insensitive username implementations use differen
 
 Run `supabase-schema.sql` in that project's SQL editor before using the app. It creates a private per-user journal table, row-level security, and an authenticated conditional-save function; it does not delete existing journals. Only the authenticated owner can read a row, and saves use the authenticated user ID and a revision check. Configure database backups and review the project's authentication, retention, access, and rate-limit settings before storing real health information. Deploying the static files alone does not provision this schema.
 
-## Local preview and tests
+## Local preview
 
 Serve the repository over localhost or HTTPS; Web Crypto requires a secure context and ES modules require HTTP serving.
 
@@ -58,10 +58,6 @@ python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
 Open <http://localhost:8000/weight-tracker/>. No dependency installation or build step is needed, but the configured Supabase project must be set up as described above. GitHub Pages includes this directory in the repository artifact.
-
-```bash
-node --test weight-tracker/model.test.js
-```
 
 ## Link preview
 

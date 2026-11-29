@@ -53,20 +53,6 @@ Loading accepts files up to 128 KB and validates the format, version, dimensions
 wall values, reciprocal walls, closed boundaries, connectivity and tree invariant.
 Arbitrary text or ASCII maze drawings are not supported.
 
-## Tests
-
-From the repository root:
-
-```bash
-node --test maze-studio/maze.test.js
-```
-
-Tests check dimension validation, reciprocal and boundary walls, connectivity,
-exactly `cells - 1` passages (the tree invariant), random variation, valid
-solution paths, and no mutation during solving, including 100 by 100 mazes.
-File tests cover exact round trips and solutions, format and size validation,
-malformed cells, missing boundaries, mismatched walls, loops and disconnected cells.
-
 ## Text-message link previews
 
 Share <https://alphadyn.github.io/apps/maze-studio/> after deployment. Static Open Graph

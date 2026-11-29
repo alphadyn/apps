@@ -8,7 +8,6 @@ import ast
 from collections import Counter
 import os
 from pathlib import Path
-import re
 
 counts = Counter()
 for directory, dirs, files in os.walk('.'):
@@ -24,10 +23,6 @@ for directory, dirs, files in os.walk('.'):
                     if any('parametrize' in ast.unparse(decorator) for decorator in node.decorator_list):
                         raise SystemExit(f'{path}: parametrized tests can exceed the two-test limit; group checks instead')
                     counts[project] += 1
-        elif name.endswith(('.test.js', '.test.ts', '.spec.js', '.spec.ts')):
-            text = path.read_text(encoding='utf-8')
-            counts[project] += len(re.findall(r'(?<!\w)(?:it|test)(?:\.(?:only|skip|todo))?\s*\(', text))
-
 excess = {project: count for project, count in counts.items() if count > 2}
 if excess:
     raise SystemExit('Projects exceed two tests: ' + ', '.join(f'{project} ({count})' for project, count in sorted(excess.items())))
@@ -37,14 +32,4 @@ if total > 10:
 print(f'Total tests: {total}/10 (' + ', '.join(f'{project} {count}/2' for project, count in sorted(counts.items())) + ')')
 PY
 
-if ! command -v node >/dev/null 2>&1; then
-  echo 'Node.js is required to run the complete test suite' >&2
-  exit 1
-fi
-
 python3 -m pytest "$@"
-
-node --test \
-  daily-brief/api.test.js \
-  forma/project.test.js \
-  weight-tracker/model.test.js

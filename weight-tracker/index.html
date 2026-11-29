@@ -24,13 +24,13 @@
   <meta name="twitter:image" content="https://alphadyn.github.io/apps/weight-tracker/social-preview.png?v=2">
   <meta name="twitter:image:alt" content="Weight Tracker preview with an illustrative daily average chart, check-in form, and summary cards.">
   <link rel="icon" href="icon.svg?v=2" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=7">
-  <script type="module" src="app.js?v=10"></script>
+  <link rel="stylesheet" href="styles.css?v=8">
+  <script type="module" src="app.js?v=11"></script>
 </head>
 <body>
   <header class="header">
     <a class="brand" href="./" aria-label="Weight Tracker entry page"><img src="icon.svg" alt="" width="36" height="36"><span>Weight Tracker<span class="brand-sub">A little progress, every day.</span></span></a>
-    <div class="header-actions"><span class="private-label">Encrypted before saving</span><button id="lock" hidden>Lock journal</button><button id="logout" hidden>Log out</button></div>
+    <div class="header-actions"><span class="private-label">Encrypted before saving</span><button id="tips" type="button" hidden>Weight loss tips</button><button id="lock" hidden>Lock journal</button><button id="logout" hidden>Log out</button></div>
   </header>
   <main>
     <section id="account-gate" class="gate card" aria-labelledby="account-title">
@@ -127,6 +127,20 @@
     <p id="status" role="status" aria-live="polite" hidden></p>
   </main>
   <footer><span>Made for the everyday, not the finish line.</span><div><a href="../index.html">Alphadyn Apps</a><a href="README.md">About &amp; privacy</a></div></footer>
+  <dialog id="tips-dialog" aria-labelledby="tips-title">
+    <span class="eyebrow">SMALL STEPS, LASTING HABITS</span>
+    <h2 id="tips-title">Weight loss tips</h2>
+    <p>Focus on habits you can maintain, rather than quick fixes.</p>
+    <ul class="tips-list">
+      <li><strong>Build balanced meals.</strong> Include vegetables or fruit, protein, and whole grains where you can.</li>
+      <li><strong>Choose satisfying drinks.</strong> Drink water regularly and consider swapping sugary drinks for water or unsweetened options.</li>
+      <li><strong>Move in ways you enjoy.</strong> Walking, cycling, or other activities can help; start at a comfortable pace.</li>
+      <li><strong>Make time for sleep.</strong> A consistent sleep routine can support your overall health.</li>
+      <li><strong>Be patient with yourself.</strong> Weight naturally fluctuates; look at trends and celebrate healthy habits, too.</li>
+    </ul>
+    <p>Needs vary. A healthcare professional or registered dietitian can help you find an approach that is right for you.</p>
+    <div class="dialog-actions"><button id="close-tips" type="button">Close</button></div>
+  </dialog>
   <dialog id="restore-dialog">
     <form id="restore-form">
       <span class="eyebrow">BRING YOUR JOURNAL BACK</span><h2>Restore a backup</h2>

@@ -88,6 +88,8 @@ footer div { display: flex; gap: 20px; }
 dialog { border: 1px solid var(--line); border-radius: 16px; padding: 30px; max-width: 460px; width: calc(100% - 32px); color: var(--ink); }
 dialog::backdrop { background: #16322670; backdrop-filter: blur(3px); }
 dialog p { font-size: 13px; margin-top: 15px; }
+.tips-list { padding-left: 20px; font-size: 13px; }
+.tips-list li + li { margin-top: 10px; }
 .confirmation { display: flex; gap: 10px; align-items: start; }
 .confirmation input { width: auto; margin-top: 3px; }
 .dialog-actions { justify-content: end; }
@@ -136,7 +138,7 @@ dialog p { font-size: 13px; margin-top: 15px; }
   footer { padding: 20px 16px; flex-wrap: wrap; }
 }
 @media (max-width: 500px) {
-  .header { padding: 12px; gap: 8px; }
+  .header { padding: 12px; gap: 8px; flex-wrap: wrap; }
   .brand { gap: 8px; font-size: 15px; }
   .brand img { width: 32px; height: 32px; }
   .brand-sub { display: none; }

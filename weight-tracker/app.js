@@ -75,6 +75,7 @@ function showGate() {
   $("#profile-view").hidden = true;
   $("#locked-view").hidden = true;
   $("#gate").hidden = false;
+  $("#tips").hidden = true;
   $("#lock").hidden = true;
   $("#profile-form").reset();
   $("#legacy-unlock").reset();
@@ -117,6 +118,7 @@ function showAccountGate() {
   $("#profile-view").hidden = true;
   $("#locked-view").hidden = true;
   $("#account-gate").hidden = false;
+  $("#tips").hidden = true;
   $("#lock").hidden = true;
   $("#logout").hidden = true;
   $("#profile-form").reset();
@@ -138,6 +140,7 @@ function showDashboard() {
   $("#locked-view").hidden = true;
   $("#profile-view").hidden = true;
   $("#dashboard").hidden = false;
+  $("#tips").hidden = false;
   $("#lock").hidden = false;
   $("#legacy-unlock").reset();
   $("#legacy-password").value = "";
@@ -165,6 +168,7 @@ function showLocked() {
   $("#profile-view").hidden = true;
   $("#gate").hidden = true;
   $("#locked-view").hidden = false;
+  $("#tips").hidden = true;
   $("#lock").hidden = true;
 }
 
@@ -457,6 +461,14 @@ $("#history-body").addEventListener("click", event => {
 });
 
 $("#show-more").addEventListener("click", () => { visibleRows += 30; render(); });
+$("#tips").addEventListener("click", () => $("#tips-dialog").showModal());
+$("#close-tips").addEventListener("click", () => $("#tips-dialog").close());
+$("#tips-dialog").addEventListener("keydown", event => {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    $("#tips-dialog").close();
+  }
+});
 $("#lock").addEventListener("click", () => { showLocked(); notify("Journal locked."); });
 $("#unlock-journal").addEventListener("click", () => action(async () => {
   if (!saved || !key) throw new Error("Sign in again to unlock your journal.");

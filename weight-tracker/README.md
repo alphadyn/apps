@@ -9,6 +9,8 @@ Part of [Alphadyn Apps](../README.md) · [Browse the catalog](../index.html)
 
 Create an account with a name and account password. Enter the name exactly as typed when signing in: it is case-sensitive and may contain spaces and Unicode characters, up to 80 characters. Then create a journal with your profile name and preferred weight unit. Your account password encrypts and decrypts the journal and its backups; there is no separate journal password. Sign in with the same account name and password to unlock it. **Edit profile** changes the encrypted profile name. The **Display unit** setting changes the preferred unit. **Lock journal** clears decrypted data from the page while keeping the account signed in; **Log out** also ends the account session. Reloading the page clears the in-memory session. One journal is stored per account.
 
+When your journal is unlocked, **Weight loss tips** opens brief, general guidance on sustainable habits. It is not a substitute for personalized medical advice.
+
 If you have a journal from the previous browser-only version, sign in to an account without a server journal, choose **Import journal from this browser**, and enter its old password once if prompted. The journal is re-encrypted with your account password; the original browser copy is left intact. Older server journals and backups also need their previous password once for migration. Keep a backup before replacing a journal.
 
 Add measurements for today or earlier dates. Every measurement is preserved, and multiple measurements on the same local calendar date contribute equally to that day's arithmetic mean. Dates with no measurements are not filled in; the chart connects the recorded dates. Remove an incorrect measurement and add a corrected one.

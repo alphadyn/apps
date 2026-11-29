@@ -25,8 +25,8 @@
   <meta name="twitter:image:alt" content="Forma home design studio: a space for possibility, with an illustrated floor plan.">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css?v=20261128-1">
-  <link rel="stylesheet" href="responsive.css?v=20261125-4">
-  <script type="module" src="app.js?v=20261128-1"></script>
+  <link rel="stylesheet" href="responsive.css?v=20261128-2">
+  <script type="module" src="app.js?v=20261128-3"></script>
 </head>
 <body>
   <aside class="sidebar" id="workspace-navigation" aria-label="Workspace navigation">
@@ -44,7 +44,7 @@
     <div class="sidebar-divider"></div>
     <div class="sidebar-section-heading" id="details-navigation-heading">DESIGN DETAILS</div>
     <nav class="design-nav" aria-labelledby="details-navigation-heading">
-      <button data-panel="rooms"><span data-icon="rooms"></span>Rooms & spaces<span class="nav-count" id="room-count">10</span></button>
+      <button data-panel="rooms"><span data-icon="rooms"></span>Rooms & spaces<span class="nav-count" id="room-count">13</span></button>
       <button data-panel="architecture"><span data-icon="door"></span>Doors, windows & gates</button>
       <button data-panel="materials"><span data-icon="materials"></span>Materials<span class="new-badge">4</span></button>
     </nav>
@@ -76,7 +76,7 @@
     <main>
       <div class="page-heading"><div><div class="eyebrow">YOUR VISION, TAKING SHAPE</div><h1>Every great home starts here<span>.</span></h1><p>Make room for the way you want to live.</p></div><div class="project-meta"><span class="status-pill"><i></i> In progress</span><span class="meta-date">CONTEMPORARY RESIDENTIAL</span></div></div>
       <section class="summary-grid" aria-label="Project overview">
-        <div class="summary-card"><span class="summary-icon" data-icon="area"></span><div><span class="summary-label">TOTAL FLOOR AREA</span><strong id="stat-area">186.0 <small>m²</small></strong></div><span class="summary-note">All floors</span></div>
+        <div class="summary-card"><span class="summary-icon" data-icon="area"></span><div><span class="summary-label">TOTAL FLOOR AREA</span><strong id="stat-area">205.0 <small>m²</small></strong></div><span class="summary-note">All floors</span></div>
         <div class="summary-card"><span class="summary-icon" data-icon="bed"></span><div><span class="summary-label">BEDROOMS</span><strong id="stat-bedrooms">3 <small>rooms</small></strong></div><span class="stat-decoration">↗</span></div>
         <div class="summary-card"><span class="summary-icon" data-icon="bath"></span><div><span class="summary-label">BATHROOMS</span><strong id="stat-bathrooms">2 <small>rooms</small></strong></div><span class="stat-decoration">↗</span></div>
         <div class="summary-card"><span class="summary-icon" data-icon="floors"></span><div><span class="summary-label">FLOORS</span><strong id="stat-floors">2 <small>levels</small></strong></div><span class="floor-mini">G <span>01</span></span></div>
@@ -100,11 +100,11 @@
         <div class="mobile-editor-actions"><div><span>Select an item, then open its properties.</span><span class="mobile-save-state" id="mobile-save-state" aria-live="polite"></span></div><button id="toggle-properties" aria-controls="design-inspector" aria-expanded="false">Properties</button></div>
         <div class="editor-body">
           <div class="canvas-column">
-            <div class="canvas-toolbar"><div class="tool-group" aria-label="Canvas tools"><button class="tool active" id="tool-select" aria-label="Select and move rooms" title="Select & move (V)"><span data-icon="cursor"></span></button><button class="tool" id="tool-pan" aria-label="Pan canvas" title="Pan (H)"><span data-icon="hand"></span></button><span class="tool-separator"></span><button class="tool" id="toolbar-add" aria-label="Add room" title="Add a space (R)"><span data-icon="room-add"></span></button><button class="tool active" id="toggle-dimensions" aria-label="Toggle dimensions" aria-pressed="true" title="Dimensions"><span data-icon="ruler"></span></button><span class="tool-separator"></span><button class="tool" id="undo" aria-label="Undo" title="Undo (⌘Z)" disabled><span data-icon="undo"></span></button><button class="tool" id="redo" aria-label="Redo" title="Redo (⌘⇧Z)" disabled><span data-icon="redo"></span></button></div><button class="layers-button" id="layers-button" aria-expanded="false"><span data-icon="layers"></span>Layers<span class="layers-number">3</span></button></div>
+            <div class="canvas-toolbar"><div class="tool-group" aria-label="Canvas tools"><button class="tool active" id="tool-select" aria-label="Select and move rooms" title="Select & move (V)"><span data-icon="cursor"></span></button><button class="tool" id="tool-pan" aria-label="Pan canvas" title="Pan (H)"><span data-icon="hand"></span></button><span class="tool-separator"></span><button class="tool" id="toolbar-add" aria-label="Add room" title="Add a space (R)"><span data-icon="room-add"></span></button><button class="tool active" id="toggle-dimensions" aria-label="Toggle dimensions" aria-pressed="true" title="Dimensions"><span data-icon="ruler"></span></button><span class="tool-separator"></span><button class="tool" id="undo" aria-label="Undo" title="Undo (⌘Z)" disabled><span data-icon="undo"></span></button><button class="tool" id="redo" aria-label="Redo" title="Redo (⌘⇧Z)" disabled><span data-icon="redo"></span></button></div><button class="layers-button" id="layers-button" aria-expanded="false" aria-controls="layers-popover"><span data-icon="layers"></span>Layers<span class="layers-number">3</span></button></div>
             <div class="alignment-toolbar" id="alignment-toolbar">
-              <button id="multi-select" aria-pressed="false">Select multiple</button>
+              <button id="multi-select" aria-pressed="false" aria-controls="alignment-actions">Select multiple</button>
               <span id="alignment-count" aria-live="polite">Select multiple items to align</span>
-              <div class="alignment-actions" role="group" aria-label="Align selected items">
+              <div class="alignment-actions" id="alignment-actions" role="group" aria-label="Align selected items">
                 <button data-align="left">Left</button><button data-align="centerX">Center X</button><button data-align="right">Right</button>
                 <button data-align="top">Top</button><button data-align="centerY">Center Y</button><button data-align="bottom">Bottom</button>
               </div>

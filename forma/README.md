@@ -18,7 +18,7 @@ Serve the repository and open the local preview, or launch Forma from the portfo
 - Use the sidebar **Add a space** button, canvas **Add** tool, or **R** shortcut to open the same space library for the active floor. The canvas **Add** tool follows the current view: on a property plan it opens the site-feature controls in the inspector, switching to the 2D site plan if needed.
 - Desktop keeps the canvas alongside an independently scrolling properties inspector. Tablet and smaller windows use a dismissible navigation drawer, which supports Escape, keyboard focus containment, and tapping outside to close.
 - On phones, the overview is compact and the canvas uses the available viewport height. Select a room or site item, then tap **Properties** to edit it; **Back to canvas** returns to the drawing without losing the selection. Wider windows restore the side-by-side inspector automatically.
-- The mobile editor displays the current save state alongside **Properties**. At narrow widths the toolbar wraps into a balanced grid while retaining touch-sized controls; short landscape screens use a shorter canvas so more of the editor remains visible.
+- The mobile editor displays the current save state alongside **Properties**. Alignment actions appear when **Select multiple** is active, leaving more room for the drawing otherwise. At narrow widths the toolbar wraps into a balanced grid while retaining touch-sized controls; short landscape screens use a shorter canvas so more of the editor remains visible.
 - Touch-sized tool, zoom, navigation, and form controls support dragging rooms/site items and orbiting 3D views with one finger. Use **Pan canvas** to pan and the **+ / -** buttons to zoom. Scroll the page outside the drawing; the canvas reserves touch gestures for editing. Native browser page zoom remains available.
 - Forms use readable input sizes on phones, dialogs scroll within the screen, and controls respect display safe areas. Resize-triggered drawing updates are coalesced to one per animation frame.
 
@@ -45,7 +45,7 @@ Metadata changes appear on the public URL after deployment. Messaging apps and r
 - Add or remove corners for custom outlines of up to 12 corners. Rectangular wall resizing retains door/window specifications when they still fit. Remove specifications before making a host room nonrectangular. Invalid edits (including too-small rooms, crossing walls, excess corners, or openings that no longer fit) are rejected with an error; invalid drags roll back the entire gesture. Each valid drag is one undoable edit and stays pending until **Apply changes**.
 - Add up to eight floors, switch floors, and remove floors with undo support.
 - Explore the active floor in 2D or an axonometric 3D concept view with partial-height walls, material-specific floor detailing, and room-appropriate illustrative furniture.
-- Pan, zoom, fit the plan, and toggle dimensions, furniture, labels, and the grid.
+- Pan, zoom, fit the plan, and toggle dimensions, furniture, labels, and the grid. Close the **Layers** menu with Escape or by clicking outside it.
 - Undo and redo up to 60 project edits. Shortcuts are available at the bottom of the workspace.
 - Design edits stay pending until **Apply changes**; **Revert** discards everything since the last apply. Reloading also discards pending changes after a confirmation.
 - Settings include the project name, design language (project metadata), and ceiling height (reflected in the axonometric wall study).
@@ -189,7 +189,7 @@ This is a conceptual planning tool, **not construction or permit documentation**
 ## Validation
 
 ```sh
-node --test forma/project.test.js
+node --test forma/project.test.js forma/responsive-ui.test.js forma/layers-ui.test.js
 ```
 
 The tests cover all space types, totals, room placement, edits, saved-design file validation, legacy import, lot validation, union footprint area, exterior wall detection, orbit projection and angle limits, surface ordering, and both 3D renderers from every viewing quadrant. Space-edit tests cover expansion and contraction, perpendicular wall movement, corner reshaping, shared and partial-wall junctions, invalid edits, opening constraints, and serialization. Opening-edit tests cover movement and resizing on every wall, fixed opposite endpoints, width and wall limits, shared-wall collisions, unit-aware controls, and saved-design round trips. Sample tests check exact metrics, lot fit, non-overlapping rooms, supported upper-floor rooms, aligned stairs, fresh-copy isolation, project round trips, and preview rendering. Architecture tests cover specification validation, shared-wall overlaps, host geometry, saved features, full-perimeter rooftop railings, boundary fences, gate cutouts, and fence visibility from every quadrant. UI can be previewed with the repository's **Preview apps portfolio** VS Code task.

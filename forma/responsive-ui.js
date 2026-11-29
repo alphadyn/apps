@@ -56,6 +56,6 @@ export function setupResponsiveUI() {
   setProperties(false);
   return {
     closeNavigation: () => setNavigation(false, sidebar.classList.contains("open")),
-    openProperties: () => setProperties(true),
+    openProperties: (focus = false) => setProperties(true, focus),
   };
 }

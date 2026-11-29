@@ -1,7 +1,8 @@
 import { TYPES, SITE_STRUCTURE_TYPES, createProject, floorArea, projectStats, propertyStats, bounds, isOutdoor, exteriorRoomWalls, roomOutline, roomArea, roomCentroid, validateRoom, validateProject, validateProperty, makeRoom, parseProject, readProjectFile, hasRectangularOutline } from "./model.js?v=20261125-1";
 import { renderPropertyView } from "./property-view.js?v=20261125-2";
 import { propertyFeatures, propertyItem, movePropertyItem, updatePropertyItem, addPropertyItem, removePropertyItem } from "./property-edit.js?v=20261125-1";
-import { setupResponsiveUI } from "./responsive-ui.js?v=20261125-2";
+import { setupResponsiveUI } from "./responsive-ui.js?v=20261128-1";
+import { setupLayersUI } from "./layers-ui.js";
 import { renderFloor3D } from "./floor-view.js?v=20261122-5";
 import { cameraFromDrag, createCamera, DEFAULT_CAMERA, normalizeCamera } from "./camera.js";
 import { SAMPLE_DESIGNS, createSampleDesign } from "./samples.js?v=20261122-7";
@@ -573,6 +574,7 @@ function architecturalFeatures(featureId, newFeatureType) {
   });
 }
 function showDialog(title, html, eyebrow = "MAKE IT YOURS") {
+  layersUI.close();
   $("#app-dialog").classList.remove("samples-dialog", "documentation-dialog");
   $("#dialog-title").textContent = title;
   $("#dialog-eyebrow").textContent = eyebrow;
@@ -805,6 +807,7 @@ function svgPoint(event) {
 
 hydrateIcons();
 const responsiveUI = setupResponsiveUI();
+const layersUI = setupLayersUI({ button: $("#layers-button"), popover: $("#layers-popover"), openButton: $("#guide-fixtures") });
 $("#sample-count").textContent = SAMPLE_DESIGNS.length;
 document.addEventListener("click", event => {
   const add = event.target.closest("[data-add-type]");
@@ -821,7 +824,7 @@ document.addEventListener("click", event => {
     selectFloor(directoryButton.dataset.directoryFloor);
     if (directoryButton.dataset.guideEdit) view = "2d";
     selected = directoryButton.dataset.directoryRoom; render(); closeDialog();
-    if (directoryButton.dataset.guideEdit) { responsiveUI.openProperties(); $("#design-inspector").scrollIntoView({ block: "start" }); }
+    if (directoryButton.dataset.guideEdit) responsiveUI.openProperties(true);
   }
   const panel = event.target.closest("[data-panel]");
   if (panel) {
@@ -967,7 +970,6 @@ function endDrag(event, cancelled = false) {
   }
   else if (previous.mode === "opening" && !previous.started && previous.action === "move") {
     render();
-    if (previous.mode === "site") $(`#plan [data-site-item="${previous.id}"]`)?.focus();
     const root = [...$("#plan").querySelectorAll(".opening-controls")].find(el => el.dataset.feature === previous.id);
     root?.querySelector('[data-opening-action="move"]')?.focus();
     return;
@@ -1065,8 +1067,7 @@ $("#guide-open").onclick = importProject;
 $("#guide-property").onclick = propertyDialog;
 $("#guide-site").onclick = () => {
   view = "2d"; tool = "select"; setScope("property");
-  responsiveUI.openProperties();
-  $("#design-inspector").scrollIntoView({ block: "start" });
+  responsiveUI.openProperties(true);
 };
 $("#guide-settings").onclick = projectDialog;
 $("#guide-floor").onclick = addFloorDialog;
@@ -1076,8 +1077,7 @@ $("#guide-openings").onclick = () => architecturalFeatures();
 $("#guide-roof").onclick = projectDialog;
 $("#guide-fixtures").onclick = () => {
   view = "2d"; setScope("floor");
-  $("#layers-popover").hidden = false;
-  $("#layers-button").setAttribute("aria-expanded", "true");
+  layersUI.open();
   $("#layers-button").scrollIntoView({ block: "center" });
   $("#layer-furniture").focus({ preventScroll: true });
 };
@@ -1108,7 +1108,6 @@ $("#reset-camera").onclick = () => { camera = { ...DEFAULT_CAMERA }; zoom = 1; p
 $("#tool-select").onclick = () => setTool("select");
 $("#tool-pan").onclick = () => setTool("pan");
 $("#toggle-dimensions").onclick = () => { dimensions = !dimensions; $("#toggle-dimensions").classList.toggle("active", dimensions); $("#toggle-dimensions").setAttribute("aria-pressed", dimensions); renderPlan(); };
-$("#layers-button").onclick = () => { const el = $("#layers-popover"); el.hidden = !el.hidden; $("#layers-button").setAttribute("aria-expanded", !el.hidden); };
 $("#layer-furniture").onchange = renderPlan;
 $("#layer-labels").onchange = renderPlan;
 $("#layer-grid").onchange = event => $("#drawing-surface").classList.toggle("no-grid", !event.target.checked);
@@ -1152,7 +1151,6 @@ new ResizeObserver(() => {
   cancelAnimationFrame(resizeFrame);
   resizeFrame = requestAnimationFrame(() => { renderPlan(); updateScale(); });
 }).observe($("#drawing-surface"));
-$(".meta-date").textContent = `${project.style.toUpperCase()} RESIDENTIAL`;
 if (restoreError) {
   $("#save-state").textContent = "Local restore failed";
   $("#mobile-save-state").textContent = "Local restore failed";

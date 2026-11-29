@@ -1,6 +1,6 @@
 import { STORAGE_KEY, today, validDate, toKg, fromKg, validateData, dailyAverages,
   DecryptionError, derivePasswordMaterial, deriveKeyFromMaterial, encryptData, unlockData,
-  unlockDataWithKey, unlockDataWithMaterial, chartSvg } from "./model.js?v=2";
+  unlockDataWithKey, unlockDataWithMaterial, chartSvg, weightProgressMessage } from "./model.js?v=4";
 import { JournalServer } from "./server.js?v=3";
 import { supabaseConfig } from "./supabase-config.js?v=3";
 
@@ -380,8 +380,11 @@ $("#entry-form").addEventListener("submit", event => {
     $("#weight").value = "";
     visibleRows = 30;
     render();
-    notify((start && date < start) || (end && date > end)
-      ? "Check-in saved. It is outside the selected chart dates." : "Check-in saved and daily average updated.");
+    const message = weightProgressMessage(data.entries, data.unit, today())
+      || ((start && date < start) || (end && date > end)
+        ? "Check-in saved. It is outside the selected chart dates."
+        : "Check-in saved and daily average updated.");
+    notify(message);
   });
 });
 

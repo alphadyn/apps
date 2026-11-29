@@ -63,6 +63,43 @@ export function dailyAverages(entries, unit, start = "", end = "") {
     .map(([date, day]) => ({ date, weight: fromKg(day.sum / day.count, unit), count: day.count }));
 }
 
+export function weightProgressMessage(entries, unit, referenceDate) {
+  if (!validDate(referenceDate) || !["kg", "lb"].includes(unit)) {
+    throw new Error("Choose a valid date and weight unit.");
+  }
+  const days = dailyAverages(entries, unit);
+  const offsetDate = offset => new Date(Date.parse(`${referenceDate}T00:00:00Z`) + offset * 86400000)
+    .toISOString().slice(0, 10);
+  const average = (startOffset, endOffset) => {
+    const start = offsetDate(startOffset), end = offsetDate(endOffset);
+    const weights = days.filter(day => day.date >= start && day.date <= end).map(day => day.weight);
+    return weights.length ? weights.reduce((sum, weight) => sum + weight, 0) / weights.length : null;
+  };
+  const currentWeek = average(-6, 0);
+  const previousWeek = average(-13, -7);
+  const earlierWeek = average(-20, -14);
+  const currentMonth = average(-29, 0);
+  const previousMonth = average(-59, -30);
+
+  const progress = {
+    weeklyLoss: currentWeek === null || previousWeek === null ? null : previousWeek - currentWeek,
+    consecutiveWeeks: currentWeek !== null && previousWeek !== null && earlierWeek !== null
+      && currentWeek < previousWeek && previousWeek < earlierWeek,
+    monthlyLoss: currentMonth === null || previousMonth === null ? null : previousMonth - currentMonth,
+  };
+  if (progress.weeklyLoss !== null && progress.weeklyLoss > 0
+    && progress.monthlyLoss !== null && progress.monthlyLoss > 0 && progress.consecutiveWeeks) {
+    return "Wow! You're on a roll! Keep up the good work!";
+  }
+  if (progress.consecutiveWeeks) return "You lost weight two weeks in a row! Well done!";
+  if (progress.weeklyLoss !== null && progress.weeklyLoss > 1) {
+    const unitName = unit === "lb" ? "pounds" : "kilograms";
+    const loss = progress.weeklyLoss.toLocaleString(undefined, { maximumFractionDigits: 2 });
+    return `You lost ${loss} ${unitName} this week. Well done.`;
+  }
+  return null;
+}
+
 function base64(bytes) {
   let text = "";
   for (const byte of bytes) text += String.fromCharCode(byte);

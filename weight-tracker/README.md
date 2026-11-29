@@ -17,6 +17,8 @@ Choose all time, the last 30/90 calendar days including today, or an inclusive c
 
 Changing display units also changes the unit for new entries. New pounds entries must be whole numbers; kilogram entries can include decimals. Existing measurements retain their original precision in kilograms and are converted for display, never reinterpreted. An unsaved weight input is cleared when changing units to prevent mislabeling it.
 
+After saving a check-in, brief encouragement may appear when recorded daily averages show a loss of more than one unit in the past week, weight loss in consecutive weeks, or a continuing loss over the past month. These comparisons use available daily averages in rolling calendar windows; they do not estimate missing days.
+
 ## JSON persistence, backups, and exports
 
 - Every profile, unit, measurement addition, and removal is encrypted in the browser and saved as a versioned JSON document to the signed-in user's Supabase account. Sign in on another device with the same account password to access it. A server connection is required; failed saves do not change the journal in memory.

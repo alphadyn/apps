@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash, webcrypto } from "node:crypto";
 import { validDate, toKg, fromKg, validateData, dailyAverages, deriveKey, encryptData,
-  derivePasswordMaterial, unlockData, unlockDataWithKey, unlockDataWithMaterial, validateEnvelope, chartSvg } from "./model.js";
+  derivePasswordMaterial, unlockData, unlockDataWithKey, unlockDataWithMaterial, validateEnvelope, chartSvg,
+  weightProgressMessage } from "./model.js";
 import { JournalServer, usernameIdentity } from "./server.js";
 import { runChecks } from "../scripts/test-checks.js";
 
@@ -51,6 +52,34 @@ check("new pound measurements must be whole numbers while kilograms may be fract
   }
   assert.equal(toKg(80.5, "kg"), 80.5);
   assert.deepEqual(validateData({ ...journal, unit: "lb" }), { ...journal, unit: "lb" });
+});
+
+check("weight progress gives the strongest matching encouragement using the selected unit", () => {
+  const entries = [];
+  const add = (date, kg) => entries.push({ id: String(entries.length), date, kg });
+  add("2026-09-30", 80);
+  add("2026-10-10", 79);
+  add("2026-10-20", 78);
+  add("2026-10-27", 77);
+  add("2026-11-03", 76);
+  add("2026-11-10", 75);
+
+  assert.equal(weightProgressMessage(entries, "kg", "2026-11-10"), "Wow! You're on a roll! Keep up the good work!");
+  assert.equal(weightProgressMessage(entries.slice(2), "kg", "2026-11-10"),
+    "You lost weight two weeks in a row! Well done!");
+  assert.equal(weightProgressMessage([
+    { id: "a", date: "2026-11-03", kg: 80 },
+    { id: "b", date: "2026-11-10", kg: 78 },
+  ], "kg", "2026-11-10"), "You lost 2 kilograms this week. Well done.");
+  assert.equal(weightProgressMessage([
+    { id: "a", date: "2026-11-03", kg: 80 },
+    { id: "b", date: "2026-11-10", kg: 79 },
+  ], "kg", "2026-11-10"), null);
+  assert.equal(weightProgressMessage([
+    { id: "a", date: "2026-11-03", kg: toKg(180, "lb") },
+    { id: "b", date: "2026-11-10", kg: toKg(178, "lb") },
+  ], "lb", "2026-11-10"), "You lost 2 pounds this week. Well done.");
+  assert.throws(() => weightProgressMessage(entries, "kg", "2026-02-30"), /valid date/);
 });
 
 check("encrypted JSON round-trips and server storage handles authentication and conflicts", async () => {
@@ -152,5 +181,5 @@ check("SVG exports escape names, plot elapsed dates and daily means, and handle 
   assert.match(chartSvg([], "kg", "Alex"), /No entries in this date range/);
 });
 
-test("journal aggregation and chart exports", () => runChecks([checks[0], checks[2]]));
-test("encrypted backup and server authentication", () => runChecks([checks[1]]));
+test("journal aggregation, weight progress, and chart exports", () => runChecks([checks[0], checks[1], checks[2], checks[4]]));
+test("encrypted backup and server authentication", () => runChecks([checks[3]]));

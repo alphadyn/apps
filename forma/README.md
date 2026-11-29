@@ -32,6 +32,8 @@ Metadata changes appear on the public URL after deployment. Messaging apps and r
 
 ## Designing
 
+- Open **Design your home, step by step** above the canvas to start or open a project, set the property and house, add floors and spaces, and reach finishes, openings, and floor layers. The guide's steps can be used in any order. When choosing a space from the guide, its properties open on mobile too; an empty design offers an **Add a space** shortcut.
+- The guide links to the existing room floor finishes, wall-shape controls, doors and windows, ceiling height, and roof controls. Wall and ceiling finishes are not editable. Furniture and fixtures are illustrations based on space type and cannot be individually placed or configured; the floor layer can be shown or hidden.
 - Begin with the furnished two-floor Courtyard House concept, or start a blank home through **Project settings → Start a new, blank project**.
 - Add 17 types of spaces: bedrooms, bathrooms, kitchens, living and dining rooms, staircases, offices, utility rooms, terraces, hallways, closets, pantries, laundries, garages, entries/foyers, storage rooms, and balconies. **Add a space** opens the full library.
 - Select rooms to edit names, dimensions, positions, and floor finishes. Drag rooms in 2D with half-meter snapping.

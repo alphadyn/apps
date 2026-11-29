@@ -1,5 +1,28 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;550;600;650;700&family=Manrope:wght@400;500;600;650;700;750;800&display=swap');
 
+.design-guide { margin: 0 0 24px; border: 1px solid #3c4a40; border-radius: 8px; background: #222b25; }
+.design-guide > summary { cursor: pointer; padding: 16px 20px; color: #e9eae7; }
+.design-guide > summary strong { font-size: 15px; }
+.design-guide > summary small { margin-left: 12px; color: #a6b8aa; font-size: 12px; }
+.design-guide > summary:focus-visible, .guide-actions button:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; }
+.guide-steps { list-style: none; margin: 0; padding: 0 20px 18px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.guide-steps li { min-width: 0; border: 1px solid #3c4a40; border-radius: 6px; padding: 14px; }
+.guide-steps li > div:first-child { display: flex; align-items: baseline; gap: 10px; }
+.guide-number { color: #a9d8b8; font-size: 11px; font-weight: 700; }
+.guide-steps h3 { margin: 0; font-size: 13px; }
+.guide-steps p, .guide-save-note { color: #b7c5ba; font-size: 12px; line-height: 1.5; }
+.guide-steps p { margin: 8px 0 12px; }
+.guide-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.guide-actions button { padding: 8px 10px; border: 1px solid #587362; border-radius: 4px; color: #d3ecda; background: #293a2f; cursor: pointer; font-size: 11px; }
+.guide-actions button:hover { background: #354d3c; }
+.guide-save-note { margin: 0; padding: 0 20px 18px; }
+@media (max-width: 950px) { .guide-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 580px) {
+  .design-guide > summary small { display: block; margin: 5px 0 0 18px; }
+  .guide-steps { grid-template-columns: 1fr; }
+  .guide-actions button { min-height: 44px; }
+}
+
 .selected-opening .architectural-feature {
   filter: drop-shadow(0 0 3px #38885c);
 }

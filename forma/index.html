@@ -24,9 +24,9 @@
   <meta name="twitter:image" content="https://alphadyn.github.io/apps/forma/preview.png?v=20261117">
   <meta name="twitter:image:alt" content="Forma home design studio: a space for possibility, with an illustrated floor plan.">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=20261125-5">
+  <link rel="stylesheet" href="styles.css?v=20261128-1">
   <link rel="stylesheet" href="responsive.css?v=20261125-4">
-  <script type="module" src="app.js?v=20261125-6"></script>
+  <script type="module" src="app.js?v=20261128-1"></script>
 </head>
 <body>
   <aside class="sidebar" id="workspace-navigation" aria-label="Workspace navigation">
@@ -81,6 +81,19 @@
         <div class="summary-card"><span class="summary-icon" data-icon="bath"></span><div><span class="summary-label">BATHROOMS</span><strong id="stat-bathrooms">2 <small>rooms</small></strong></div><span class="stat-decoration">↗</span></div>
         <div class="summary-card"><span class="summary-icon" data-icon="floors"></span><div><span class="summary-label">FLOORS</span><strong id="stat-floors">2 <small>levels</small></strong></div><span class="floor-mini">G <span>01</span></span></div>
       </section>
+
+      <details class="design-guide">
+        <summary><span><strong>Design your home, step by step</strong><small>Start anywhere and return whenever you need a hand.</small></span></summary>
+        <ol class="guide-steps">
+          <li><div><span class="guide-number">01</span><h3>Start a design</h3></div><p>Begin with a blank project, a sample, or a saved design.</p><div class="guide-actions"><button id="guide-new">New project</button><button id="guide-samples">Browse samples</button><button id="guide-open">Open design</button></div></li>
+          <li><div><span class="guide-number">02</span><h3>Shape the property</h3></div><p>Set the lot and house position, then arrange site features.</p><div class="guide-actions"><button id="guide-property">Edit property</button><button id="guide-site">Arrange site</button></div></li>
+          <li><div><span class="guide-number">03</span><h3>Design the house</h3></div><p>Set the project name and ceiling height, and add floors.</p><div class="guide-actions"><button id="guide-settings">House settings</button><button id="guide-floor">Add floor</button></div></li>
+          <li><div><span class="guide-number">04</span><h3>Arrange spaces</h3></div><p>Add rooms, then select one to adjust its size and walls.</p><div class="guide-actions"><button id="guide-add-space">Add a space</button><button id="guide-space">Choose a space</button></div></li>
+          <li><div><span class="guide-number">05</span><h3>Finishes & openings</h3></div><p>Choose room flooring, edit walls, add doors and windows, and set the roof. Wall and ceiling finishes are not editable.</p><div class="guide-actions"><button id="guide-finishes">Choose a space</button><button id="guide-openings">Doors & windows</button><button id="guide-roof">Ceiling & roof</button></div></li>
+          <li><div><span class="guide-number">06</span><h3>Review fixtures</h3></div><p>Furniture and fixtures are illustrative, not individually configurable. Show or hide them in the floor view.</p><div class="guide-actions"><button id="guide-fixtures">Show floor layers</button></div></li>
+        </ol>
+        <p class="guide-save-note">Changes remain a draft until you select <strong>Apply changes</strong>. Export a project file to keep a portable copy.</p>
+      </details>
 
       <section class="editor" aria-label="Home design editor">
         <div class="editor-header"><div class="editor-title"><span data-icon="plan"></span><h2 id="editor-title">Design canvas</h2><span class="dot-separator">·</span><span id="canvas-floor-name">Ground floor</span></div><div class="editor-controls"><div class="scope-switch" aria-label="Design scope"><button id="scope-floor" class="active" aria-pressed="true">Floor</button><button id="scope-property" aria-pressed="false">Property</button></div><div class="view-switch" aria-label="Canvas view"><button class="active" id="view-2d" aria-pressed="true"><span data-icon="plan"></span><span id="view-2d-label">2D plan</span></button><button id="view-3d" aria-pressed="false"><span data-icon="cube"></span>3D view</button></div></div></div>

@@ -683,13 +683,15 @@ function projectDialog() {
   $("#settings-form").insertAdjacentHTML("beforeend", '<div class="settings-links"><button class="browse-spaces" id="edit-property-settings" type="button">Edit lot & house placement</button><button class="browse-spaces" id="browse-sample-settings" type="button">Browse sample home designs</button><button class="floor-delete" id="new-project" type="button">Start a new, blank project</button></div>');
   $("#browse-sample-settings").onclick = sampleGallery;
   $("#edit-property-settings").onclick = propertyDialog;
-  $("#new-project").onclick = () => {
-    showDialog("Room for a new beginning.", '<p class="dialog-description">Start a blank home with one ground floor. Your current design will be replaced in this browser. Download a project backup first if you want to keep it. You can also undo this action until you reload.</p><div class="dialog-actions"><button class="button" id="cancel-new">Keep designing</button><button class="button primary" id="confirm-new">Start new project</button></div>', "A CLEAN SLATE");
-    $("#cancel-new").onclick = projectDialog;
-    $("#confirm-new").onclick = () => {
-      change(() => { project = { ...createProject(), name: "Untitled home", floors: [{ id: crypto.randomUUID(), name: "Ground floor", rooms: [] }] }; activeFloor = project.floors[0].id; scope = "floor"; selected = null; zoom = 1; pan = { x: 0, y: 0 }; camera = { ...DEFAULT_CAMERA }; });
-      closeDialog();
-    };
+  $("#new-project").onclick = () => newProjectDialog(projectDialog);
+}
+function newProjectDialog(onCancel = closeDialog) {
+  showDialog("Room for a new beginning.", '<p class="dialog-description">Start a blank home with one ground floor. This replaces the current draft. Back it up first if you want to keep it; apply the new project to save it, or undo or revert to restore your work.</p><div class="dialog-actions"><button class="button" id="backup-before-new">Back up current design</button><button class="button" id="cancel-new">Keep designing</button><button class="button primary" id="confirm-new">Start new project</button></div>', "A CLEAN SLATE");
+  $("#backup-before-new").onclick = projectBackup;
+  $("#cancel-new").onclick = onCancel;
+  $("#confirm-new").onclick = () => {
+    const blank = { ...createProject(), name: "Untitled home", floors: [{ id: crypto.randomUUID(), name: "Ground floor", rooms: [] }] };
+    if (openDesign(blank)) { closeDialog(); toast("New project ready. Set your property or add a space."); }
   };
 }
 function addFloorDialog() {
@@ -781,8 +783,9 @@ function importProject() {
     }
   };
 }
-function roomDirectory() {
-  showDialog("A place for everything.", `<p class="dialog-description">${projectStats(project).rooms} spaces, each with a purpose. Select one to refine it.</p>${project.floors.map(f => `<h3 class="room-directory-floor">${escape(f.name.toUpperCase())}</h3>${f.rooms.map(r => `<button class="directory-room" data-directory-floor="${escape(f.id)}" data-directory-room="${escape(r.id)}">${icon(TYPES[r.type].icon)}${escape(r.name)}<small>${areaText(roomArea(r))}</small></button>`).join("") || '<p class="dialog-note">A blank canvas, ready for your ideas.</p>'}`).join("")}`, "ROOMS & SPACES");
+function roomDirectory(edit = false) {
+  showDialog("A place for everything.", `<p class="dialog-description">${projectStats(project).rooms} spaces, each with a purpose. Select one to refine it.</p>${project.floors.map(f => `<h3 class="room-directory-floor">${escape(f.name.toUpperCase())}</h3>${f.rooms.map(r => `<button class="directory-room" data-directory-floor="${escape(f.id)}" data-directory-room="${escape(r.id)}" ${edit ? 'data-guide-edit="true"' : ""}>${icon(TYPES[r.type].icon)}${escape(r.name)}<small>${areaText(roomArea(r))}</small></button>`).join("") || '<p class="dialog-note">A blank canvas, ready for your ideas.</p>'}`).join("")}${edit && !projectStats(project).rooms ? '<button class="button primary" id="directory-add-space">Add a space</button>' : ""}`, "ROOMS & SPACES");
+  if ($("#directory-add-space")) $("#directory-add-space").onclick = addDialog;
 }
 function materialsDialog() {
   const materials = [["#d6c6a9", "Natural oak", "Warm grain · Living & private spaces"], ["#d7ded4", "Limestone tile", "Quiet texture · Bathrooms & utility"], ["#b8bdb4", "Polished concrete", "A grounded, contemporary finish"], ["#aab694", "Timber decking", "Natural connection · Outdoor living"]];
@@ -814,7 +817,12 @@ document.addEventListener("click", event => {
   const roomButton = event.target.closest("[data-select-room]");
   if (roomButton) { clearMultiSelection(); selectedOpening = null; selected = roomButton.dataset.selectRoom; render(); }
   const directoryButton = event.target.closest("[data-directory-room]");
-  if (directoryButton) { selectFloor(directoryButton.dataset.directoryFloor); selected = directoryButton.dataset.directoryRoom; render(); closeDialog(); }
+  if (directoryButton) {
+    selectFloor(directoryButton.dataset.directoryFloor);
+    if (directoryButton.dataset.guideEdit) view = "2d";
+    selected = directoryButton.dataset.directoryRoom; render(); closeDialog();
+    if (directoryButton.dataset.guideEdit) { responsiveUI.openProperties(); $("#design-inspector").scrollIntoView({ block: "start" }); }
+  }
   const panel = event.target.closest("[data-panel]");
   if (panel) {
     responsiveUI.closeNavigation();
@@ -1051,6 +1059,28 @@ $("#export-button").onclick = exportDialog;
 $("#rename-project").onclick = projectDialog;
 $("#project-details").onclick = projectDialog;
 $("#add-floor").onclick = () => { responsiveUI.closeNavigation(); addFloorDialog(); };
+$("#guide-new").onclick = () => newProjectDialog();
+$("#guide-samples").onclick = sampleGallery;
+$("#guide-open").onclick = importProject;
+$("#guide-property").onclick = propertyDialog;
+$("#guide-site").onclick = () => {
+  view = "2d"; tool = "select"; setScope("property");
+  responsiveUI.openProperties();
+  $("#design-inspector").scrollIntoView({ block: "start" });
+};
+$("#guide-settings").onclick = projectDialog;
+$("#guide-floor").onclick = addFloorDialog;
+$("#guide-add-space").onclick = () => { view = "2d"; tool = "select"; setScope("floor"); addDialog(); };
+$("#guide-space").onclick = $("#guide-finishes").onclick = () => roomDirectory(true);
+$("#guide-openings").onclick = () => architecturalFeatures();
+$("#guide-roof").onclick = projectDialog;
+$("#guide-fixtures").onclick = () => {
+  view = "2d"; setScope("floor");
+  $("#layers-popover").hidden = false;
+  $("#layers-button").setAttribute("aria-expanded", "true");
+  $("#layers-button").scrollIntoView({ block: "center" });
+  $("#layer-furniture").focus({ preventScroll: true });
+};
 $("#toolbar-add").onclick = addToCanvas;
 $("#browse-spaces").onclick = () => { responsiveUI.closeNavigation(); addDialog(); };
 $("#scope-floor").onclick = () => setScope("floor");

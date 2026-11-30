@@ -1,6 +1,6 @@
 # Deployment
 
-This repository uses GitHub Pages for the portfolio site and dedicated Vercel projects for the apps that need server-side API routes. Keep the GitHub Actions workflow and app-level Vercel configuration in their host-required locations; this guide is the central reference for configuring them.
+This repository uses GitHub Pages for the portfolio site and a repository-root Vercel project for server-side API routes. Keep the GitHub Actions workflow in its host-required location; this guide is the central reference for configuring deployments.
 
 ## GitHub Pages
 

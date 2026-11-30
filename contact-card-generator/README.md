@@ -61,4 +61,3 @@ http://localhost:8000/
 | [index.html](index.html), [styles.css](styles.css) | Contact form, result preview, and responsive layout |
 | [app.js](app.js) | Contact formatting, photo resizing, QR generation, and downloads |
 | [logo.svg](logo.svg), [favicon.svg](favicon.svg), [ui-preview.svg](ui-preview.svg), [ui-preview.png](ui-preview.png) | Branding and preview artwork |
-| [vercel.json](vercel.json) | Static deployment configuration |

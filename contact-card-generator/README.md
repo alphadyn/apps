@@ -14,6 +14,7 @@ Select the header logo to reload the app's entry page. The current form and gene
 
 - Enter first, middle, and last name, organization, job title, phone numbers (mobile and work), email, website, address, birthday, and notes
 - See the contact card preview update as you enter details
+- Download the current card preview as a PNG image
 - Upload a profile picture, which is resized and embedded directly in the vCard as a `PHOTO` property
 - Generates vCard 3.0 output with escaped contact fields and folded property lines
 - Preview the raw vCard content before downloading
@@ -43,7 +44,7 @@ http://localhost:8000/
 1. Fill in as many contact fields as you'd like (at least one is required); the contact card preview updates as you type.
 2. Click "Generate contact card".
 3. Review the generated QR code in the export panel. Expand "View vCard source" to inspect the raw contact text.
-4. Click "Download .vcf file" to save the contact card, or "Download QR code" to save a scannable image of it.
+4. Click "Download .vcf file" to save the contact card, or "Download QR code" to save a scannable image of it. Use "Download preview image" below the live preview to save the visual card as a PNG, even before generating the vCard.
 
 ## Notes
 
@@ -51,8 +52,8 @@ http://localhost:8000/
 - The birthday field uses the standard `BDAY` vCard property in `YYYYMMDD` format.
 - If a profile picture makes the vCard too large to fit in a QR code, the QR code is generated without the photo while the downloaded `.vcf` file still includes it.
 - Profile pictures are resized to a maximum dimension of 240 pixels and converted to JPEG for the contact file.
-- Contact generation runs in the browser; it does not upload contacts to a contact database. The QR code and downloaded file contain your contact details, so share them intentionally.
-- An internet connection is needed to load the CDN-hosted QR library. Repository page-view analytics are separate from contact generation.
+- Contact generation runs in the browser; it does not upload contacts to a contact database. The QR code and downloaded files contain your contact details, so share them intentionally.
+- An internet connection is needed to load the CDN-hosted QR and [html2canvas](https://html2canvas.hertzen.com/) libraries. Repository page-view analytics are separate from contact generation.
 
 ## Files
 

@@ -9,6 +9,7 @@ const cardName = document.getElementById("cardName");
 const cardRole = document.getElementById("cardRole");
 const cardContactHint = document.getElementById("cardContactHint");
 const cardAddress = document.getElementById("cardAddress");
+const cardPreview = document.querySelector(".sample-card");
 const cardContacts = [
   document.getElementById("cardEmail"),
   document.getElementById("cardMobile"),
@@ -21,6 +22,7 @@ const qrCodeEl = document.getElementById("qrCode");
 const qrNote = document.getElementById("qrNote");
 const downloadVcfBtn = document.getElementById("downloadVcfBtn");
 const downloadQrBtn = document.getElementById("downloadQrBtn");
+const downloadPreviewBtn = document.getElementById("downloadPreviewBtn");
 const photoInput = document.getElementById("photoInput");
 const photoPreview = document.getElementById("photoPreview");
 const removePhotoBtn = document.getElementById("removePhotoBtn");
@@ -338,6 +340,36 @@ form.addEventListener("reset", () => {
 });
 
 updateCardPreview();
+
+downloadPreviewBtn.addEventListener("click", async () => {
+  const name = [getFieldValue("firstName"), getFieldValue("middleName"), getFieldValue("lastName")]
+    .filter(Boolean).join(" ");
+  const fileName = `${name.replace(/[^a-z0-9]+/gi, "_").toLowerCase() || "contact"}_card.png`;
+  downloadPreviewBtn.disabled = true;
+  try {
+    if (typeof html2canvas !== "function") {
+      throw new Error("The image renderer could not be loaded.");
+    }
+    if (!cardPhoto.hidden) await cardPhoto.decode();
+    const canvas = await html2canvas(cardPreview, {
+      backgroundColor: null,
+      scale: 3,
+      logging: false,
+    });
+    const blob = await new Promise((resolve, reject) => {
+      canvas.toBlob((result) => {
+        if (result) resolve(result);
+        else reject(new Error("Could not create the PNG image."));
+      }, "image/png");
+    });
+    downloadBlob(blob, "image/png", fileName);
+  } catch (error) {
+    console.error("Could not download the card preview:", error);
+    window.alert("Could not download the preview image. Please check your connection and try again.");
+  } finally {
+    downloadPreviewBtn.disabled = false;
+  }
+});
 
 downloadVcfBtn.addEventListener("click", () => {
   if (!currentVcf) return;

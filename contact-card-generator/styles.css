@@ -78,6 +78,8 @@ input[type="file"]::file-selector-button { min-height: 44px; margin-right: 10px;
 .sample-contact { display: block; overflow-wrap: anywhere; color: #e0e9fa; font-size: .68rem; line-height: 1.6; }
 .sample-badge { align-self: flex-end; font-size: .5rem; letter-spacing: .14em; color: #c1d4fa; }
 .example-caption { margin: 8px 0 16px; color: var(--muted); font-size: .7rem; text-align: center; }
+.live-preview > button { width: 100%; margin-bottom: 16px; }
+.live-preview > button:disabled { cursor: wait; opacity: .7; }
 .empty-state h3 { margin: 0 0 6px; font-size: 1rem; }
 .empty-state > p:not(.example-caption) { margin: 0; font-size: .82rem; line-height: 1.7; color: var(--muted); }
 .empty-state strong { color: var(--text); font-weight: 600; }

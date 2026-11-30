@@ -1,11 +1,12 @@
-import { TYPES, bounds, isOutdoor, exteriorWalls, exteriorRoomWalls, roomVertices, roomCentroid, propertyStats } from "./model.js?v=20261130-1";
+import { TYPES, bounds, isOutdoor, exteriorWalls, exteriorRoomWalls, roomVertices, roomCentroid, propertyStats } from "./model.js?v=20261205-1";
 import { createCamera, DEFAULT_CAMERA, sortFaces } from "./camera.js";
-import { featureHost, featureVertices, featureMarkup, railingMarkup, boundaryFence, fenceSettings, fenceMarkup } from "./architecture.js?v=20261122-5";
+import { featureHost, featureVertices, featureMarkup, railingMarkup, boundaryFence, fenceSettings, fenceMarkup } from "./architecture.js?v=20261205-1";
 import { formatLength } from "./units.js";
 import { railingSettings, roofSettings, surfaceMarkup, roofEdgeDetails, exposedRoofEdge, namespaceScene } from "./envelope.js?v=20261122-6";
-import { houseFootprint, propertyFeatures } from "./property-edit.js?v=20261130-1";
-import { openingEditMarkup } from "./opening-edit.js?v=20261130-1";
-export { propertyFeatures } from "./property-edit.js?v=20261130-1";
+import { houseFootprint, propertyFeatures } from "./property-edit.js?v=20261205-1";
+import { openingEditMarkup } from "./opening-edit.js?v=20261205-1";
+import { findFloor } from "./buildings.js?v=20261205-1";
+export { propertyFeatures } from "./property-edit.js?v=20261205-1";
 
 const escape = value => String(value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const number = value => Number(value.toFixed(2));
@@ -29,7 +30,11 @@ export function renderPropertyView(project, { view = "2d", zoom = 1, pan = { x: 
   const projected = iso ? [
     ...world.map(([x, y]) => projectPoint(x, y)),
     ...allRooms.flatMap(r => roomVertices(r).flatMap(([x, y]) => [projectPoint(x + p.houseX, y + p.houseY), projectPoint(x + p.houseX, y + p.houseY, height)])),
-    ...(project.features || []).flatMap(feature => featureVertices(feature, featureHost(project, feature), feature.type === "gate" ? 0 : project.floors.findIndex(f => f.id === feature.floorId) * project.ceiling, feature.type === "gate" ? { x: 0, y: 0 } : { x: p.houseX, y: p.houseY }).map(v => projectPoint(...v))),
+    ...(project.features || []).flatMap(feature => {
+      const owner = findFloor(project, feature.floorId);
+      const origin = feature.type === "gate" ? { x: 0, y: 0 } : owner.building ? { x: owner.building.x, y: owner.building.y } : { x: p.houseX, y: p.houseY };
+      return featureVertices(feature, featureHost(project, feature), owner ? owner.floors.indexOf(owner.floor) * project.ceiling : 0, origin).map(v => projectPoint(...v));
+    }),
     ...fenceSegments.flatMap(segment => segment.vertices.map(v => projectPoint(...v))),
     ...structures.flatMap(s => [[s.x, s.y], [s.x + s.width, s.y], [s.x + s.width, s.y + s.depth], [s.x, s.y + s.depth]].map(([x, y]) => projectPoint(x, y, s.height))),
   ] : world.map(([x, y]) => ({ x, y }));

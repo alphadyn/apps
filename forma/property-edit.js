@@ -1,4 +1,4 @@
-import { bounds, validateProject, SITE_STRUCTURE_TYPES } from "./model.js?v=20261130-1";
+import { bounds, validateProject, SITE_STRUCTURE_TYPES } from "./model.js?v=20261205-1";
 
 export function propertyLayout(project) {
   if (project.property.layout) return structuredClone(project.property.layout);
@@ -140,6 +140,11 @@ export function removePropertyItem(project, id) {
     updated.property.driveway = false;
   } else {
     const match = /^(tree|building)-(\d+)$/.exec(id);
+    if (match[1] === "building") {
+      const floors = updated.property.layout.structures[Number(match[2])].floors || [];
+      const floorIds = new Set(floors.map(floor => floor.id));
+      if (updated.features) updated.features = updated.features.filter(feature => !floorIds.has(feature.floorId));
+    }
     updated.property.layout[match[1] === "tree" ? "trees" : "structures"].splice(Number(match[2]), 1);
   }
   return validateProject(updated);

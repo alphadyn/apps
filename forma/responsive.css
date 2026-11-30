@@ -2,15 +2,16 @@
 .canvas-column, .editor-controls, .breadcrumb { min-width: 0; }
 .canvas-floor-nav, .canvas-building-nav {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   padding: 10px 16px;
   border-bottom: 1px solid #3c463d;
   background: #222b25;
 }
-.canvas-floor-nav > span, .canvas-building-nav > span { flex: 0 0 auto; color: #a6b8aa; font-size: 11px; font-weight: 600; }
+.canvas-floor-nav > span, .canvas-building-nav > span { flex: 0 1 auto; max-width: 100%; overflow-wrap: anywhere; color: #a6b8aa; font-size: 11px; font-weight: 600; }
 #canvas-floor-list, #canvas-building-list { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
-#canvas-floor-list button, #canvas-building-list button {
+#canvas-floor-list button, #canvas-building-list button, #canvas-add-floor {
   min-height: 36px;
   max-width: 100%;
   padding: 7px 12px;
@@ -21,9 +22,9 @@
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
-#canvas-floor-list button:hover, #canvas-building-list button:hover { background: #354d3c; }
+#canvas-floor-list button:hover, #canvas-building-list button:hover, #canvas-add-floor:hover { background: #354d3c; }
 #canvas-floor-list button.active, #canvas-building-list button.active { border-color: #b9e4cb; background: #b9e4cb; color: #192b20; }
-#canvas-floor-list button:focus-visible, #canvas-building-list button:focus-visible { outline: 2px solid #b9e4cb; outline-offset: 2px; }
+#canvas-floor-list button:focus-visible, #canvas-building-list button:focus-visible, #canvas-add-floor:focus-visible { outline: 2px solid #b9e4cb; outline-offset: 2px; }
 .sidebar > .design-nav + .sidebar-section-heading { margin-top: 24px; }
 .mobile-editor-actions, #return-to-canvas, #close-navigation { display: none; }
 .inspector {
@@ -96,7 +97,7 @@ body.navigation-open { overflow: hidden; }
   .editor-controls { width: 100%; justify-content: space-between; gap: 8px; }
   .canvas-floor-nav, .canvas-building-nav { align-items: flex-start; padding: 8px 12px; }
   .canvas-floor-nav > span, .canvas-building-nav > span { padding-top: 13px; }
-  #canvas-floor-list button, #canvas-building-list button { min-height: 44px; }
+  #canvas-floor-list button, #canvas-building-list button, #canvas-add-floor { min-height: 44px; }
   .scope-switch, .view-switch { min-width: 0; }
   .scope-switch button, .view-switch button { min-width: 44px; min-height: 44px; font-size: 12px; padding: 7px 10px; }
   .editor-body { display: flex; flex-direction: column; }

@@ -1,4 +1,4 @@
-import { escape } from "./architecture.js";
+import { escape } from "./architecture.js?v=20261205-1";
 
 function keyboardHelp(text) {
   return `<details class="boundary-keyboard-help"><summary>Keyboard controls</summary><p>${text}</p></details>`;

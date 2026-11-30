@@ -1,4 +1,4 @@
-import { createProject, createRoom, isOutdoor, validateProject } from "./model.js";
+import { createProject, createRoom, isOutdoor, validateProject } from "./model.js?v=20261205-1";
 import { ROOF_FINISHES } from "./envelope.js?v=20261122-6";
 
 const finishes = (finish, height, material, railingStyle) => ({

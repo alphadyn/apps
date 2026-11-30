@@ -1,6 +1,7 @@
-import { TYPES, isOutdoor, exteriorRoomWalls, bounds, roomArea, roomVertices } from "./model.js";
-import { escape } from "./architecture.js";
+import { TYPES, isOutdoor, exteriorRoomWalls, bounds, roomArea, roomVertices } from "./model.js?v=20261205-1";
+import { escape } from "./architecture.js?v=20261205-1";
 import { areaUnit, formatArea, formatLength, fromMeters, toMeters } from "./units.js";
+import { buildingEntries, findFloor } from "./buildings.js?v=20261205-1";
 
 const SIDES = ["north", "east", "south", "west"];
 const COLORS = { ink: "#344137", muted: "#778277", wall: "#d8ddd2", cut: "#899888", glass: "#b9d6d3", paper: "#f8f7f2", line: "#aab2a7" };
@@ -117,25 +118,25 @@ function sectionSpans(room, axis, offset) {
 }
 
 export function roomSchedule(project, units = "metric") {
-  return project.floors.flatMap((floor, level) => floor.rooms.map(room => ({
+  return buildingEntries(project).flatMap(entry => entry.floors.flatMap((floor, level) => floor.rooms.map(room => ({
     level: level ? String(level).padStart(2, "0") : "G",
-    floor: floor.name,
+    floor: `${entry.name} / ${floor.name}`,
     room: room.name,
     type: TYPES[room.type].name,
     area: roomArea(room),
     dimensions: `${formatLength(room.width, units)} × ${formatLength(room.depth, units)}`,
     finish: room.material,
-  })));
+  }))));
 }
 
 export function openingSchedule(project, units = "metric") {
   return (project.features || []).map(feature => {
-    const floor = project.floors.find(item => item.id === feature.floorId);
+    const owner = findFloor(project, feature.floorId), floor = owner?.floor;
     const room = floor?.rooms.find(item => item.id === feature.roomId);
     return {
       name: feature.name,
       type: feature.type,
-      host: room ? `${floor.name} / ${room.name}` : "Property boundary",
+      host: room ? `${owner.name} / ${floor.name} / ${room.name}` : "Property boundary",
       side: feature.side,
       dimensions: units === "imperial"
         ? `${formatLength(feature.width, units)} × ${formatLength(feature.height, units)}`
@@ -187,7 +188,7 @@ export function documentationDialog({ getProject, showDialog, download, units = 
       : drawing === "section"
         ? `<label>Section<select id="documentation-axis"><option value="x" ${axis === "x" ? "selected" : ""}>A–A · looking along X</option><option value="y" ${axis === "y" ? "selected" : ""}>B–B · looking along Y</option></select></label><label>Cut position <output>${formatLength(offset, units)}</output><input id="documentation-offset" type="range" min="${fromMeters(min, units)}" max="${fromMeters(max, units)}" step="${units === "imperial" ? "any" : ".1"}" value="${fromMeters(offset, units)}"></label>`
         : "";
-    showDialog("Project documentation", `<p class="dialog-description">Generate coordinated concept elevations and sections, plus live room and opening schedules from this project.</p><div class="documentation-controls"><label>View<select id="documentation-view"><option value="elevation" ${drawing === "elevation" ? "selected" : ""}>Elevations</option><option value="section" ${drawing === "section" ? "selected" : ""}>Sections</option><option value="rooms" ${isRooms ? "selected" : ""}>Room schedule</option><option value="openings" ${isOpenings ? "selected" : ""}>Door, window & gate schedule</option></select></label>${controls}</div>${content}<div class="dialog-actions documentation-actions"><button class="button primary" id="documentation-download">${isRooms || isOpenings ? "Download CSV" : "Download SVG"}</button></div><p class="dialog-note">Drawings are schematic studies based on room footprints, uniform floor heights, and specified openings. They are not construction documents, code-compliant elevations, or a substitute for professional review.</p>`, "ARCHITECTURAL SET");
+    showDialog("Project documentation", `<p class="dialog-description">Generate concept elevations and sections of the main house, plus live room and opening schedules for all buildings.</p><div class="documentation-controls"><label>View<select id="documentation-view"><option value="elevation" ${drawing === "elevation" ? "selected" : ""}>Elevations</option><option value="section" ${drawing === "section" ? "selected" : ""}>Sections</option><option value="rooms" ${isRooms ? "selected" : ""}>Room schedule</option><option value="openings" ${isOpenings ? "selected" : ""}>Door, window & gate schedule</option></select></label>${controls}</div>${content}<div class="dialog-actions documentation-actions"><button class="button primary" id="documentation-download">${isRooms || isOpenings ? "Download CSV" : "Download SVG"}</button></div><p class="dialog-note">Drawings are schematic studies based on room footprints, uniform floor heights, and specified openings. They are not construction documents, code-compliant elevations, or a substitute for professional review.</p>`, "ARCHITECTURAL SET");
     $("#app-dialog").classList.add("documentation-dialog");
     $("#documentation-view").onchange = event => { drawing = event.target.value; render(); };
     if ($("#documentation-side")) $("#documentation-side").onchange = event => { side = event.target.value; render(); };

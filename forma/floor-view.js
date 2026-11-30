@@ -1,6 +1,6 @@
-import { bounds, isOutdoor, TYPES, exteriorRoomWalls, roomVertices, roomCentroid } from "./model.js?v=20261122-5";
+import { bounds, isOutdoor, TYPES, exteriorRoomWalls, roomVertices, roomCentroid } from "./model.js?v=20261205-1";
 import { createCamera, DEFAULT_CAMERA, sortFaces } from "./camera.js";
-import { featureVertices, featureMarkup, railingMarkup } from "./architecture.js?v=20261122-5";
+import { featureVertices, featureMarkup, railingMarkup } from "./architecture.js?v=20261205-1";
 import { railingSettings, surfaceMarkup, namespaceScene } from "./envelope.js?v=20261122-5";
 
 const escape = value => String(value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

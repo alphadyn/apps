@@ -1,4 +1,4 @@
-import { roomOutline, roomVertices, validateRoom, hasRectangularOutline } from "./model.js?v=20261117-1";
+import { roomOutline, roomVertices, validateRoom, hasRectangularOutline } from "./model.js?v=20261205-1";
 
 const EPSILON = 1e-7;
 const clean = value => Math.round(value * 1e9) / 1e9;

@@ -1,5 +1,5 @@
-import { validateProject } from "./model.js?v=20261130-1";
-import { escape } from "./architecture.js";
+import { validateProject } from "./model.js?v=20261205-1";
+import { escape } from "./architecture.js?v=20261205-1";
 import { formatLength } from "./units.js";
 
 const clean = value => Math.round(value * 1e9) / 1e9;

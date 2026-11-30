@@ -1,5 +1,6 @@
-import { bounds, validateProject } from "./model.js?v=20261125-1";
-import { propertyItem, propertyLayout } from "./property-edit.js?v=20261125-1";
+import { bounds, validateProject } from "./model.js?v=20261205-1";
+import { propertyItem, propertyLayout } from "./property-edit.js?v=20261205-1";
+import { findFloor } from "./buildings.js?v=20261205-1";
 
 const modes = {
   left: ["x", "start"], centerX: ["x", "center"], right: ["x", "end"],
@@ -23,7 +24,7 @@ export function alignItems(project, scope, floorId, ids, mode) {
   if (!Object.hasOwn(modes, mode)) throw new Error("Choose a valid alignment.");
   if (!Array.isArray(ids) || ids.length < 2 || new Set(ids).size !== ids.length) throw new Error("Select at least two different items to align.");
   if (!["floor", "property"].includes(scope)) throw new Error("Choose a valid design scope.");
-  const floor = project.floors.find(item => item.id === floorId);
+  const floor = findFloor(project, floorId)?.floor;
   if (scope === "floor" && !floor) throw new Error("Select an available floor.");
   const items = ids.map(id => {
     if (scope === "property") return siteBounds(project, id);
@@ -45,7 +46,7 @@ export function alignItems(project, scope, floorId, ids, mode) {
   if (deltas.every(delta => delta === 0)) return structuredClone(project);
   const updated = structuredClone(project);
   if (scope === "property") updated.property.layout = propertyLayout(project);
-  const updatedFloor = updated.floors.find(item => item.id === floorId);
+  const updatedFloor = findFloor(updated, floorId)?.floor;
   ids.forEach((id, index) => {
     const item = scope === "floor" ? updatedFloor.rooms.find(room => room.id === id) :
       id === "house" ? updated.property : id === "driveway" ? updated.property.layout.driveway :

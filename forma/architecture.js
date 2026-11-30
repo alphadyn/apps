@@ -1,5 +1,6 @@
 import { formatLength } from "./units.js";
 import { railingSettings } from "./envelope.js?v=20261122-5";
+import { findFloor } from "./buildings.js?v=20261205-1";
 
 export const FEATURE_STYLES = {
   door: ["hinged", "sliding", "double", "pivot"],
@@ -53,7 +54,7 @@ export function fenceMarkup(vertices, settings, point, plan = false, units = "me
 
 export function featureHost(project, feature) {
   if (feature.type === "gate") return { x: 0, y: 0, width: project.property.width, depth: project.property.depth };
-  return project.floors.find(f => f.id === feature.floorId)?.rooms.find(r => r.id === feature.roomId);
+  return findFloor(project, feature.floorId)?.floor.rooms.find(r => r.id === feature.roomId);
 }
 export const wallLength = (host, side) => ["north", "south"].includes(side) ? host.width : host.depth;
 

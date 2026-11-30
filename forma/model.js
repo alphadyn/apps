@@ -1,5 +1,6 @@
-import { validateFeatures, validateFence } from "./architecture.js?v=20261122-5";
+import { validateFeatures, validateFence } from "./architecture.js?v=20261205-1";
 import { railingSettings, roofSettings, validateRailing, validateRoof, exposedRoofEdge } from "./envelope.js?v=20261122-5";
+import { buildingEntries } from "./buildings.js?v=20261205-1";
 
 export const TYPES = {
   living: { name: "Living room", icon: "sofa", color: "#e5e8d5", category: "Living", width: 6, depth: 5 },
@@ -86,8 +87,9 @@ export function floorArea(floor) {
   return floor.rooms.reduce((sum, item) => sum + roomArea(item), 0);
 }
 export function projectStats(project) {
-  const rooms = project.floors.flatMap(floor => floor.rooms);
-  return { area: project.floors.reduce((sum, floor) => sum + floorArea(floor), 0), bedrooms: rooms.filter(r => r.type === "bedroom").length, bathrooms: rooms.filter(r => r.type === "bathroom").length, floors: project.floors.length, rooms: rooms.length };
+  const floors = buildingEntries(project).flatMap(entry => entry.floors);
+  const rooms = floors.flatMap(floor => floor.rooms);
+  return { area: floors.reduce((sum, floor) => sum + floorArea(floor), 0), bedrooms: rooms.filter(r => r.type === "bedroom").length, bathrooms: rooms.filter(r => r.type === "bathroom").length, floors: floors.length, rooms: rooms.length };
 }
 export function bounds(rooms) {
   if (!rooms.length) return { x: 0, y: 0, width: 10, depth: 10 };
@@ -213,6 +215,7 @@ export function validateProperty(property) {
           building.x < 0 || building.y < 0 || building.x + building.width > property.width || building.y + building.depth > property.depth) {
           throw new Error("Detached buildings must fit inside the lot, be at least 1 meter wide and deep, and be 1 to 20 meters high.");
         }
+        if (building.floors !== undefined && (!Array.isArray(building.floors) || building.floors.length < 1 || building.floors.length > 8)) throw new Error("Each building must have between 1 and 8 floors.");
       }
     }
   }
@@ -320,36 +323,42 @@ export function validateProject(project) {
   if (!Number.isFinite(project.ceiling) || project.ceiling < 2 || project.ceiling > 6) throw new Error("Ceiling height must be between 2 and 6 meters.");
   validateRoof(project);
   validateProperty(project.property);
-  if (!Array.isArray(project.floors) || project.floors.length < 1 || project.floors.length > 8) throw new Error("Projects must have between 1 and 8 floors.");
   const ids = new Set();
-  for (const floor of project.floors) {
-    if (!floor || typeof floor.id !== "string" || !floor.id || floor.id.length > 100 || ids.has(floor.id)) throw new Error("Each floor must have a unique ID.");
-    ids.add(floor.id);
-    if (typeof floor.name !== "string" || !floor.name.trim() || floor.name.length > 40) throw new Error("Floor names must be between 1 and 40 characters.");
-    if (!Array.isArray(floor.rooms) || floor.rooms.length > 80) throw new Error("A floor supports up to 80 spaces.");
-    for (const item of floor.rooms) {
-      validateRoom(item);
-      if (ids.has(item.id)) throw new Error("Each space must have a unique ID.");
-      ids.add(item.id);
+  for (const entry of buildingEntries(project)) {
+    if (!Array.isArray(entry.floors) || entry.floors.length > 8 || (!entry.building && entry.floors.length < 1) || (entry.building && entry.building.floors !== undefined && entry.floors.length < 1)) throw new Error("Each building must have between 1 and 8 floors.");
+    for (const floor of entry.floors) {
+      if (!floor || typeof floor.id !== "string" || !floor.id || floor.id.length > 100 || ids.has(floor.id)) throw new Error("Each floor must have a unique ID.");
+      ids.add(floor.id);
+      if (typeof floor.name !== "string" || !floor.name.trim() || floor.name.length > 40) throw new Error("Floor names must be between 1 and 40 characters.");
+      if (!Array.isArray(floor.rooms) || floor.rooms.length > 80) throw new Error("A floor supports up to 80 spaces.");
+      for (const item of floor.rooms) {
+        validateRoom(item);
+        if (ids.has(item.id)) throw new Error("Each space must have a unique ID.");
+        ids.add(item.id);
+        if (entry.building && roomVertices(item).some(([x, y]) => x < -1e-8 || y < -1e-8 || x > entry.building.width + 1e-8 || y > entry.building.depth + 1e-8)) throw new Error(`${entry.name}: spaces must fit inside the building footprint.`);
+      }
     }
   }
   validateFeatures(project, ids);
   return project;
 }
-export function makeRoom(type, rooms) {
+export function makeRoom(type, rooms, footprint = null, dimensions = null) {
   if (!Object.hasOwn(TYPES, type)) throw new Error("Choose a supported room type.");
   const spec = TYPES[type];
   if (rooms.length >= 80) throw new Error("This floor has reached the limit of 80 spaces.");
+  const width = dimensions?.width ?? Math.min(spec.width, footprint?.width ?? spec.width);
+  const depth = dimensions?.depth ?? Math.min(spec.depth, footprint?.depth ?? spec.depth);
+  if (footprint && (width > footprint.width || depth > footprint.depth)) throw new Error("This space does not fit inside the building.");
   let x = 0;
   let y = 0;
   const overlaps = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.depth && a.y + a.depth > b.y;
-  while (rooms.some(r => overlaps({ x, y, width: spec.width, depth: spec.depth }, r))) {
+  while (rooms.some(r => overlaps({ x, y, width, depth }, r))) {
     x += .5;
-    if (x + spec.width > 30) { x = 0; y += .5; }
-    if (y > 200) throw new Error("No free space remains. Move existing rooms before adding another.");
+    if (x + width > (footprint?.width ?? 30)) { x = 0; y += .5; }
+    if (footprint ? y + depth > footprint.depth + 1e-8 : y > 200) throw new Error("No free space remains. Move existing rooms before adding another.");
   }
   const count = rooms.filter(r => r.type === type).length;
-  return room(crypto.randomUUID(), type, `${spec.name}${count ? ` ${String(count + 1).padStart(2, "0")}` : ""}`, x, y, spec.width, spec.depth);
+  return room(crypto.randomUUID(), type, `${spec.name}${count ? ` ${String(count + 1).padStart(2, "0")}` : ""}`, x, y, width, depth);
 }
 export function parseProject(text) {
   if (text.length > 1_000_000) throw new Error("Project files must be smaller than 1 MB.");

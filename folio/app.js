@@ -1,0 +1,770 @@
+import {
+  Client,
+  MAX_BYTES,
+  kinds,
+  sanitizeHTML,
+  svgURL,
+  imageURL
+} from "./client.js";
+import {
+  demoEntries
+} from "./demo.js";
+
+const $ = id => document.getElementById(id);
+const client = new Client();
+const state = {
+  demo: false,
+  spaces: [],
+  space: null,
+  entries: [],
+  folder: null,
+  section: "desktop",
+  editor: null,
+  dirty: false,
+  busy: false,
+  generation: 0
+};
+const sectionTitles = {
+  desktop: "Your desktop",
+  documents: "Words with a purpose",
+  images: "A little visual inspiration",
+  cms: "Content manager"
+};
+const sectionNames = {
+  desktop: "Desktop",
+  documents: "Documents",
+  images: "Images & designs",
+  cms: "Content manager"
+};
+let toastTimer;
+let rasterSource = "";
+let rotation = 0;
+let flipped = false;
+let brightness = 100;
+
+function notify(message, error = false) {
+  clearTimeout(toastTimer);
+  $("toast").textContent = message;
+  $("toast").classList.toggle("error", error);
+  $("toast").hidden = false;
+  toastTimer = setTimeout(() => {
+    $("toast").hidden = true;
+  }, error ? 10000 : 4500);
+}
+
+function report(error) {
+  console.error(error);
+  notify(error.message || "Something went wrong. Please try again.", true);
+}
+
+function button(text, action, className = "") {
+  const element = document.createElement("button");
+  element.type = "button";
+  element.textContent = text;
+  element.className = className;
+  element.addEventListener("click", () => Promise.resolve().then(action).catch(report));
+  return element;
+}
+
+function element(tag, className = "", text) {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function displayDate(date) {
+  return new Date(date).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric"
+  });
+}
+async function confirmAction(title, text) {
+  $("confirmTitle").textContent = title;
+  $("confirmText").textContent = text;
+  const dialog = $("confirmDialog");
+  dialog.returnValue = "cancel";
+  dialog.showModal();
+  return new Promise(resolve => dialog.addEventListener("close", () => resolve(dialog.returnValue === "confirm"), {
+    once: true
+  }));
+}
+async function discard() {
+  return !state.dirty || confirmAction("Discard unsaved changes?", "Your changes have not been saved. Export or save your work if you want to keep it.");
+}
+async function run(action) {
+  if (state.busy) return;
+  state.busy = true;
+  const controls = [...document.querySelectorAll("button:not(#confirmDialog button), #spaceSelect, #fileInput, #editorDialog input, #editorDialog textarea, #editorDialog select")];
+  const disabled = controls.map(control => control.disabled);
+  const editable = $("richEditor").contentEditable;
+  $("richEditor").contentEditable = "false";
+  controls.forEach(control => {
+    control.disabled = true;
+  });
+  try {
+    await action();
+  } catch (error) {
+    report(error);
+  } finally {
+    state.busy = false;
+    $("richEditor").contentEditable = editable;
+    controls.forEach((control, index) => {
+      control.disabled = disabled[index];
+    });
+  }
+}
+
+function markDirty() {
+  state.dirty = true;
+  $("editorFootnote").textContent = "Unsaved changes · Save when you're ready. Ctrl / ⌘ + S";
+}
+
+function plainContent(entry) {
+  if (entry.kind !== "document") return entry.content;
+  const div = document.createElement("div");
+  div.innerHTML = sanitizeHTML(entry.content);
+  return div.textContent;
+}
+
+function render() {
+  $("spaceName").textContent = state.space?.name || "Your workspace";
+  $("sectionName").textContent = sectionNames[state.section];
+  $("pageTitle").textContent = sectionTitles[state.section];
+  $("pageSubtitle").textContent = state.section === "cms" ? "From first thoughts to final drafts. Keep your publishing pipeline moving." : "Everything you're working on, thoughtfully in one place.";
+  document.querySelectorAll("[data-section]").forEach(node => {
+    const active = node.dataset.section === state.section;
+    node.classList.toggle("active", active);
+    if (active) node.setAttribute("aria-current", "page");
+    else node.removeAttribute("aria-current");
+  });
+  $("desktopCount").textContent = state.entries.length;
+  $("breadcrumbs").replaceChildren(button("All files", () => {
+    state.folder = null;
+    render();
+  }));
+  if (state.section === "desktop" && state.folder) {
+    const ancestors = [];
+    const seen = new Set();
+    let folder = state.entries.find(entry => entry.id === state.folder);
+    while (folder && !seen.has(folder.id)) {
+      ancestors.unshift(folder);
+      seen.add(folder.id);
+      folder = state.entries.find(entry => entry.id === folder.parent_id);
+    }
+    for (const ancestor of ancestors) $("breadcrumbs").append(element("span", "muted", "/"), button(ancestor.title, () => {
+      state.folder = ancestor.id;
+      render();
+    }));
+  }
+  const query = $("search").value.trim().toLowerCase();
+  const status = $("statusFilter").value;
+  let entries = state.entries.filter(entry => {
+    if (state.section === "documents" && !["text", "document"].includes(entry.kind)) return false;
+    if (state.section === "images" && !["image", "svg"].includes(entry.kind)) return false;
+    if (state.section === "cms" && entry.kind === "folder") return false;
+    if (state.section === "desktop" && !query && entry.parent_id !== state.folder) return false;
+    return (!query || `${entry.title} ${entry.description}`.toLowerCase().includes(query)) && (!status || entry.status === status);
+  });
+  entries = entries.sort((a, b) => {
+    if (state.section === "desktop" && (a.kind === "folder") !== (b.kind === "folder")) return a.kind === "folder" ? -1 : 1;
+    return $("sort").value === "name" ? a.title.localeCompare(b.title) : b.updated_at.localeCompare(a.updated_at);
+  });
+  $("fileGrid").replaceChildren(...entries.map(card));
+  $("empty").hidden = entries.length > 0;
+  $("empty").querySelector("h2").textContent = state.spaces.length ? (query || status ? "Nothing here just yet" : "A little room for your next idea") : "A new space for a fresh start";
+  $("empty").querySelector("p").textContent = state.spaces.length ? "Create an item, upload a file, or try a different filter." : "Create your first space, or ask a space owner to invite your email address.";
+  $("resultCount").textContent = `${entries.length} ${entries.length === 1 ? "item" : "items"}`;
+  $("footerCount").textContent = `${state.entries.filter(entry => entry.kind !== "folder").length} files · ${state.entries.filter(entry => entry.kind === "folder").length} folders`;
+}
+
+function card(entry) {
+  const article = element("article", "file-card");
+  const open = button("", () => {
+    if (entry.kind === "folder") {
+      state.section = "desktop";
+      state.folder = entry.id;
+      $("search").value = "";
+      render();
+    } else openEditor(entry);
+  }, "card-open");
+  open.setAttribute("aria-label", `Open ${entry.title}`);
+  const preview = element("div", `file-preview ${entry.kind}`);
+  preview.setAttribute("aria-hidden", "true");
+  if (entry.kind === "folder") preview.append(element("div", "folder-shape"));
+  else if (["image", "svg"].includes(entry.kind)) {
+    try {
+      const image = new Image();
+      image.src = imageURL(entry);
+      image.alt = "";
+      image.loading = "lazy";
+      image.addEventListener("error", () => {
+        preview.textContent = "Preview unavailable";
+      });
+      preview.append(image);
+    } catch (error) {
+      preview.textContent = error.message;
+    }
+  } else if (entry.kind === "document") {
+    const paper = element("div", "preview-paper");
+    paper.append(element("strong", "", entry.title), element("span", "", plainContent(entry).slice(0, 170)), element("i"), element("i"), element("i"));
+    preview.append(paper);
+  } else preview.append(element("div", "preview-code", entry.content.slice(0, 280)));
+  const info = element("div", "file-info");
+  const title = element("div", "file-title");
+  title.append(element("span", "file-type-icon", {
+    folder: "▱",
+    document: "▤",
+    text: "≡",
+    image: "▧",
+    svg: "◇"
+  } [entry.kind]), element("strong", "", entry.title));
+  const meta = element("div", "file-meta");
+  meta.append(element("span", "", `${kinds[entry.kind]} · ${displayDate(entry.updated_at)}`));
+  if (entry.kind !== "folder") meta.append(element("span", `status ${entry.status}`, entry.status === "review" ? "In review" : entry.status));
+  else {
+    const count = state.entries.filter(item => item.parent_id === entry.id).length;
+    meta.append(element("span", "", `${count} ${count === 1 ? "item" : "items"}`));
+  }
+  info.append(title, meta);
+  open.append(preview, info);
+  article.append(open);
+  if (entry.kind === "folder") {
+    const details = button("⋯", () => openEditor(entry), "folder-details");
+    details.setAttribute("aria-label", `Edit folder ${entry.title}`);
+    article.append(details);
+  }
+  return article;
+}
+async function refreshEntries() {
+  if (state.demo || !state.space) return;
+  const generation = state.generation;
+  const entries = await client.entries(state.space.id);
+  if (generation !== state.generation) return;
+  state.entries = entries;
+  if (state.folder && !entries.some(entry => entry.id === state.folder)) state.folder = null;
+  if (state.editor) {
+    const latest = entries.find(entry => entry.id === state.editor.id);
+    if (!latest || latest.revision !== state.editor.revision) $("conflict").hidden = false;
+  }
+  $("syncStatus").textContent = `Synced ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+  render();
+}
+async function selectSpace(id) {
+  state.generation++;
+  state.space = state.spaces.find(space => space.id === id) || null;
+  state.folder = null;
+  state.entries = [];
+  render();
+  await refreshEntries();
+}
+async function start(demo = false) {
+  state.demo = demo;
+  if (demo) {
+    state.spaces = [{
+      id: "demo",
+      name: "Studio North",
+      owner_id: "demo"
+    }];
+    state.space = state.spaces[0];
+    state.entries = demoEntries();
+  } else {
+    await client.rpc("accept_invites");
+    state.spaces = await client.spaces();
+    await selectSpace(state.spaces[0]?.id);
+  }
+  $("spaceSelect").replaceChildren(...state.spaces.map(space => new Option(space.name, space.id)));
+  if (!state.spaces.length) $("spaceSelect").append(new Option("No spaces yet", ""));
+  const email = demo ? "Alex Morgan" : client.session.user.email;
+  $("accountName").textContent = email;
+  $("avatar").textContent = $("memberBadge").textContent = email.slice(0, 2).toUpperCase();
+  $("accountMode").textContent = demo ? "Exploring Folio" : "Signed in";
+  $("connection").textContent = demo ? "A space to try things." : "Shared, not scattered.";
+  $("connectionNote").textContent = demo ? "Local demo · not saved to a server." : "Changes checked every 12 seconds.";
+  $("demoBanner").hidden = !demo;
+  $("auth").hidden = true;
+  $("workspace").hidden = false;
+  window.scrollTo(0, 0);
+  render();
+}
+
+function validateSize(content) {
+  if (new Blob([content]).size > MAX_BYTES * 1.4) throw new Error("This item is too large. Use files smaller than 5 MB.");
+}
+async function createEntry(data) {
+  if (!state.space) throw new Error("Create a space first using the sidebar.");
+  validateSize(data.content);
+  const entry = {
+    ...data,
+    id: crypto.randomUUID(),
+    space_id: state.space.id,
+    parent_id: state.section === "desktop" ? state.folder : null
+  };
+  const saved = state.demo ? {
+    ...entry,
+    revision: 1,
+    updated_at: new Date().toISOString()
+  } : await client.create(entry);
+  state.generation++;
+  state.entries.unshift(saved);
+  render();
+  return saved;
+}
+
+function openEditor(entry) {
+  state.editor = structuredClone(entry);
+  state.dirty = false;
+  rotation = 0;
+  flipped = false;
+  brightness = 100;
+  $("brightness").value = 100;
+  rasterSource = entry.kind === "image" ? imageURL(entry) : "";
+  $("editorHeading").textContent = entry.title;
+  $("download").hidden = entry.kind === "folder";
+  $("editorKind").textContent = kinds[entry.kind];
+  $("entryTitle").value = entry.title;
+  $("entryDescription").value = entry.description;
+  $("entryStatus").value = entry.status;
+  $("entryUpdated").textContent = new Date(entry.updated_at).toLocaleString();
+  $("entryRevision").textContent = entry.revision;
+  $("formatToolbar").hidden = $("richEditor").hidden = entry.kind !== "document";
+  $("textEditor").hidden = !["text", "svg"].includes(entry.kind);
+  $("imageTools").hidden = entry.kind !== "image";
+  $("imageStage").hidden = !["image", "svg"].includes(entry.kind);
+  $("richEditor").innerHTML = entry.kind === "document" ? sanitizeHTML(entry.content) : "";
+  $("textEditor").value = ["text", "svg"].includes(entry.kind) ? entry.content : "";
+  if (["image", "svg"].includes(entry.kind)) $("imagePreview").src = imageURL(entry);
+  $("imagePreview").style.transform = "";
+  $("imagePreview").style.filter = "";
+  $("editorFootnote").textContent = entry.kind === "folder" ? "Edit folder details in the panel. Only empty folders can be deleted." : entry.kind === "svg" ? "Edit SVG source above the preview. Preview updates when the SVG is valid." : "All changes stay in this editor until you save. Ctrl / ⌘ + S";
+  $("conflict").hidden = true;
+  if (!$("editorDialog").open) $("editorDialog").showModal();
+}
+async function closeEditor() {
+  if (!await discard()) return;
+  $("editorDialog").close();
+  state.editor = null;
+  state.dirty = false;
+  $("richEditor").replaceChildren();
+  $("textEditor").value = "";
+  $("imagePreview").removeAttribute("src");
+}
+async function rasterContent() {
+  if (!rotation && !flipped && brightness === 100) return rasterSource;
+  const image = new Image();
+  image.src = rasterSource;
+  await image.decode();
+  if (image.naturalWidth * image.naturalHeight > 24000000) throw new Error("Image editing is limited to 24 megapixels. Resize this image before editing.");
+  const canvas = document.createElement("canvas");
+  const sideways = rotation % 180 !== 0;
+  canvas.width = sideways ? image.naturalHeight : image.naturalWidth;
+  canvas.height = sideways ? image.naturalWidth : image.naturalHeight;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Your browser could not create an image editor.");
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  ctx.scale(flipped ? -1 : 1, 1);
+  ctx.rotate(rotation * Math.PI / 180);
+  ctx.filter = `brightness(${brightness}%)`;
+  ctx.drawImage(image, -image.naturalWidth / 2, -image.naturalHeight / 2);
+  const jpeg = rasterSource.startsWith("data:image/jpeg;");
+  return canvas.toDataURL(jpeg ? "image/jpeg" : "image/png", .94);
+}
+async function editorPatch() {
+  const title = $("entryTitle").value.trim();
+  if (!title) throw new Error("Give this item a title before saving.");
+  const kind = state.editor.kind;
+  const content = kind === "folder" ? "" : kind === "document" ? sanitizeHTML($("richEditor").innerHTML) : kind === "image" ? await rasterContent() : $("textEditor").value;
+  if (kind === "svg") svgURL(content);
+  validateSize(content);
+  return {
+    title,
+    content,
+    description: $("entryDescription").value.trim(),
+    status: $("entryStatus").value
+  };
+}
+async function save() {
+  const patch = await editorPatch();
+  try {
+    const saved = state.demo ? {
+      ...state.editor,
+      ...patch,
+      revision: state.editor.revision + 1,
+      updated_at: new Date().toISOString()
+    } : await client.save(state.editor, patch);
+    state.generation++;
+    state.entries = state.entries.map(entry => entry.id === saved.id ? saved : entry);
+    openEditor(saved);
+    $("editorFootnote").textContent = state.demo ? "Saved in this demo session only." : "All changes saved to your shared space.";
+    render();
+    notify(state.demo ? "Changes saved in this demo session." : "Changes saved. Your team has the latest version.");
+  } catch (error) {
+    if (error.message !== "CONFLICT") throw error;
+    $("conflict").hidden = false;
+    notify("Save stopped: another session changed or deleted this item. Export your edits, then load the latest version.", true);
+  }
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+async function exportEntry() {
+  if (state.editor.kind === "folder") throw new Error("Open a folder and export its individual files. Folder archives are not supported.");
+  const patch = await editorPatch();
+  const safeName = patch.title.replace(/[/\\:*?"<>|]/g, "_");
+  const kind = state.editor.kind;
+  if (kind === "image") {
+    const blob = await (await fetch(patch.content)).blob();
+    downloadBlob(blob, `${safeName.replace(/\.(png|jpe?g)$/i, "")}.${blob.type === "image/jpeg" ? "jpg" : "png"}`);
+  } else if (kind === "document") {
+    const html = `<!doctype html><html lang="en"><meta charset="utf-8"><title>${patch.title.replace(/[<>&"]/g, "")}</title><body>${patch.content}</body></html>`;
+    downloadBlob(new Blob([html], {
+      type: "text/html"
+    }), `${safeName.replace(/\.html?$/i, "")}.html`);
+  } else downloadBlob(new Blob([patch.content], {
+    type: kind === "svg" ? "image/svg+xml" : "text/plain"
+  }), `${safeName}${kind === "svg" ? (/\.svg$/i.test(safeName) ? "" : ".svg") : (/\.[a-z0-9]+$/i.test(safeName) ? "" : ".txt")}`);
+}
+async function importFile(file) {
+  if (file.size > MAX_BYTES) throw new Error(`${file.name}: uploads must be smaller than 5 MB.`);
+  const extension = file.name.split(".").pop().toLowerCase();
+  let kind, content;
+  if (["png", "jpg", "jpeg"].includes(extension)) {
+    kind = "image";
+    const bytes = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+    const png = bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71 && bytes[4] === 13 && bytes[5] === 10 && bytes[6] === 26 && bytes[7] === 10;
+    const jpeg = bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
+    if (!png && !jpeg) throw new Error(`${file.name}: not a valid PNG or JPEG.`);
+    const imageBlob = new Blob([file], {
+      type: png ? "image/png" : "image/jpeg"
+    });
+    content = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error(`Could not read ${file.name}.`));
+      reader.readAsDataURL(imageBlob);
+    });
+    const image = new Image();
+    image.src = content;
+    await image.decode();
+  } else if (["txt", "md", "html", "htm", "svg"].includes(extension)) {
+    content = await file.text();
+    kind = extension === "svg" ? "svg" : ["html", "htm"].includes(extension) ? "document" : "text";
+    if (kind === "svg") svgURL(content);
+    if (kind === "document") content = sanitizeHTML(content);
+  } else throw new Error(`${file.name}: unsupported format. Use TXT, MD, HTML, PNG, JPEG, or SVG.`);
+  await createEntry({
+    title: file.name,
+    kind,
+    content,
+    description: "",
+    status: "draft"
+  });
+}
+async function showTeam() {
+  if (!state.space) throw new Error("Create a space first.");
+  const owner = state.demo || state.space.owner_id === client.session.user.id;
+  const members = state.demo ? [{
+    email: "alex@studionorth.example",
+    role: "owner"
+  }] : await client.request(`/rest/v1/folio_members?space_id=eq.${state.space.id}&select=email,role&order=email`);
+  const invites = state.demo ? [] : await client.request(`/rest/v1/folio_invites?space_id=eq.${state.space.id}&select=email&order=email`);
+  const rows = [...members, ...invites.map(invite => ({
+    ...invite,
+    role: "invited"
+  }))];
+  $("memberList").replaceChildren(...rows.map(member => {
+    const row = element("div", "member-row");
+    row.append(element("span", "", member.email), element("small", "", member.role));
+    return row;
+  }));
+  $("inviteForm").hidden = !owner;
+  $("teamDialog").showModal();
+}
+
+$("authForm").addEventListener("submit", event => {
+  event.preventDefault();
+  authenticate(false);
+});
+$("signup").addEventListener("click", () => authenticate(true));
+async function authenticate(signup) {
+  if (!$("authForm").reportValidity()) return;
+  await run(async () => {
+    $("authMessage").textContent = "";
+    const form = new FormData($("authForm"));
+    try {
+      if (await client.login(form.get("email").trim(), form.get("password"), signup)) {
+        $("authForm").reset();
+        await start();
+      } else $("authMessage").textContent = "Check your inbox to confirm your email, then return here to log in. If you already have an account, log in instead.";
+    } catch (error) {
+      $("authMessage").textContent = error.message;
+    }
+  });
+}
+$("demo").addEventListener("click", () => run(() => start(true)));
+$("logout").addEventListener("click", () => run(async () => {
+  if (!await discard()) return;
+  if (!state.demo) await client.logout();
+  state.generation++;
+  state.spaces = [];
+  state.entries = [];
+  state.space = null;
+  state.editor = null;
+  state.dirty = false;
+  state.section = "desktop";
+  state.folder = null;
+  $("sidebar").classList.remove("open");
+  $("workspace").hidden = true;
+  $("auth").hidden = false;
+  $("editorDialog").close();
+  $("teamDialog").close();
+  $("richEditor").replaceChildren();
+  $("textEditor").value = "";
+  $("imagePreview").removeAttribute("src");
+  rasterSource = "";
+  $("fileGrid").replaceChildren();
+  $("spaceSelect").replaceChildren();
+  $("accountName").textContent = "";
+  $("spaceName").textContent = "";
+  $("search").value = "";
+  $("statusFilter").value = "";
+}));
+$("spaceSelect").addEventListener("change", () => run(() => selectSpace($("spaceSelect").value)));
+$("newSpace").addEventListener("click", () => $("spaceDialog").showModal());
+$("spaceForm").addEventListener("submit", event => {
+  event.preventDefault();
+  run(async () => {
+    const name = new FormData(event.target).get("name").trim();
+    if (!name) throw new Error("Give your space a name.");
+    if (state.demo) throw new Error("Log in to create a persistent shared space. The demo has one local space.");
+    const id = await client.rpc("create_space", {
+      space_name: name
+    });
+    state.spaces = await client.spaces();
+    $("spaceSelect").replaceChildren(...state.spaces.map(space => new Option(space.name, space.id)));
+    $("spaceSelect").value = id;
+    await selectSpace(id);
+    $("spaceDialog").close();
+    event.target.reset();
+    notify("Your new space is ready. Invite your team to get started.");
+  });
+});
+document.querySelectorAll("[data-section]").forEach(node => node.addEventListener("click", () => {
+  state.section = node.dataset.section;
+  state.folder = null;
+  $("search").value = "";
+  $("statusFilter").value = "";
+  $("sidebar").classList.remove("open");
+  $("menu").setAttribute("aria-expanded", "false");
+  render();
+  window.scrollTo(0, 0);
+}));
+$("menu").addEventListener("click", () => {
+  $("menu").setAttribute("aria-expanded", String($("sidebar").classList.toggle("open")));
+});
+$("team").addEventListener("click", () => run(showTeam));
+$("inviteForm").addEventListener("submit", event => {
+  event.preventDefault();
+  run(async () => {
+    if (state.demo) throw new Error("Invitations are available after you log in to a shared space.");
+    await client.rpc("invite_member", {
+      target_space: state.space.id,
+      invite_email: new FormData(event.target).get("email").trim()
+    });
+    event.target.reset();
+    $("teamDialog").close();
+    await showTeam();
+    notify("Invitation added. Share this app's URL with your collaborator.");
+  });
+});
+$("create").addEventListener("click", () => {
+  if (!state.space) {
+    $("spaceDialog").showModal();
+    return;
+  }
+  $("createDialog").showModal();
+});
+$("createForm").addEventListener("submit", event => {
+  event.preventDefault();
+  run(async () => {
+    const data = new FormData(event.target),
+      kind = data.get("kind"),
+      title = data.get("title").trim();
+    if (!title) throw new Error("Give your item a name.");
+    const content = kind === "svg" ? '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="560" viewBox="0 0 800 560"><rect width="800" height="560" fill="#e1e9d8"/><circle cx="400" cy="280" r="160" fill="#276452"/></svg>' : kind === "document" ? "<p>Start your next great idea here.</p>" : "";
+    const entry = await createEntry({
+      title,
+      kind,
+      content,
+      status: "draft",
+      description: ""
+    });
+    $("createDialog").close();
+    event.target.reset();
+    if (kind !== "folder") openEditor(entry);
+  });
+});
+$("upload").addEventListener("click", () => {
+  if (!state.space) $("spaceDialog").showModal();
+  else $("fileInput").click();
+});
+$("fileInput").addEventListener("change", event => run(async () => {
+  const files = [...event.target.files];
+  let count = 0;
+  try {
+    for (const file of files) {
+      await importFile(file);
+      count++;
+    }
+    if (count) notify(`${count} ${count === 1 ? "file" : "files"} added to your space.`);
+  } catch (error) {
+    throw new Error(`${error.message}${count ? ` ${count} earlier file(s) were uploaded successfully.` : ""}`);
+  } finally {
+    event.target.value = "";
+  }
+}));
+["search", "statusFilter", "sort"].forEach(id => $(id).addEventListener(id === "search" ? "input" : "change", render));
+["grid", "list"].forEach(view => $(`${view}View`).addEventListener("click", () => {
+  $("fileGrid").classList.toggle("list", view === "list");
+  for (const mode of ["grid", "list"]) {
+    $(`${mode}View`).classList.toggle("active", mode === view);
+    $(`${mode}View`).setAttribute("aria-pressed", String(mode === view));
+  }
+}));
+$("refresh").addEventListener("click", () => run(async () => {
+  if (!state.demo) {
+    await client.rpc("accept_invites");
+    state.spaces = await client.spaces();
+    const previous = state.space?.id;
+    $("spaceSelect").replaceChildren(...state.spaces.map(space => new Option(space.name, space.id)));
+    if (state.spaces.some(space => space.id === previous)) {
+      $("spaceSelect").value = previous;
+      await refreshEntries();
+    } else {
+      await selectSpace(state.spaces[0]?.id);
+      $("spaceSelect").value = state.space?.id || "";
+    }
+  }
+  notify(state.demo ? "You're exploring a local demo. Log in for collaboration." : "Your workspace is up to date.");
+}));
+document.querySelectorAll("[data-close]").forEach(node => node.addEventListener("click", () => node.closest("dialog").close()));
+$("closeEditor").addEventListener("click", () => run(closeEditor));
+$("editorDialog").addEventListener("cancel", event => {
+  event.preventDefault();
+  if (!state.busy) run(closeEditor);
+});
+document.querySelectorAll("dialog:not(#confirmDialog)").forEach(dialog => dialog.addEventListener("cancel", event => {
+  if (state.busy) event.preventDefault();
+}));
+$("save").addEventListener("click", () => run(save));
+$("download").addEventListener("click", () => run(exportEntry));
+["entryTitle", "entryDescription", "entryStatus", "richEditor", "textEditor"].forEach(id => $(id).addEventListener("input", () => {
+  markDirty();
+  if (id === "entryTitle") $("editorHeading").textContent = $("entryTitle").value || "Untitled";
+  if (id === "textEditor" && state.editor.kind === "svg") {
+    try {
+      $("imagePreview").src = svgURL($("textEditor").value);
+      $("editorFootnote").textContent = "Valid SVG · Unsaved changes";
+    } catch (error) {
+      $("editorFootnote").textContent = error.message;
+    }
+  }
+}));
+$("richEditor").addEventListener("paste", event => {
+  event.preventDefault();
+  const clipboard = event.clipboardData;
+  const html = clipboard.getData("text/html");
+  if (html) document.execCommand("insertHTML", false, sanitizeHTML(html));
+  else document.execCommand("insertText", false, clipboard.getData("text/plain"));
+  markDirty();
+});
+$("richEditor").addEventListener("drop", event => event.preventDefault());
+document.querySelectorAll("[data-command]").forEach(node => {
+  node.addEventListener("mousedown", event => event.preventDefault());
+  node.addEventListener("click", () => {
+    $("richEditor").focus();
+    document.execCommand(node.dataset.command, false, node.dataset.value || null);
+    markDirty();
+  });
+});
+
+function previewTransform() {
+  $("imagePreview").style.transform = `scaleX(${flipped ? -1 : 1}) rotate(${rotation}deg)`;
+  $("imagePreview").style.filter = `brightness(${brightness}%)`;
+  markDirty();
+}
+document.querySelectorAll("[data-image]").forEach(node => node.addEventListener("click", () => {
+  if (node.dataset.image === "rotate") rotation = (rotation + 90) % 360;
+  else flipped = !flipped;
+  previewTransform();
+}));
+$("brightness").addEventListener("input", () => {
+  brightness = Number($("brightness").value);
+  previewTransform();
+});
+$("reloadEntry").addEventListener("click", () => run(async () => {
+  if (!await confirmAction("Load the latest version?", "This discards the version in your editor. Export first if you need to keep your edits.")) return;
+  await refreshEntries();
+  const latest = state.entries.find(entry => entry.id === state.editor.id);
+  if (!latest) {
+    state.dirty = false;
+    await closeEditor();
+    notify("This item has been deleted by another member.", true);
+  } else openEditor(latest);
+}));
+$("deleteEntry").addEventListener("click", () => run(async () => {
+  if (state.entries.some(entry => entry.parent_id === state.editor.id)) throw new Error("This folder is not empty. Delete or export its items individually first.");
+  if (!await confirmAction("Delete this item for everyone?", "This permanently removes the shared item. Export a copy first if you need to keep it.")) return;
+  try {
+    if (!state.demo) await client.remove(state.editor);
+    state.generation++;
+    state.entries = state.entries.filter(entry => entry.id !== state.editor.id);
+    state.dirty = false;
+    await closeEditor();
+    render();
+    notify("Item deleted.");
+  } catch (error) {
+    if (error.message !== "CONFLICT") throw error;
+    $("conflict").hidden = false;
+    notify("Delete stopped: this item changed. Load the latest version first.", true);
+  }
+}));
+window.addEventListener("beforeunload", event => {
+  if (state.dirty) {
+    event.preventDefault();
+    event.returnValue = "";
+  }
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && $("confirmDialog").open) {
+    event.preventDefault();
+    $("confirmDialog").close("cancel");
+    return;
+  }
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s" && state.editor) {
+    event.preventDefault();
+    run(save);
+  }
+});
+setInterval(async () => {
+  if (document.hidden || state.busy || state.demo || !client.session || $("workspace").hidden) return;
+  try {
+    await refreshEntries();
+  } catch (error) {
+    $("syncStatus").textContent = "Sync unavailable";
+    $("connectionNote").textContent = error.message;
+  }
+}, 12000);
+$("setupNotice").hidden = client.configured;
+try {
+  client.restore();
+  if (client.session) run(() => start());
+} catch (error) {
+  $("authMessage").textContent = error.message;
+}

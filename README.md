@@ -2,9 +2,9 @@
 
 [Explore the live app catalog](https://alphadyn.github.io/apps/) · [View this repository on GitHub](https://github.com/alphadyn/apps)
 
-This repository is a portfolio-style collection of **20 active, independent projects**: interactive demos, data visualizations, browser apps, and Python utilities. Every project is designed to be explored on its own, with its own README and a live GitHub Pages entry whenever applicable. The collection intentionally mixes dependency-free static experiences with apps that use Supabase, Flask, or Vercel APIs.
+This repository is a portfolio-style collection of **21 active, independent projects**: interactive demos, data visualizations, browser apps, and Python utilities. Every project is designed to be explored on its own, with its own README and a live GitHub Pages entry whenever applicable. The collection intentionally mixes dependency-free static experiences with apps that use Supabase, Flask, or Vercel APIs.
 
-The [landing page](index.html) is the visual launch point for the portfolio. It highlights four featured projects and provides an alphabetical catalog of all 20 apps and experiments, each with a short summary, category, icon, and launch link. Project pages link back to this repository and its catalog documentation.
+The [landing page](index.html) is the visual launch point for the portfolio. It highlights four featured projects and provides an alphabetical catalog of all 21 apps and experiments, each with a short summary, category, icon, and launch link. Project pages link back to this repository and its catalog documentation.
 
 Its social link-preview image is generated from the Signika logo SVGs with `python3 -m scripts.generate_social_preview` (requires Pillow and resvg-py, installable with `python3 -m pip install Pillow resvg-py`). After changing the image, update the version in the landing page's Open Graph and Twitter image URLs to encourage cache refreshes; preview caching is controlled by each sharing platform.
 
@@ -28,6 +28,7 @@ Projects are listed alphabetically, matching the catalog on the landing page. Se
 - [Daily Brief](daily-brief/) ([Open app](https://alphadyn.github.io/apps/daily-brief/)) — A concise daily overview that groups headlines from Google News, Reuters, CNN, BBC, Bloomberg, and CNBC.
 - [Earth Explorer](earth-explorer/) ([Open app](https://alphadyn.github.io/apps/earth-explorer/)) — Refined dark 3D atlas with CARTO/OpenStreetMap street tiles, city and landmark search, coordinate inspection, country overlays, and great-circle distance measurement.
 - [Experiences](experiences/) ([Open app](https://alphadyn.github.io/apps/experiences/)) — Supabase-backed journal with trips, shareable Experience collections, Event maps, precise location picking, and media carousels.
+- [Folio](folio/) ([Setup guide](folio/README.md)) — Invitation-only collaborative desktop, rich-text documents, plain text, SVG and raster image editing, and conflict-safe saves with Supabase Auth and a CMS publishing workflow.
 - [Forma](forma/) ([Open app](https://alphadyn.github.io/apps/forma/)) — Browser-based home concept studio with 17 space types, right-angle and shared-wall resizing, directly selectable doors and windows, 2D floor plans, whole-property 3D views, local saving, and SVG/JSON export. No account needed.
 - [Fractals](fractals/) ([Open app](https://alphadyn.github.io/apps/fractals/)) — Interactive fractal visualizer.
 - [Fund Map](fund-map/) ([Open app](https://alphadyn.github.io/apps/fund-map/)) — Explore selected funds sized by reported net assets, with illustrative S&P 500 DCF proxy estimates.

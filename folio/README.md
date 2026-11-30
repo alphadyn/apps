@@ -1,0 +1,54 @@
+# Folio
+
+[Open Folio](https://alphadyn.github.io/apps/folio/) · [App catalog](../index.html)
+
+A collaborative content desktop for invitation-only teams. Folio is an independent static app; it does not replace Nexus or change its data.
+
+## What you can do
+
+- Sign up, confirm your email, log in, and log out using Supabase Auth.
+- Create private spaces and invite collaborators by verified email. Owners add invitations under **Members & invites**, then share the app URL themselves. Folio does not send invitation emails. Invitees sign in (or select Refresh if already signed in) to accept their invitations.
+- Organize files in nested folders; search titles and descriptions; switch between grid and list views.
+- Write plain text and Markdown source, or rich-text documents with headings, emphasis, lists, and undo/redo.
+- Upload PNG/JPEG images; rotate, flip, adjust brightness, and export edited images. Raster editing is limited to 24 megapixels.
+- Create, preview, and edit SVG designs as source. SVGs are rendered only as images, never inserted into the page DOM.
+- Manage Draft, In review, and Published states with descriptions in **Content manager**. These are editorial states, not public access grants or a public website publishing system.
+- Export text, SVG, PNG/JPEG, and HTML documents. HTML imports and exports provide portable word-processing content; binary Microsoft Word `.doc`/`.docx` files are **not** supported.
+- Rename items and delete them from their editor. Use the details button on folders to rename or delete empty folders. Folder placement is chosen at creation; moving items is not currently supported.
+
+Every member can view, edit, and delete items in their space. Only owners can invite. Removing members, transferring ownership, account deletion, and password recovery currently require Supabase administration; there is no in-app management UI for these operations.
+
+## Backend setup
+
+1. Create a Supabase project, or use an existing project you administer.
+2. Run [supabase-schema.sql](supabase-schema.sql) in its SQL Editor. The script is transactional, additive, and rerunnable. It creates only `folio_*` objects; it does not touch other apps' tables or storage.
+3. Enable **Email** authentication and **Confirm email**. Configure your production SMTP provider and auth rate limits before inviting a team.
+4. Set Supabase **Site URL** to `https://alphadyn.github.io/apps/folio/` (or your deployed app URL). Allow that URL and your local development URL in Auth redirect URLs.
+5. Add the public project URL and publishable/anon key to [supabase-config.js](supabase-config.js). **Never use a service-role key.** The configuration intentionally ships empty, so Folio will not connect to another app's database accidentally.
+6. Serve the repository and open `/folio/`. Create two verified accounts. Create a space as the first, invite the second account's email, and sign in as the second in a separate browser profile. Confirm both can edit the same document, while an uninvited third account cannot access it.
+
+The header brand returns to Folio's entry URL. Leaving with unsaved edits triggers a browser confirmation.
+
+## Persistence and collaboration
+
+Content is stored in the `folio_entries` Postgres table, including images as data URLs. Uploads are limited to 5 MB per file; this simple architecture suits small editorial teams, not large asset libraries. Database constraints also cap stored content. No Storage bucket or external document service is needed.
+
+The workspace checks for changes every 12 seconds while visible and supports manual refresh. Open editors are never silently replaced. Saves and deletes compare the revision originally opened with the server revision; a database trigger increments revisions atomically. If someone else saves first, the later save is rejected. Export your edits, then **Load latest** and reconcile them manually. This is shared, conflict-safe editing, **not** simultaneous character-by-character co-authoring, CRDT merging, presence, or edit history.
+
+Workspace rows are protected by authenticated membership RLS, not UI-only filters. Membership/invitation writes are restricted to narrowly scoped server functions. Invitation acceptance checks the confirmed email against `auth.users`. No anonymous access is granted.
+
+Login credentials are not retained. Auth tokens are stored in tab-scoped `sessionStorage` to restore a refresh and removed after successful server logout. A failed logout stays visible and does not pretend the server session ended. Closing a tab clears its locally stored session. There is no cross-tab token synchronization.
+
+**Explore a local demo** is explicitly separate from authenticated data. It requires no configuration, uses only memory, cannot send invitations, and loses edits on reload or logout.
+
+## Local preview and validation
+
+Use the repository's **Preview apps portfolio** VS Code task, or:
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1
+```
+
+Open `http://127.0.0.1:8000/folio/`. Run the repository's Python tests with `./run_tests.sh`. The staging regression checks deployed assets and UI element references. In a local browser console, run `import("./tests/workspace.test.js").then(m => m.runWorkspaceTests())` to exercise sanitization, image validation, conflict responses, errors, token refresh, and logout using a deterministic fetch stub. It does not contact Supabase. These tests do not exercise PostgreSQL/RLS; perform the two-account check above before production. Tests are excluded from the deployed site.
+
+No build, npm packages, Node tests, or application server is required. GitHub Pages serves the frontend. Supabase supplies Auth and Postgres. See [deployment guidance](../DEPLOYMENT.md).

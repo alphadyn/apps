@@ -1,0 +1,52 @@
+"""Stage only deployable portfolio assets, never local runtime state."""
+
+import argparse
+from pathlib import Path
+import shutil
+
+
+EXCLUDED_DIRS = {
+    ".git", ".github", ".vscode", ".venv", "venv", "node_modules",
+    "__pycache__", ".pytest_cache", "tests", "api",
+}
+EXCLUDED_SUFFIXES = {".py", ".pyc", ".sh", ".db", ".sqlite", ".sqlite3", ".pem", ".key"}
+EXCLUDED_FILES = {"package.json", "package-lock.json", "pytest.ini", "requirements-dev.txt"}
+
+
+def stage(source: Path, destination: Path) -> int:
+    source, destination = source.resolve(), destination.resolve()
+    if not source.is_dir():
+        raise ValueError("The source must be an existing directory")
+    if destination == source or source in destination.parents:
+        raise ValueError("The staging destination must be outside the source tree")
+    if destination.exists() and any(destination.iterdir()):
+        raise ValueError("The staging destination must be empty")
+    count = 0
+    for path in source.rglob("*"):
+        relative = path.relative_to(source)
+        if any(part.startswith(".") or part in EXCLUDED_DIRS for part in relative.parts[:-1]):
+            continue
+        if path.is_symlink() or not path.is_file():
+            continue
+        name = path.name
+        if (name.startswith(".") or name in EXCLUDED_FILES
+                or path.suffix in EXCLUDED_SUFFIXES
+                or name.endswith((".db-wal", ".db-shm", ".sqlite-wal", ".sqlite-shm", ".sqlite3-wal", ".sqlite3-shm"))
+                or ".test." in name or ".spec." in name
+                or name.startswith(("test_", "requirements"))):
+            continue
+        target = destination / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, target)
+        count += 1
+    if not (destination / "index.html").is_file():
+        raise ValueError("The staged site has no index.html")
+    return count
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=Path)
+    parser.add_argument("destination", type=Path)
+    args = parser.parse_args()
+    print(f"Staged {stage(args.source, args.destination)} public files")

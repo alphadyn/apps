@@ -56,22 +56,7 @@ jobs:
         run: python3 experiences/build_share_pages.py
 
       - name: Prepare Pages artifact
-        run: |
-          mkdir -p "$RUNNER_TEMP/pages-site"
-          rsync -a \
-            --exclude='/.git/' \
-            --exclude='/.github/' \
-            --exclude='/.vscode/' \
-            --exclude='.pytest_cache/' \
-            --exclude='__pycache__/' \
-            --exclude='*.pyc' \
-            --exclude='/.venv/' \
-            --exclude='/venv/' \
-            --exclude='node_modules/' \
-            --exclude='/nexus/cms_database.db' \
-            --exclude='/nexus/cms_database.db-shm' \
-            --exclude='/nexus/cms_database.db-wal' \
-            ./ "$RUNNER_TEMP/pages-site/"
+        run: python3 scripts/stage_pages.py . "$RUNNER_TEMP/pages-site"
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5

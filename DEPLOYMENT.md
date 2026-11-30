@@ -10,11 +10,19 @@ GitHub repository settings should use **Settings → Pages → Build and deploym
 
 The preview-page generation steps use public app configuration and do not need deployment secrets. Pulse and Experiences share previews read public data using the public Supabase configuration in their app directories.
 
-After the builds, the workflow stages the site in the runner's temporary directory. Generated data, histories, and share pages are included; Git metadata, editor settings, Python caches, dependency directories, and the Nexus SQLite database and its sidecars are excluded from the Pages artifact. This does not remove those database files from Git history or any previous deployment.
+After the builds, [stage_pages.py](scripts/stage_pages.py) stages the site in an empty directory outside the source tree. Generated data, histories, and share pages are included. Hidden files (including `.env`), Git metadata, editor settings, caches, dependencies, tests, Python/shell source, serverless API source, private key files, and SQLite databases and sidecars are excluded. Symlinks are not published. Staging is regression-tested and refuses to overwrite an existing artifact. This does not remove files from Git history or previous deployments.
+
+## Folio collaborative workspace
+
+[Folio](folio/README.md) is deployed at `/apps/folio/` with the same static Pages artifact; no additional Node build, application server, or Vercel project is needed. Apply its additive [Supabase schema](folio/supabase-schema.sql), enable confirmed-email authentication, configure SMTP and redirect URLs, and set only the public URL/key in [supabase-config.js](folio/supabase-config.js). The configuration ships empty, so authentication/shared saves require this administrator setup. The clearly labeled in-memory demo works without it.
+
+Before going live, verify two invited users can save the same document, stale saves are rejected, and an uninvited account cannot read the space. Published is an internal editorial status, not public website access. See the app guide for file limits and supported formats.
 
 ## Vercel projects
 
 Vercel projects can remain separate when an app needs its own frontend or runtime configuration. The repository-root project also provides API proxy routes for the GitHub Pages apps.
+
+The root [.vercelignore](.vercelignore) excludes local databases and sidecars, environment files, private keys, tests, caches, and Python/shell utilities from Vercel uploads. Unlike the Pages artifact, Vercel retains the root `api/` JavaScript routes and package manifest. Python apps remain local utilities or use their own documented hosting; this root deployment does not run them.
 
 | App | Vercel Root Directory | Configuration |
 | --- | --- | --- |

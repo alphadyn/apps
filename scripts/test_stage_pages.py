@@ -1,0 +1,45 @@
+from pathlib import Path
+import re
+
+from scripts.stage_pages import stage
+
+
+def test_staging_excludes_runtime_files_and_keeps_app_assets(tmp_path):
+    source, output = tmp_path / "source", tmp_path / "public"
+    expected = {"index.html", "folio/index.html", "folio/app.js", "folio/styles.css", "folio/supabase-schema.sql"}
+    excluded = {
+        ".env", ".env.production", ".git/config", ".vscode/tasks.json",
+        "nexus/cms_database.db", "nexus/cms_database.db-wal", "nexus/cms_database.db-shm",
+        "elsewhere/private.sqlite3", "elsewhere/private.sqlite3-wal",
+        "folio/tests/workspace.test.js", "api/events.js", "scripts/stage_pages.py",
+        "test_app.py", "run_tests.sh", "node_modules/dependency/index.js",
+        ".pytest_cache/state", "app/__pycache__/module.pyc", "private.key",
+    }
+    for relative in expected | excluded:
+        path = source / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(relative)
+    (source / "linked-secret.txt").symlink_to(source / ".env")
+    assert stage(source, output) == len(expected)
+    assert {str(path.relative_to(output)) for path in output.rglob("*") if path.is_file()} == expected
+    try:
+        stage(source, source / "public")
+    except ValueError as error:
+        assert "outside" in str(error)
+    else:
+        raise AssertionError("Nested staging must be rejected")
+    try:
+        stage(source, output)
+    except ValueError as error:
+        assert "empty" in str(error)
+    else:
+        raise AssertionError("Existing output must not be overwritten")
+
+    root = Path(__file__).resolve().parents[1]
+    html = (root / "folio/index.html").read_text()
+    ids = re.findall(r'\bid="([^"]+)"', html)
+    assert len(ids) == len(set(ids)), "Folio has duplicate HTML IDs"
+    js = (root / "folio/app.js").read_text()
+    assert set(re.findall(r'\$\("([^"]+)"\)', js)) <= set(ids)
+    for asset in re.findall(r'(?:src|href)="([^"]+\.(?:js|css|svg))"', html):
+        assert (root / "folio" / asset).is_file()

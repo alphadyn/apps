@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#276452">
+  <meta name="description" content="Folio is a shared desktop for your team's documents, designs, and published content.">
+  <title>Folio — A space for good work</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <section id="auth" class="auth-screen">
+    <div class="auth-story">
+      <a href="../" class="brand"><img src="icon.svg" alt="" width="40" height="40"> folio<span>WORKSPACE</span></a>
+      <div><p class="eyebrow">LESS SCATTERED. MORE TOGETHER.</p><h1>A space for<br>good work.</h1><p>Your words, ideas, and designs.<br>One thoughtful home for everything you create together.</p><div class="paper-stack" aria-hidden="true"><div class="paper back"></div><div class="paper"><span class="paper-label">THE NEXT CHAPTER</span><h2>Make room<br>for great ideas.</h2><i></i><i></i><i></i><span class="paper-stamp">F.</span></div></div></div>
+      <small>CREATE WITH CLARITY. SHARE WITH CONFIDENCE.</small>
+    </div>
+    <div class="auth-panel">
+      <div class="auth-card">
+        <p class="eyebrow">YOUR SHARED CREATIVE SPACE</p><h2>Welcome to Folio</h2><p class="muted">Pick up where inspiration left off.</p>
+        <form id="authForm">
+          <label>Email address<input name="email" type="email" autocomplete="email" placeholder="you@company.com" required></label>
+          <label>Password<input name="password" type="password" autocomplete="current-password" minlength="8" placeholder="At least 8 characters" required></label>
+          <button class="primary" type="submit">Log in <span aria-hidden="true">→</span></button>
+          <button id="signup" type="button" class="secondary">Create an account</button>
+        </form>
+        <p id="authMessage" role="status" class="message"></p>
+        <div id="setupNotice" class="setup-notice" hidden><strong>Connect your workspace</strong><p>Set your public Supabase URL and key in <code>supabase-config.js</code>, then apply <code>supabase-schema.sql</code>. No private key belongs in this app.</p><a href="README.md">Read the setup guide →</a></div>
+        <button id="demo" class="text-button">Explore a local demo <span aria-hidden="true">↗</span></button>
+        <p class="auth-footnote">Private spaces. Shared possibilities.<br>Only invited members can access your work.</p>
+      </div>
+    </div>
+  </section>
+
+  <div id="workspace" class="app" hidden>
+    <aside id="sidebar" class="sidebar">
+      <a class="brand" href="./"><img src="icon.svg" alt="" width="34" height="34"> folio<span>WORKSPACE</span></a>
+      <label class="space-label">YOUR SPACE<select id="spaceSelect" aria-label="Current space"></select></label>
+      <button id="newSpace" class="text-button new-space">+ Create a space</button>
+      <div class="nav-caption">WORKSPACE</div>
+      <nav aria-label="Workspace navigation">
+        <button data-section="desktop" class="nav-item active"><span aria-hidden="true">▦</span> Desktop <span id="desktopCount" class="count">0</span></button>
+        <button data-section="documents" class="nav-item"><span aria-hidden="true">▤</span> Documents</button>
+        <button data-section="images" class="nav-item"><span aria-hidden="true">▧</span> Images &amp; designs</button>
+        <button data-section="cms" class="nav-item"><span aria-hidden="true">◉</span> Content manager</button>
+      </nav>
+      <div class="sidebar-divider"></div>
+      <div class="nav-caption">COLLABORATION</div>
+      <button id="team" class="nav-item"><span aria-hidden="true">♧</span> Members &amp; invites</button>
+      <div class="sidebar-bottom">
+        <div class="workspace-note"><span class="status-dot"></span><strong id="connection">Shared, not scattered.</strong><p id="connectionNote">Changes checked every 12 seconds.</p></div>
+        <div class="account"><span id="avatar" class="avatar">F</span><div><strong id="accountName"></strong><small id="accountMode">Team member</small></div><button id="logout" class="icon-button" aria-label="Log out" title="Log out">↪</button></div>
+        <a class="catalog-link" href="../">← Alphadyn Apps</a>
+      </div>
+    </aside>
+    <div class="main-shell">
+      <header class="topbar"><div class="topbar-location"><button id="menu" class="icon-button menu-button" aria-label="Toggle navigation" aria-expanded="false">☰</button><span id="spaceName">Workspace</span><span class="muted">/</span><strong id="sectionName">Desktop</strong></div><div class="topbar-actions"><span id="syncStatus" role="status">Up to date</span><button id="refresh" class="icon-button" aria-label="Refresh workspace" title="Refresh workspace">↻</button><span id="memberBadge" class="avatar small">F</span></div></header>
+      <main>
+        <div id="demoBanner" class="demo-banner" hidden><span><strong>Local demo</strong> · Changes last until you leave. Sign in for shared, persistent work.</span></div>
+        <section class="page-heading"><div><p class="eyebrow" id="pageEyebrow">A LITTLE SPACE. A LOT OF POSSIBILITY.</p><h1 id="pageTitle">Your desktop</h1><p id="pageSubtitle" class="muted">Everything you're working on, thoughtfully in one place.</p></div><div class="heading-actions"><button id="upload" class="secondary">↑ <span>Upload</span></button><button id="create" class="primary">+ New <span>item</span></button></div></section>
+        <div class="toolbar"><label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Find something in your space…" aria-label="Search files"></label><select id="statusFilter" aria-label="Filter by publishing status"><option value="">All statuses</option><option value="draft">Draft</option><option value="review">In review</option><option value="published">Published</option></select><select id="sort" aria-label="Sort files"><option value="updated">Last modified</option><option value="name">Name A–Z</option></select><div class="view-switch"><button id="gridView" class="active" aria-label="Grid view" aria-pressed="true">▦</button><button id="listView" aria-label="List view" aria-pressed="false">☷</button></div></div>
+        <div class="content-heading"><nav id="breadcrumbs" aria-label="Folder path"></nav><span id="resultCount" class="muted"></span></div>
+        <div id="fileGrid" class="file-grid" aria-live="polite"></div>
+        <div id="empty" class="empty-state" hidden><span aria-hidden="true">▱</span><h2>A little room for your next idea</h2><p class="muted">Create a document, add a folder, or upload something worth sharing.</p></div>
+        <footer class="desktop-footer"><span>MADE FOR YOUR NEXT GREAT IDEA</span><span id="footerCount"></span></footer>
+      </main>
+    </div>
+  </div>
+
+  <dialog id="createDialog"><form id="createForm"><div class="dialog-heading"><div><p class="eyebrow">START SOMETHING GOOD</p><h2>Create a new item</h2></div><button type="button" data-close class="icon-button" aria-label="Close">×</button></div><label>Name<input name="title" placeholder="Give your idea a name" maxlength="160" required></label><label>Type<select name="kind"><option value="document">Document · rich text</option><option value="text">Text file · plain text</option><option value="folder">Folder</option><option value="svg">Design · SVG</option></select></label><button class="primary" type="submit">Create item →</button></form></dialog>
+  <dialog id="spaceDialog"><form id="spaceForm"><div class="dialog-heading"><h2>Create a space</h2><button type="button" data-close class="icon-button" aria-label="Close">×</button></div><label>Space name<input name="name" maxlength="80" placeholder="e.g. Studio North" required></label><p class="muted">A private home for your team's work. Invite collaborators after creating it.</p><button class="primary">Create space →</button></form></dialog>
+  <dialog id="teamDialog"><div class="dialog-heading"><div><p class="eyebrow">BETTER TOGETHER</p><h2>Members &amp; invites</h2></div><button data-close class="icon-button" aria-label="Close">×</button></div><div id="memberList"></div><form id="inviteForm"><label>Invite by email<input name="email" type="email" placeholder="colleague@company.com" required></label><button class="primary">Add invitation →</button><p class="muted">Space owners can invite. Share this app's URL; invitations are accepted when that verified email signs in. No email is sent by Folio.</p></form></dialog>
+  <dialog id="editorDialog" class="editor-dialog"><div class="editor-header"><div><span id="editorKind" class="eyebrow">DOCUMENT</span><h2 id="editorHeading">Untitled</h2></div><div class="editor-actions"><button id="download" class="secondary">Export</button><button id="save" class="primary">Save changes</button><button id="closeEditor" class="icon-button" aria-label="Close editor">×</button></div></div>
+    <div id="conflict" class="conflict" role="alert" hidden><strong>This item changed in another session.</strong><span>Your edits have not been overwritten. Export your work before loading the latest version.</span><button id="reloadEntry" class="secondary">Load latest</button></div>
+    <div class="editor-layout"><section class="editor-main"><div id="formatToolbar" class="format-toolbar" role="toolbar" aria-label="Document formatting"><button data-command="bold" aria-label="Bold"><b>B</b></button><button data-command="italic" aria-label="Italic"><i>I</i></button><button data-command="underline" aria-label="Underline"><u>U</u></button><button data-command="formatBlock" data-value="h2">Heading</button><button data-command="formatBlock" data-value="p">Paragraph</button><button data-command="insertUnorderedList" aria-label="Bullet list">• List</button><button data-command="undo">Undo</button><button data-command="redo">Redo</button></div><div id="richEditor" class="rich-editor" contenteditable="true" role="textbox" aria-label="Document content" aria-multiline="true"></div><textarea id="textEditor" class="text-editor" aria-label="File content" spellcheck="false"></textarea><div id="imageTools" class="format-toolbar"><button data-image="rotate">Rotate 90°</button><button data-image="flip">Flip horizontally</button><label>Brightness <input id="brightness" type="range" min="40" max="160" value="100"></label></div><div id="imageStage" class="image-stage"><img id="imagePreview" alt="Editable image preview"></div><p id="editorFootnote" class="editor-footnote"></p></section><aside class="inspector"><p class="eyebrow">ITEM DETAILS</p><label>Title<input id="entryTitle" maxlength="160" required></label><label>Publishing status<select id="entryStatus"><option value="draft">Draft</option><option value="review">In review</option><option value="published">Published</option></select></label><label>Description<textarea id="entryDescription" rows="5" maxlength="2000" placeholder="A little context goes a long way…"></textarea></label><dl><dt>Last saved</dt><dd id="entryUpdated"></dd><dt>Revision</dt><dd id="entryRevision"></dd></dl><p class="muted">Everyone in this space can edit. Saves are checked against the latest revision.</p><button id="deleteEntry" class="danger">Delete item</button></aside></div>
+  </dialog>
+  <dialog id="confirmDialog"><form method="dialog"><h2 id="confirmTitle">Discard unsaved changes?</h2><p id="confirmText" class="muted"></p><div class="confirm-actions"><button value="cancel" class="secondary">Cancel</button><button value="confirm" class="danger">Continue</button></div></form></dialog>
+  <input id="fileInput" type="file" accept=".txt,.md,.html,.png,.jpg,.jpeg,.svg,text/plain,text/markdown,text/html,image/png,image/jpeg,image/svg+xml" multiple hidden>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

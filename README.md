@@ -15,9 +15,9 @@ Deployment configuration and host-specific setup are documented in [DEPLOYMENT.m
 ## Top apps
 
 1. [Market Map](market-map/) — See the S&P 500 in one market-cap-weighted treemap, colored by implied DCF upside and downside
-2. [Fund Map](fund-map/) — Explore index funds and ETFs sized by reported net assets, with illustrative S&P 500 DCF proxy estimates
-3. [Weight Tracker](weight-tracker/) — Track daily weight with averaged check-ins, date filters, chart exports, and private encrypted JSON backups
-4. [Forma](forma/) — Design contemporary homes with 17 space types, editable floors and lots, whole-property site plans, and full-house 3D concepts
+2. [Folio](folio/) — A shared desktop for documents, text, images, and designs, with private team spaces, conflict-safe editing, and a content publishing workflow
+3. [Forma](forma/) — Design contemporary homes with 17 space types, editable floors and lots, whole-property site plans, and full-house 3D concepts
+4. [Weight Tracker](weight-tracker/) — Track daily weight with averaged check-ins, date filters, chart exports, and private encrypted JSON backups
 
 ## App catalog
 

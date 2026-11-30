@@ -34,7 +34,7 @@ Before changing deployment settings, run the repository tests:
 ./run_tests.sh
 ```
 
-Each top-level project directory is limited to two test cases, with related checks grouped together. The wrapper checks the repository-wide maximum of 10 tests before running the Python suite. The GitHub Pages workflow runs it before building data snapshots or uploading the deployment artifact. A failed test run or data build blocks deployment, leaving the previous deployment live.
+Each top-level project directory is limited to two tests, with related checks grouped together. The wrapper counts Python tests and browser suites against the repository-wide maximum of 10 before running the Python suite. Browser suites run separately as described by their app; they are not executed by the deployment workflow. The GitHub Pages workflow runs the wrapper before building data snapshots or uploading the deployment artifact. A failed test run or data build blocks deployment, leaving the previous deployment live.
 
 GitHub Actions validates the workflow when it runs. The static portfolio can be previewed locally from the repository root with:
 

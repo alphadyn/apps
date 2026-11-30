@@ -95,8 +95,19 @@ body.navigation-open { overflow: hidden; }
   .editor-title { flex-basis: 100%; }
   .editor-title h2 { font-size: 13px; }
   .editor-controls { width: 100%; justify-content: space-between; gap: 8px; }
-  .canvas-floor-nav, .canvas-building-nav { align-items: flex-start; padding: 8px 12px; }
-  .canvas-floor-nav > span, .canvas-building-nav > span { padding-top: 13px; }
+  .canvas-floor-nav, .canvas-building-nav { display: grid; align-items: center; gap: 6px; padding: 8px 12px; }
+  .canvas-floor-nav { grid-template-columns: minmax(0, 1fr) auto; }
+  .canvas-building-nav { grid-template-columns: minmax(0, 1fr); }
+  .canvas-floor-nav > span, .canvas-building-nav > span { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #canvas-floor-list, #canvas-building-list {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 2px 2px 5px;
+    scroll-padding-inline: 4px;
+    scrollbar-width: thin;
+    scrollbar-color: #708b78 #222b25;
+  }
+  #canvas-floor-list button, #canvas-building-list button { flex: 0 0 auto; max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #canvas-floor-list button, #canvas-building-list button, #canvas-add-floor { min-height: 44px; }
   .scope-switch, .view-switch { min-width: 0; }
   .scope-switch button, .view-switch button { min-width: 44px; min-height: 44px; font-size: 12px; padding: 7px 10px; }

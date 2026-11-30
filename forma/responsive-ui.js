@@ -50,7 +50,11 @@ export function setupResponsiveUI() {
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     }
   }, true);
-  navigationMedia.addEventListener("change", () => setNavigation(false));
+  navigationMedia.addEventListener("change", () => {
+    const wasOpen = sidebar.classList.contains("open");
+    setNavigation(false);
+    if (wasOpen && !navigationMedia.matches) document.querySelector("#project-details").focus();
+  });
   compactMedia.addEventListener("change", () => setProperties(propertiesOpen));
   setNavigation(false);
   setProperties(false);

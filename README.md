@@ -104,7 +104,7 @@ python3 -m pip install -r requirements-dev.txt
 ./run_tests.sh
 ```
 
-The wrapper runs the Python suite and enforces a repository-wide maximum of 10 tests, with no more than two tests per top-level project. Related checks can be grouped within a test; Python parametrized tests are not supported by this limit.
+The wrapper runs the Python suite and counts browser suites toward the repository-wide maximum of 10 tests, with no more than two tests per top-level project. Browser suites run separately as described by their app; each `.test.js` file must export one `run...Tests` function. Node tests are not supported. Related checks can be grouped within a test; Python parametrized tests are not supported by this limit.
 
 The pytest configuration is defined in [pytest.ini](pytest.ini).
 

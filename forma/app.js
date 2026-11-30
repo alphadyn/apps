@@ -1,7 +1,7 @@
 import { TYPES, SITE_STRUCTURE_TYPES, createProject, floorArea, projectStats, propertyStats, bounds, isOutdoor, exteriorRoomWalls, roomOutline, roomArea, roomCentroid, validateRoom, validateProject, validateProperty, makeRoom, parseProject, readProjectFile, hasRectangularOutline } from "./model.js?v=20261205-1";
 import { renderPropertyView } from "./property-view.js?v=20261205-1";
 import { propertyFeatures, propertyItem, movePropertyItem, resizePropertyItem, updatePropertyItem, addPropertyItem, removePropertyItem } from "./property-edit.js?v=20261205-1";
-import { setupResponsiveUI } from "./responsive-ui.js?v=20261128-1";
+import { setupResponsiveUI } from "./responsive-ui.js?v=20261206-1";
 import { setupLayersUI } from "./layers-ui.js";
 import { renderFloor3D } from "./floor-view.js?v=20261205-1";
 import { cameraFromDrag, createCamera, DEFAULT_CAMERA, normalizeCamera } from "./camera.js";
@@ -258,10 +258,11 @@ function render() {
   $(".floor-mini").hidden = stats.floors !== project.floors.length;
   const floors = currentFloors(), building = currentBuilding();
   $("#canvas-floor-label").textContent = `${building?.name || "Main house"} floors`;
+  $("#canvas-floor-label").title = $("#canvas-floor-label").textContent;
   $("#floor-list").innerHTML = floors.map((item, index) => `<button class="floor-button ${item.id === activeFloor ? "active" : ""}" data-floor="${escape(item.id)}" ${item.id === activeFloor ? 'aria-current="true"' : ""}><span class="floor-indicator">${index ? String(index).padStart(2, "0") : "G"}</span>${escape(item.name)}<span class="floor-area">${areaText(floorArea(item))}</span></button>`).join("");
   const floorListKey = JSON.stringify(floors.map(({ id, name }) => [id, name]));
   if (floorListKey !== canvasFloorListKey) {
-    $("#canvas-floor-list").innerHTML = floors.map(item => `<button type="button" data-floor="${escape(item.id)}">${escape(item.name)}</button>`).join("");
+    $("#canvas-floor-list").innerHTML = floors.map(item => `<button type="button" data-floor="${escape(item.id)}" title="${escape(item.name)}">${escape(item.name)}</button>`).join("");
     canvasFloorListKey = floorListKey;
   }
   $("#canvas-floor-list").querySelectorAll("button").forEach(button => {
@@ -272,7 +273,7 @@ function render() {
   const buildings = [["site", "Whole property"], ["house", "Main house"], ...(project.property.layout?.structures || []).map((item, index) => [`building-${index}`, item.name])];
   const buildingListKey = JSON.stringify(buildings);
   if (buildingListKey !== canvasBuildingListKey) {
-    $("#canvas-building-list").innerHTML = buildings.map(([id, name]) => `<button type="button" data-view-building="${id}">${escape(name)}</button>`).join("");
+    $("#canvas-building-list").innerHTML = buildings.map(([id, name]) => `<button type="button" data-view-building="${id}" title="${escape(name)}">${escape(name)}</button>`).join("");
     canvasBuildingListKey = buildingListKey;
   }
   $("#canvas-building-list").querySelectorAll("button").forEach(button => {
@@ -943,6 +944,15 @@ function svgPoint(event) {
 hydrateIcons();
 const responsiveUI = setupResponsiveUI();
 const layersUI = setupLayersUI({ button: $("#layers-button"), popover: $("#layers-popover"), openButton: $("#guide-fixtures") });
+for (const list of [$("#canvas-floor-list"), $("#canvas-building-list")]) {
+  list.addEventListener("focusin", event => {
+    const button = event.target.closest("button");
+    if (!button || list.scrollWidth <= list.clientWidth) return;
+    const bounds = list.getBoundingClientRect(), item = button.getBoundingClientRect();
+    if (item.left < bounds.left) list.scrollLeft += item.left - bounds.left - 4;
+    else if (item.right > bounds.right) list.scrollLeft += item.right - bounds.right + 4;
+  });
+}
 $("#sample-count").textContent = SAMPLE_DESIGNS.length;
 document.addEventListener("click", event => {
   const building = event.target.closest("#canvas-building-list [data-view-building]");

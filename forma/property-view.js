@@ -10,7 +10,7 @@ export { propertyFeatures } from "./property-edit.js?v=20261130-1";
 const escape = value => String(value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const number = value => Number(value.toFixed(2));
 
-export function renderPropertyView(project, { view = "2d", zoom = 1, pan = { x: 0, y: 0 }, dimensions = true, labels = true, roof = true, viewportWidth = 900, camera: angles = DEFAULT_CAMERA, units = "metric", idPrefix = "", editable = false, selectedSite = null, selectedSites = null, selectedOpening = null, framing = null } = {}) {
+export function renderPropertyView(project, { view = "2d", zoom = 1, pan = { x: 0, y: 0 }, dimensions = true, labels = true, roof = true, viewportWidth = 900, camera: angles = DEFAULT_CAMERA, units = "metric", idPrefix = "", editable = false, selectedSite = null, selectedSites = null, selectedOpening = null, framing = null, focusBuilding = null } = {}) {
   const iso = view === "3d";
   const camera = createCamera(angles), projectPoint = camera.project;
   const p = project.property;
@@ -33,8 +33,13 @@ export function renderPropertyView(project, { view = "2d", zoom = 1, pan = { x: 
     ...fenceSegments.flatMap(segment => segment.vertices.map(v => projectPoint(...v))),
     ...structures.flatMap(s => [[s.x, s.y], [s.x + s.width, s.y], [s.x + s.width, s.y + s.depth], [s.x, s.y + s.depth]].map(([x, y]) => projectPoint(x, y, s.height))),
   ] : world.map(([x, y]) => ({ x, y }));
-  const left = framing?.left ?? Math.min(...projected.map(v => v.x)), right = framing?.right ?? Math.max(...projected.map(v => v.x));
-  const top = framing?.top ?? Math.min(...projected.map(v => v.y)), bottom = framing?.bottom ?? Math.max(...projected.map(v => v.y));
+  const buildingMatch = /^building-(\d+)$/.exec(focusBuilding || "");
+  const focus = buildingMatch ? structures[Number(buildingMatch[1])] : focusBuilding === "house" ? { x: p.houseX + b.x, y: p.houseY + b.y, width: Math.max(b.width, 1), depth: Math.max(b.depth, 1), height } : null;
+  const focusPoints = focus ? [0, iso ? focus.height : 0].flatMap(z => [[focus.x, focus.y], [focus.x + focus.width, focus.y], [focus.x + focus.width, focus.y + focus.depth], [focus.x, focus.y + focus.depth]].map(([x, y]) => iso ? projectPoint(x, y, z) : { x, y })) : null;
+  const padding = focus ? Math.max(focus.width, focus.depth, 2) * .3 : 0;
+  const framePoints = focusPoints || projected;
+  const left = framing?.left ?? Math.min(...framePoints.map(v => v.x)) - padding, right = framing?.right ?? Math.max(...framePoints.map(v => v.x)) + padding;
+  const top = framing?.top ?? Math.min(...framePoints.map(v => v.y)) - padding, bottom = framing?.bottom ?? Math.max(...framePoints.map(v => v.y)) + padding;
   const scale = Math.min(Math.max(100, viewportWidth - 160) / (right - left), 510 / (bottom - top));
   const point = (x, y, z = 0) => {
     const v = iso ? projectPoint(x, y, z) : { x, y };
@@ -202,25 +207,31 @@ export function renderPropertyView(project, { view = "2d", zoom = 1, pan = { x: 
     for (const tree of features.trees) {
       scene.push({ vertices: rect(tree.x - tree.radius, tree.y - tree.radius, tree.radius * 2, tree.radius * 2, tree.radius), markup: tree3d(tree) });
     }
-    for (const building of structures) {
+    for (const [index, building] of structures.entries()) {
       const { x, y, width: w, depth: d } = building;
       const h = roof ? building.height : Math.min(building.height * .5, 1.5);
       const corners = [[x, y], [x + w, y], [x + w, y + d], [x, y + d]];
       const ground = rect(x, y, w, d);
-      scene.push({ vertices: ground, markup: polygon(ground, "#cbd0bf", 'data-site-building-floor="true"') });
+      scene.push({ vertices: ground, buildingIndex: index, markup: polygon(ground, "#cbd0bf", 'data-site-building-floor="true"') });
       for (let i = 0; i < corners.length; i++) {
         if (!camera.faces[["north", "east", "south", "west"][i]]) continue;
         const a = corners[i], b = corners[(i + 1) % corners.length];
         const vertices = [[...a, 0], [...b, 0], [...b, h], [...a, h]];
-        scene.push({ vertices, markup: polygon(vertices, i % 2 ? "#c4cec0" : "#e2e4d8", 'data-site-building-wall="true"') });
+        scene.push({ vertices, buildingIndex: index, markup: polygon(vertices, i % 2 ? "#c4cec0" : "#e2e4d8", 'data-site-building-wall="true"') });
       }
       if (roof) {
         const vertices = rect(x, y, w, d, h);
-        scene.push({ vertices, markup: polygon(vertices, "#d5d9c9", 'data-site-building-roof="true"') });
+        scene.push({ vertices, buildingIndex: index, markup: polygon(vertices, "#d5d9c9", 'data-site-building-roof="true"') });
       }
     }
-    const seen = new Set();
+    const seen = new Set(), seenBuildings = new Set();
     for (const face of sortFaces(scene, camera)) {
+      if (editable && face.buildingIndex !== undefined) {
+        const index = face.buildingIndex, first = !seenBuildings.has(index);
+        seenBuildings.add(index);
+        markup += `<g data-visual-building="building-${index}"${first ? ` tabindex="0" role="button" aria-label="View ${escape(structures[index].name)}"` : ""}>${face.markup}</g>`;
+        continue;
+      }
       if (!face.floor) { markup += face.markup; continue; }
       const f = face.floor, first = !seen.has(f.id); seen.add(f.id);
       markup += `<g class="property-floor" data-property-floor="${escape(f.id)}" ${first ? `data-floor-level="${face.index}" tabindex="0" role="button" aria-label="Edit ${escape(f.name)}"` : ""}>${first ? `<title>${escape(f.name)} · level ${face.index + 1}</title>` : ""}${face.markup}</g>`;

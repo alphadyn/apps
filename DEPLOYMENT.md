@@ -20,6 +20,8 @@ Before going live, verify two invited users can save the same document, stale sa
 
 Existing Folio installations must rerun the additive schema before PDF uploads to permit the `pdf` item kind. PDF previews load pinned PDF.js assets from jsDelivr and process files locally; no document is uploaded to an external viewer. Account for that CDN in any custom Content Security Policy.
 
+Basic ODT import/export uses pinned `fflate` assets from the same CDN and converts locally to/from regular Folio documents; no additional schema migration is required. Conversion is intentionally lossy, requires import confirmation, and does not retain the original ODT. See the app guide for supported formatting and archive limits.
+
 ## Vercel projects
 
 Vercel projects can remain separate when an app needs its own frontend or runtime configuration. The repository-root project also provides API proxy routes for the GitHub Pages apps.

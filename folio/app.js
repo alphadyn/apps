@@ -10,6 +10,7 @@ import {
   demoEntries
 } from "./demo.js";
 import { PDFPreview, pdfBlob, readPDF } from "./pdf.js";
+import { importODT, exportODT, ODT_WARNING } from "./odt.js";
 
 const $ = id => document.getElementById(id);
 const client = new Client();
@@ -332,6 +333,8 @@ function openEditor(entry) {
   rasterSource = entry.kind === "image" ? imageURL(entry) : "";
   $("editorHeading").textContent = entry.title;
   $("download").hidden = entry.kind === "folder";
+  $("exportFormatLabel").hidden = entry.kind !== "document";
+  $("documentNotice").hidden = entry.kind !== "document";
   $("editorKind").textContent = kinds[entry.kind];
   $("entryTitle").value = entry.title;
   $("entryDescription").value = entry.description;
@@ -438,10 +441,14 @@ async function exportEntry() {
     const blob = await (await fetch(patch.content)).blob();
     downloadBlob(blob, `${safeName.replace(/\.(png|jpe?g)$/i, "")}.${blob.type === "image/jpeg" ? "jpg" : "png"}`);
   } else if (kind === "document") {
+    if ($("exportFormat").value === "odt") {
+      downloadBlob(await exportODT(patch.content), `${safeName.replace(/\.(?:odt|html?)$/i, "")}.odt`);
+      return;
+    }
     const html = `<!doctype html><html lang="en"><meta charset="utf-8"><title>${patch.title.replace(/[<>&"]/g, "")}</title><body>${patch.content}</body></html>`;
     downloadBlob(new Blob([html], {
       type: "text/html"
-    }), `${safeName.replace(/\.html?$/i, "")}.html`);
+    }), `${safeName.replace(/\.(?:odt|html?)$/i, "")}.html`);
   } else downloadBlob(new Blob([patch.content], {
     type: kind === "svg" ? "image/svg+xml" : "text/plain"
   }), `${safeName}${kind === "svg" ? (/\.svg$/i.test(safeName) ? "" : ".svg") : (/\.[a-z0-9]+$/i.test(safeName) ? "" : ".txt")}`);
@@ -450,7 +457,13 @@ async function importFile(file) {
   if (file.size > MAX_BYTES) throw new Error(`${file.name}: uploads must be smaller than 5 MB.`);
   const extension = file.name.split(".").pop().toLowerCase();
   let kind, content;
-  if (extension === "pdf") {
+  if (extension === "odt") {
+    kind = "document";
+    content = await importODT(file);
+    if (!await confirmAction("Import as a basic document?", `${file.name}: ${ODT_WARNING}`)) {
+      return false;
+    }
+  } else if (extension === "pdf") {
     kind = "pdf";
     content = await readPDF(file);
   } else if (["png", "jpg", "jpeg"].includes(extension)) {
@@ -476,7 +489,7 @@ async function importFile(file) {
     kind = extension === "svg" ? "svg" : ["html", "htm"].includes(extension) ? "document" : "text";
     if (kind === "svg") svgURL(content);
     if (kind === "document") content = sanitizeHTML(content);
-  } else throw new Error(`${file.name}: unsupported format. Use TXT, MD, HTML, PDF, PNG, JPEG, or SVG.`);
+  } else throw new Error(`${file.name}: unsupported format. Use TXT, MD, HTML, ODT, PDF, PNG, JPEG, or SVG.`);
   await createEntry({
     title: file.name,
     kind,
@@ -484,6 +497,7 @@ async function importFile(file) {
     description: "",
     status: "draft"
   });
+  return true;
 }
 async function showTeam() {
   if (!state.space) throw new Error("Create a space first.");
@@ -639,7 +653,10 @@ $("fileInput").addEventListener("change", event => run(async () => {
   let count = 0;
   try {
     for (const file of files) {
-      await importFile(file);
+      if (!await importFile(file)) {
+        notify(`Import cancelled for ${file.name}. No copy of this file was saved.${count ? ` ${count} earlier file(s) were uploaded successfully.` : ""}`);
+        return;
+      }
       count++;
     }
     if (count) notify(`${count} ${count === 1 ? "file" : "files"} added to your space.`);

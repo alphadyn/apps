@@ -8,6 +8,7 @@ import {
   config
 } from "../supabase-config.js";
 import { PDFPreview, pdfBlob, readPDF } from "../pdf.js";
+import { ODT_MIME, exportODT, importODT, odtToHTML } from "../odt.js";
 
 const assert = (condition, message) => {
   if (!condition) throw new Error(message);
@@ -38,6 +39,50 @@ export async function runWorkspaceTests() {
     rejectedURL = true;
   }
   assert(rejectedURL, "External image URLs must be rejected");
+
+  const odtHTML = '<h1>Launch &amp; learn</h1><p>Café <b>bold <i>and italic</i></b> <u>underlined</u> <s>removed</s><br>Next&nbsp;&nbsp;line</p><ol><li>First<ul><li>Nested</li></ul></li><li><p>Second</p></li></ol><div><p>Grouped paragraph</p></div>';
+  const odt = await exportODT(odtHTML);
+  assert(odt.type === ODT_MIME, "ODT MIME type is incorrect");
+  const odtRoundTrip = await importODT(new File([odt], "roundtrip.odt"));
+  const converted = document.createElement("div");
+  converted.innerHTML = odtRoundTrip;
+  assert(converted.querySelector("h1")?.textContent === "Launch & learn", "ODT heading or escaping lost");
+  assert(converted.querySelector("b i")?.textContent === "and italic", "ODT nested emphasis lost");
+  assert(converted.querySelector("u")?.textContent === "underlined" && converted.querySelector("s")?.textContent === "removed", "ODT underline/strikethrough lost");
+  assert(converted.querySelector("ol > li > ul > li")?.textContent === "Nested", "ODT nested list lost");
+  assert(converted.textContent.includes("Café") && converted.textContent.includes("Next\u00a0\u00a0line"), "ODT Unicode or spaces lost");
+  assert(!converted.querySelector("p p"), "ODT export created nested paragraphs");
+  const { unzipSync, zipSync, strFromU8, strToU8 } = await import("https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js");
+  const zipBytes = new Uint8Array(await odt.arrayBuffer());
+  const packageFiles = unzipSync(zipBytes);
+  const header = new DataView(zipBytes.buffer);
+  assert(header.getUint16(8, true) === 0 && strFromU8(zipBytes.slice(30, 38)) === "mimetype", "ODT mimetype must be first and uncompressed");
+  const exportedXML = new DOMParser().parseFromString(strFromU8(packageFiles["content.xml"]), "application/xml");
+  assert(!exportedXML.querySelector("parsererror"), "Exported ODT XML is malformed");
+  const malicious = strFromU8(packageFiles["content.xml"]).replace("<office:body>", "<!DOCTYPE x [<!ENTITY x 'unsafe'>]><office:body>");
+  let entitiesRejected = false;
+  try { odtToHTML(malicious); } catch { entitiesRejected = true; }
+  assert(entitiesRejected, "ODT entities must be rejected");
+  const spaceOverflow = strFromU8(packageFiles["content.xml"]).replace(/text:c="\d+"/, 'text:c="10001"');
+  let spacesRejected = false;
+  try { odtToHTML(spaceOverflow); } catch { spacesRejected = true; }
+  assert(spacesRejected, "ODT expanded space counts must be bounded");
+  const expandedText = strFromU8(packageFiles["content.xml"]).replace(/<office:text>[\s\S]*?<\/office:text>/, `<office:text><text:p>${'<text:s text:c="10000"/>'.repeat(210)}</text:p></office:text>`);
+  let expansionRejected = false;
+  try { odtToHTML(expandedText); } catch { expansionRejected = true; }
+  assert(expansionRejected, "ODT total text expansion must be bounded");
+  for (const invalid of [
+    new File(["not a zip"], "broken.odt"),
+    new File([new Uint8Array(5 * 1024 * 1024 + 1)], "oversized.odt"),
+    new File([zipSync({ ...packageFiles, mimetype: strToU8("application/vnd.oasis.opendocument.spreadsheet") })], "spreadsheet.odt"),
+    new File([zipSync({ ...packageFiles, "content.xml": strToU8("<not-valid-xml") })], "broken-xml.odt"),
+    new File([zipSync({ ...packageFiles, "META-INF/manifest.xml": strToU8('<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"><manifest:encryption-data/></manifest:manifest>') })], "encrypted.odt"),
+    new File([zipSync({ ...packageFiles, "content.xml": strToU8("x".repeat(2 * 1024 * 1024 + 1)) })], "large-xml.odt"),
+  ]) {
+    let failed = false;
+    try { await importODT(invalid); } catch { failed = true; }
+    assert(failed, "Invalid, encrypted, or excessive ODT input was accepted");
+  }
 
   const pdfFile = new File(["%PDF-1.7\n%binary\n", new Uint8Array([0, 128, 255]), "\n%%EOF\n"], "proof.PDF", { type: "application/octet-stream" });
   const pdfContent = await readPDF(pdfFile);
@@ -191,5 +236,5 @@ export async function runWorkspaceTests() {
     if (savedSession === null) sessionStorage.removeItem("folio.session.v1");
     else sessionStorage.setItem("folio.session.v1", savedSession);
   }
-  return "Folio sanitization, image/PDF validation, PDF byte preservation and preview cleanup, revision conflicts, error handling, token refresh, and logout checks passed";
+  return "Folio ODT round trips and validation, sanitization, image/PDF validation, PDF byte preservation and preview cleanup, revision conflicts, error handling, token refresh, and logout checks passed";
 }

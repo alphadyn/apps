@@ -1348,6 +1348,36 @@ dialog .muted {
   display: none !important
 }
 
+.document-notice {
+  padding: 10px 12px;
+  background: #fff3dd;
+  border: 1px solid #e8d8b8;
+  border-radius: 6px;
+  font-size: 11px;
+  color: #806935;
+}
+
+.export-caption {
+  font-size: 9px;
+}
+
+#exportFormat {
+  padding: 8px;
+  font-size: 11px;
+}
+
+@media (max-width: 760px) {
+  .editor-header {
+    flex-wrap: wrap;
+  }
+  .editor-actions {
+    flex-wrap: wrap;
+  }
+  .export-caption {
+    display: none;
+  }
+}
+
 .pdf-canvas-wrap {
   overflow: auto;
   max-height: 65dvh;

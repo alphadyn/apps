@@ -117,6 +117,12 @@ const areaText = value => {
   return `${amount} ${areaUnit(unitSystem)}`;
 };
 const inputLengthAttrs = (min, max, step) => `min="${inputLengthLimit(min, unitSystem)}" max="${inputLengthLimit(max, unitSystem)}" step="${unitSystem === "imperial" ? "any" : step}"`;
+function setUnitSystem(nextUnits) {
+  if (!UNIT_SYSTEMS.includes(nextUnits) || nextUnits === unitSystem) return;
+  unitSystem = nextUnits;
+  try { localStorage.setItem(UNIT_STORAGE_KEY, unitSystem); }
+  catch (error) { toast(`Unable to save units preference: ${error.message}`, true); }
+}
 
 const floor = () => project.floors.find(item => item.id === activeFloor);
 const selection = () => floor().rooms.find(item => item.id === selected);
@@ -671,11 +677,7 @@ function projectDialog() {
       project.roof = readRoofControls(data, unitSystem);
     })) {
       const nextUnits = String(data.get("units"));
-      if (UNIT_SYSTEMS.includes(nextUnits) && nextUnits !== unitSystem) {
-        unitSystem = nextUnits;
-        try { localStorage.setItem(UNIT_STORAGE_KEY, unitSystem); }
-        catch (error) { toast(`Unable to save units preference: ${error.message}`, true); }
-      }
+      setUnitSystem(nextUnits);
       render();
       closeDialog();
     }
@@ -688,12 +690,17 @@ function projectDialog() {
   $("#new-project").onclick = () => newProjectDialog(projectDialog);
 }
 function newProjectDialog(onCancel = closeDialog) {
-  showDialog("Room for a new beginning.", '<p class="dialog-description">Start a blank home with one ground floor. This replaces the current draft. Back it up first if you want to keep it; apply the new project to save it, or undo or revert to restore your work.</p><div class="dialog-actions"><button class="button" id="backup-before-new">Back up current design</button><button class="button" id="cancel-new">Keep designing</button><button class="button primary" id="confirm-new">Start new project</button></div>', "A CLEAN SLATE");
+  showDialog("Room for a new beginning.", `<p class="dialog-description">Start a blank home with one ground floor. This replaces the current draft. Back it up first if you want to keep it; apply the new project to save it, or undo or revert to restore your work.</p><div class="property-field"><label for="new-unit-system">Measurement units</label><select id="new-unit-system"><option value="metric" ${unitSystem === "metric" ? "selected" : ""}>Metric (meters, square meters)</option><option value="imperial" ${unitSystem === "imperial" ? "selected" : ""}>Imperial (feet, square feet)</option></select></div><div class="dialog-actions"><button class="button" id="backup-before-new">Back up current design</button><button class="button" id="cancel-new">Keep designing</button><button class="button primary" id="confirm-new">Start new project</button></div>`, "A CLEAN SLATE");
   $("#backup-before-new").onclick = projectBackup;
   $("#cancel-new").onclick = onCancel;
   $("#confirm-new").onclick = () => {
     const blank = { ...createProject(), name: "Untitled home", floors: [{ id: crypto.randomUUID(), name: "Ground floor", rooms: [] }] };
-    if (openDesign(blank)) { closeDialog(); toast("New project ready. Set your property or add a space."); }
+    if (openDesign(blank)) {
+      setUnitSystem($("#new-unit-system").value);
+      render();
+      closeDialog();
+      toast("New project ready. Set your property or add a space.");
+    }
   };
 }
 function addFloorDialog() {

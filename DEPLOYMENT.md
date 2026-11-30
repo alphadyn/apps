@@ -18,6 +18,8 @@ After the builds, [stage_pages.py](scripts/stage_pages.py) stages the site in an
 
 Before going live, verify two invited users can save the same document, stale saves are rejected, and an uninvited account cannot read the space. Published is an internal editorial status, not public website access. See the app guide for file limits and supported formats.
 
+Existing Folio installations must rerun the additive schema before PDF uploads to permit the `pdf` item kind. PDF previews load pinned PDF.js assets from jsDelivr and process files locally; no document is uploaded to an external viewer. Account for that CDN in any custom Content Security Policy.
+
 ## Vercel projects
 
 Vercel projects can remain separate when an app needs its own frontend or runtime configuration. The repository-root project also provides API proxy routes for the GitHub Pages apps.

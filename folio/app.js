@@ -9,9 +9,13 @@ import {
 import {
   demoEntries
 } from "./demo.js";
+import { PDFPreview, pdfBlob, readPDF } from "./pdf.js";
 
 const $ = id => document.getElementById(id);
 const client = new Client();
+const pdfPreview = new PDFPreview($("pdfPreview"), $("openPDF"), {
+  status: $("pdfStatus"), previous: $("pdfPrevious"), next: $("pdfNext"), label: $("pdfPage"),
+});
 const state = {
   demo: false,
   spaces: [],
@@ -160,7 +164,7 @@ function render() {
   const query = $("search").value.trim().toLowerCase();
   const status = $("statusFilter").value;
   let entries = state.entries.filter(entry => {
-    if (state.section === "documents" && !["text", "document"].includes(entry.kind)) return false;
+    if (state.section === "documents" && !["text", "document", "pdf"].includes(entry.kind)) return false;
     if (state.section === "images" && !["image", "svg"].includes(entry.kind)) return false;
     if (state.section === "cms" && entry.kind === "folder") return false;
     if (state.section === "desktop" && !query && entry.parent_id !== state.folder) return false;
@@ -205,6 +209,10 @@ function card(entry) {
     } catch (error) {
       preview.textContent = error.message;
     }
+  } else if (entry.kind === "pdf") {
+    const paper = element("div", "preview-paper");
+    paper.append(element("strong", "", "PDF"), element("i"), element("i"), element("i"));
+    preview.append(paper);
   } else if (entry.kind === "document") {
     const paper = element("div", "preview-paper");
     paper.append(element("strong", "", entry.title), element("span", "", plainContent(entry).slice(0, 170)), element("i"), element("i"), element("i"));
@@ -215,6 +223,7 @@ function card(entry) {
   title.append(element("span", "file-type-icon", {
     folder: "▱",
     document: "▤",
+    pdf: "▤",
     text: "≡",
     image: "▧",
     svg: "◇"
@@ -312,6 +321,8 @@ async function createEntry(data) {
 }
 
 function openEditor(entry) {
+  if (entry.kind === "pdf") pdfPreview.show(entry.content);
+  else pdfPreview.clear();
   state.editor = structuredClone(entry);
   state.dirty = false;
   rotation = 0;
@@ -331,12 +342,13 @@ function openEditor(entry) {
   $("textEditor").hidden = !["text", "svg"].includes(entry.kind);
   $("imageTools").hidden = entry.kind !== "image";
   $("imageStage").hidden = !["image", "svg"].includes(entry.kind);
+  $("pdfStage").hidden = entry.kind !== "pdf";
   $("richEditor").innerHTML = entry.kind === "document" ? sanitizeHTML(entry.content) : "";
   $("textEditor").value = ["text", "svg"].includes(entry.kind) ? entry.content : "";
   if (["image", "svg"].includes(entry.kind)) $("imagePreview").src = imageURL(entry);
   $("imagePreview").style.transform = "";
   $("imagePreview").style.filter = "";
-  $("editorFootnote").textContent = entry.kind === "folder" ? "Edit folder details in the panel. Only empty folders can be deleted." : entry.kind === "svg" ? "Edit SVG source above the preview. Preview updates when the SVG is valid." : "All changes stay in this editor until you save. Ctrl / ⌘ + S";
+  $("editorFootnote").textContent = entry.kind === "pdf" ? "PDF preview is read-only. Save updates the title, description, and publishing status without changing the original PDF." : entry.kind === "folder" ? "Edit folder details in the panel. Only empty folders can be deleted." : entry.kind === "svg" ? "Edit SVG source above the preview. Preview updates when the SVG is valid." : "All changes stay in this editor until you save. Ctrl / ⌘ + S";
   $("conflict").hidden = true;
   if (!$("editorDialog").open) $("editorDialog").showModal();
 }
@@ -348,6 +360,7 @@ async function closeEditor() {
   $("richEditor").replaceChildren();
   $("textEditor").value = "";
   $("imagePreview").removeAttribute("src");
+  pdfPreview.clear();
 }
 async function rasterContent() {
   if (!rotation && !flipped && brightness === 100) return rasterSource;
@@ -373,7 +386,8 @@ async function editorPatch() {
   const title = $("entryTitle").value.trim();
   if (!title) throw new Error("Give this item a title before saving.");
   const kind = state.editor.kind;
-  const content = kind === "folder" ? "" : kind === "document" ? sanitizeHTML($("richEditor").innerHTML) : kind === "image" ? await rasterContent() : $("textEditor").value;
+  const content = kind === "pdf" ? state.editor.content : kind === "folder" ? "" : kind === "document" ? sanitizeHTML($("richEditor").innerHTML) : kind === "image" ? await rasterContent() : $("textEditor").value;
+  if (kind === "pdf") pdfBlob(content);
   if (kind === "svg") svgURL(content);
   validateSize(content);
   return {
@@ -418,7 +432,9 @@ async function exportEntry() {
   const patch = await editorPatch();
   const safeName = patch.title.replace(/[/\\:*?"<>|]/g, "_");
   const kind = state.editor.kind;
-  if (kind === "image") {
+  if (kind === "pdf") {
+    downloadBlob(pdfBlob(patch.content), `${safeName.replace(/\.pdf$/i, "")}.pdf`);
+  } else if (kind === "image") {
     const blob = await (await fetch(patch.content)).blob();
     downloadBlob(blob, `${safeName.replace(/\.(png|jpe?g)$/i, "")}.${blob.type === "image/jpeg" ? "jpg" : "png"}`);
   } else if (kind === "document") {
@@ -434,7 +450,10 @@ async function importFile(file) {
   if (file.size > MAX_BYTES) throw new Error(`${file.name}: uploads must be smaller than 5 MB.`);
   const extension = file.name.split(".").pop().toLowerCase();
   let kind, content;
-  if (["png", "jpg", "jpeg"].includes(extension)) {
+  if (extension === "pdf") {
+    kind = "pdf";
+    content = await readPDF(file);
+  } else if (["png", "jpg", "jpeg"].includes(extension)) {
     kind = "image";
     const bytes = new Uint8Array(await file.slice(0, 8).arrayBuffer());
     const png = bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71 && bytes[4] === 13 && bytes[5] === 10 && bytes[6] === 26 && bytes[7] === 10;
@@ -457,7 +476,7 @@ async function importFile(file) {
     kind = extension === "svg" ? "svg" : ["html", "htm"].includes(extension) ? "document" : "text";
     if (kind === "svg") svgURL(content);
     if (kind === "document") content = sanitizeHTML(content);
-  } else throw new Error(`${file.name}: unsupported format. Use TXT, MD, HTML, PNG, JPEG, or SVG.`);
+  } else throw new Error(`${file.name}: unsupported format. Use TXT, MD, HTML, PDF, PNG, JPEG, or SVG.`);
   await createEntry({
     title: file.name,
     kind,
@@ -528,6 +547,7 @@ $("logout").addEventListener("click", () => run(async () => {
   $("textEditor").value = "";
   $("imagePreview").removeAttribute("src");
   rasterSource = "";
+  pdfPreview.clear();
   $("fileGrid").replaceChildren();
   $("spaceSelect").replaceChildren();
   $("accountName").textContent = "";

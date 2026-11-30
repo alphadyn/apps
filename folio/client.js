@@ -7,6 +7,7 @@ export const MAX_BYTES = 5 * 1024 * 1024;
 export const kinds = {
   folder: "Folder",
   document: "Document",
+  pdf: "PDF",
   text: "Text file",
   image: "Image",
   svg: "SVG design"

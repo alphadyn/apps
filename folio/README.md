@@ -10,6 +10,7 @@ A collaborative content desktop for invitation-only teams. Folio is an independe
 - Create private spaces and invite collaborators by verified email. Owners add invitations under **Members & invites**, then share the app URL themselves. Folio does not send invitation emails. Invitees sign in (or select Refresh if already signed in) to accept their invitations.
 - Organize files in nested folders; search titles and descriptions; switch between grid and list views.
 - Write plain text and Markdown source, or rich-text documents with headings, emphasis, lists, and undo/redo.
+- Upload PDFs, preview their pages with Previous/Next controls, and download the original file. PDFs appear in Documents, Desktop, folders, and the Content manager; edit their title, description, and publishing status without altering the PDF bytes. Editing existing PDF text/images, annotations, and saving viewer form changes are not supported. If previewing is unavailable on your browser/device, use **Open the original in a new tab** or **Export**. Password-protected or malformed files may require a desktop PDF reader; upload validation checks the PDF signature, not every internal object.
 - Upload PNG/JPEG images; rotate, flip, adjust brightness, and export edited images. Raster editing is limited to 24 megapixels.
 - Create, preview, and edit SVG designs as source. SVGs are rendered only as images, never inserted into the page DOM.
 - Manage Draft, In review, and Published states with descriptions in **Content manager**. These are editorial states, not public access grants or a public website publishing system.
@@ -31,7 +32,9 @@ The header brand returns to Folio's entry URL. Leaving with unsaved edits trigge
 
 ## Persistence and collaboration
 
-Content is stored in the `folio_entries` Postgres table, including images as data URLs. Uploads are limited to 5 MB per file; this simple architecture suits small editorial teams, not large asset libraries. Database constraints also cap stored content. No Storage bucket or external document service is needed.
+Content is stored in the `folio_entries` Postgres table, including images and PDFs as data URLs. Uploads are limited to 5 MB per file; this simple architecture suits small editorial teams, not large asset libraries. Database constraints also cap stored content. No Storage bucket or external document service is needed. PDF previews render locally using Mozilla's Apache-2.0-licensed PDF.js (`pdfjs-dist` 6.5.438), loaded on demand from jsDelivr with its worker/font resources. Internet access to that CDN is needed for previews; documents themselves are never sent there. A page is rendered at a time with a four-megapixel canvas limit. Temporary local Blob URLs and PDF worker resources are released when switching items, closing the editor, or logging out.
+
+**Existing installations:** rerun [supabase-schema.sql](supabase-schema.sql) before uploading PDFs. It updates the allowed item kinds without changing existing records, membership, or revisions.
 
 The workspace checks for changes every 12 seconds while visible and supports manual refresh. Open editors are never silently replaced. Saves and deletes compare the revision originally opened with the server revision; a database trigger increments revisions atomically. If someone else saves first, the later save is rejected. Export your edits, then **Load latest** and reconcile them manually. This is shared, conflict-safe editing, **not** simultaneous character-by-character co-authoring, CRDT merging, presence, or edit history.
 
@@ -49,6 +52,6 @@ Use the repository's **Preview apps portfolio** VS Code task, or:
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open `http://127.0.0.1:8000/folio/`. Run the repository's Python tests with `./run_tests.sh`. The staging regression checks deployed assets and UI element references. In a local browser console, run `import("./tests/workspace.test.js").then(m => m.runWorkspaceTests())` to exercise sanitization, image validation, conflict responses, errors, token refresh, and logout using a deterministic fetch stub. It does not contact Supabase. These tests do not exercise PostgreSQL/RLS; perform the two-account check above before production. Tests are excluded from the deployed site.
+Open `http://127.0.0.1:8000/folio/`. Run the repository's Python tests with `./run_tests.sh`. The staging regression checks deployed assets and UI element references. In a local browser console, run `import("./tests/workspace.test.js").then(m => m.runWorkspaceTests())` to exercise sanitization, image/PDF validation, PDF byte preservation and preview cleanup, conflict responses, errors, token refresh, and logout using a deterministic fetch stub. It does not contact Supabase. These tests do not exercise PostgreSQL/RLS; perform the two-account check above before production. Tests are excluded from the deployed site.
 
-No build, npm packages, Node tests, or application server is required. GitHub Pages serves the frontend. Supabase supplies Auth and Postgres. See [deployment guidance](../DEPLOYMENT.md).
+No build, npm installation, Node tests, or application server is required. GitHub Pages serves the frontend. Supabase supplies Auth and Postgres; the PDF.js viewer library is loaded from its pinned CDN version. See [deployment guidance](../DEPLOYMENT.md).

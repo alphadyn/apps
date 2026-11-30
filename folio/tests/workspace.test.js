@@ -7,6 +7,7 @@ import {
 import {
   config
 } from "../supabase-config.js";
+import { PDFPreview, pdfBlob, readPDF } from "../pdf.js";
 
 const assert = (condition, message) => {
   if (!condition) throw new Error(message);
@@ -37,6 +38,50 @@ export async function runWorkspaceTests() {
     rejectedURL = true;
   }
   assert(rejectedURL, "External image URLs must be rejected");
+
+  const pdfFile = new File(["%PDF-1.7\n%binary\n", new Uint8Array([0, 128, 255]), "\n%%EOF\n"], "proof.PDF", { type: "application/octet-stream" });
+  const pdfContent = await readPDF(pdfFile);
+  const restored = pdfBlob(pdfContent);
+  assert(restored.type === "application/pdf", "PDF downloads must have the correct MIME type");
+  assert([...new Uint8Array(await restored.arrayBuffer())].join() === [...new Uint8Array(await pdfFile.arrayBuffer())].join(), "PDF bytes changed during import/export");
+  for (const invalid of ["https://untrusted.example/file.pdf", "data:application/pdf;base64,%%", `data:application/pdf;base64,${btoa("<html>not a PDF</html>")}`]) {
+    let rejected = false;
+    try { pdfBlob(invalid); } catch { rejected = true; }
+    assert(rejected, "Invalid PDF content was accepted");
+  }
+  let oversized = false;
+  try { await readPDF(new File([new Uint8Array(5 * 1024 * 1024 + 1)], "large.pdf")); }
+  catch { oversized = true; }
+  assert(oversized, "Oversized PDF was accepted");
+  const canvas = document.createElement("canvas");
+  const link = document.createElement("a");
+  const controls = { status: document.createElement("p"), previous: document.createElement("button"), next: document.createElement("button"), label: document.createElement("span") };
+  const preview = new PDFPreview(canvas, link, controls, async () => ({
+    getDocument: () => ({
+      destroy: async () => {},
+      promise: Promise.resolve({
+        numPages: 2,
+        getPage: async () => ({
+          getViewport: ({ scale }) => ({ width: 100 * scale, height: 150 * scale }),
+          render: () => ({ promise: Promise.resolve() }),
+          cleanup: () => {},
+        }),
+      }),
+    }),
+  }));
+  preview.show(pdfContent);
+  await preview.ready;
+  const oldURL = preview.url;
+  assert(canvas.width > 0 && link.href === oldURL && oldURL.startsWith("blob:"), "PDF preview must render locally with a Blob link to the original");
+  await preview.turn(1);
+  assert(controls.label.textContent === "Page 2 of 2" && controls.next.disabled, "PDF page navigation is incorrect");
+  preview.show(pdfContent);
+  await preview.ready;
+  let revoked = false;
+  try { await fetch(oldURL); } catch { revoked = true; }
+  assert(revoked, "Opening another PDF must release the old Blob URL");
+  preview.clear();
+  assert(preview.url === null && canvas.width === 0 && !link.hasAttribute("href"), "Closing PDF preview must release references");
 
   const originalFetch = window.fetch;
   const originalConfig = {
@@ -146,5 +191,5 @@ export async function runWorkspaceTests() {
     if (savedSession === null) sessionStorage.removeItem("folio.session.v1");
     else sessionStorage.setItem("folio.session.v1", savedSession);
   }
-  return "Folio sanitization, image validation, revision conflicts, error handling, token refresh, and logout checks passed";
+  return "Folio sanitization, image/PDF validation, PDF byte preservation and preview cleanup, revision conflicts, error handling, token refresh, and logout checks passed";
 }

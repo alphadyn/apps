@@ -1348,6 +1348,43 @@ dialog .muted {
   display: none !important
 }
 
+.pdf-canvas-wrap {
+  overflow: auto;
+  max-height: 65dvh;
+  background: #dce1d5;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.pdf-stage canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: white;
+}
+
+.pdf-stage canvas[width="0"] {
+  display: none;
+}
+
+.pdf-stage .format-toolbar {
+  justify-content: space-between;
+  font-size: 11px;
+}
+.pdf-help {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.file-preview.pdf {
+  background: #f2e9e4;
+}
+
+.file-preview.pdf .preview-paper strong {
+  color: #a05241;
+  font-size: 22px;
+}
+
 .folder-details {
   position: absolute;
   right: 9px;

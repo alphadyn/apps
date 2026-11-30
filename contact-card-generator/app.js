@@ -8,6 +8,7 @@ const cardPhoto = document.getElementById("cardPhoto");
 const cardName = document.getElementById("cardName");
 const cardRole = document.getElementById("cardRole");
 const cardContactHint = document.getElementById("cardContactHint");
+const cardAddress = document.getElementById("cardAddress");
 const cardContacts = [
   document.getElementById("cardEmail"),
   document.getElementById("cardMobile"),
@@ -65,6 +66,15 @@ function updateCardPreview() {
     .slice(0, 2)
     .toUpperCase();
   const role = [jobTitle, organization].filter(Boolean).join(" at ");
+  const street = getFieldValue("street");
+  const city = getFieldValue("city");
+  const state = getFieldValue("state");
+  const postalCode = getFieldValue("postalCode");
+  const country = getFieldValue("country");
+  const locality = [city, state].filter(Boolean).join(", ");
+  const address = [street, [locality, postalCode].filter(Boolean).join(" "), country]
+    .filter(Boolean)
+    .join(" · ");
 
   cardInitials.textContent = initials || "YC";
   cardPhoto.hidden = !currentPhotoBase64;
@@ -81,7 +91,9 @@ function updateCardPreview() {
     element.textContent = contacts[index];
     element.hidden = !contacts[index];
   });
-  cardContactHint.hidden = contacts.some(Boolean);
+  cardAddress.textContent = address;
+  cardAddress.hidden = !address;
+  cardContactHint.hidden = contacts.some(Boolean) || Boolean(address);
 }
 
 // Folds a property line to 75 octets per line per RFC 2426, with continuation lines indented by one space.

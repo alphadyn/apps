@@ -43,28 +43,30 @@ const MEASUREMENT_ERRORS = new Set([
 ]);
 
 export function formatMeasurementError(message, system = "metric") {
-  if (system !== "imperial") return message;
   const suffix = message.match(/: height plus sill must fit below \d+(?:\.\d+)? m\.$/);
+  if (system !== "imperial" && !suffix) return message;
   if (!suffix && !MEASUREMENT_ERRORS.has(message)) return message;
   const prefix = suffix ? message.slice(0, suffix.index) : "";
   const text = suffix ? suffix[0] : message;
-  return prefix + text.replace(/(\d+(?:\.\d+)?)(\s+(to|and)\s+(\d+(?:\.\d+)?))?\s+(square meters?|meters?|m)(?![a-z])/g,
+  const formatted = text.replace(/(\d+(?:\.\d+)?)(\s+(to|and)\s+(\d+(?:\.\d+)?))?\s+(square meters?|meters?|m)(?![a-z])/g,
     (match, first, range, connector, last, unit) => {
       const format = unit.startsWith("square") ? formatArea : formatLength;
-      if (!range) return format(Number(first), system, 3);
-      const start = format(Number(first), system, 3).split(" ")[0];
-      return `${start} ${connector} ${format(Number(last), system, 3)}`;
+      if (!range) return format(Number(first), system);
+      const start = format(Number(first), system).split(" ")[0];
+      return `${start} ${connector} ${format(Number(last), system)}`;
     });
+  return `${prefix}${formatted}${formatted === text ? "" : " Values shown are rounded."}`;
 }
 
 export function inputLength(value, system = "metric") {
-  return String(Number(fromMeters(value, system).toFixed(3)));
+  return String(Number(fromMeters(value, system).toFixed(2)));
 }
 
 export function readInputLength(value, original, system = "metric") {
   return String(value) === inputLength(original, system) ? original : toMeters(Number(value), system);
 }
 
-export function inputLengthLimit(value, system = "metric") {
-  return String(Number(fromMeters(value, system).toFixed(3)));
+export function inputLengthLimit(value, system = "metric", boundary = "min") {
+  const scaled = fromMeters(value, system) * 100;
+  return String((boundary === "max" ? Math.ceil(scaled) : Math.floor(scaled)) / 100);
 }

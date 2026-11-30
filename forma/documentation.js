@@ -1,6 +1,6 @@
 import { TYPES, isOutdoor, exteriorRoomWalls, bounds, roomArea, roomVertices } from "./model.js";
 import { escape } from "./architecture.js";
-import { areaUnit, formatArea, formatLength, fromMeters, inputLengthLimit, toMeters } from "./units.js";
+import { areaUnit, formatArea, formatLength, fromMeters, toMeters } from "./units.js";
 
 const SIDES = ["north", "east", "south", "west"];
 const COLORS = { ink: "#344137", muted: "#778277", wall: "#d8ddd2", cut: "#899888", glass: "#b9d6d3", paper: "#f8f7f2", line: "#aab2a7" };
@@ -185,7 +185,7 @@ export function documentationDialog({ getProject, showDialog, download, units = 
     const controls = drawing === "elevation"
       ? `<label>Facade<select id="documentation-side">${SIDES.map(value => `<option value="${value}" ${side === value ? "selected" : ""}>${sideLabel(value)}</option>`).join("")}</select></label>`
       : drawing === "section"
-        ? `<label>Section<select id="documentation-axis"><option value="x" ${axis === "x" ? "selected" : ""}>A–A · looking along X</option><option value="y" ${axis === "y" ? "selected" : ""}>B–B · looking along Y</option></select></label><label>Cut position <output>${formatLength(offset, units)}</output><input id="documentation-offset" type="range" min="${inputLengthLimit(min, units)}" max="${inputLengthLimit(max, units)}" step="${units === "imperial" ? "any" : ".1"}" value="${fromMeters(offset, units)}"></label>`
+        ? `<label>Section<select id="documentation-axis"><option value="x" ${axis === "x" ? "selected" : ""}>A–A · looking along X</option><option value="y" ${axis === "y" ? "selected" : ""}>B–B · looking along Y</option></select></label><label>Cut position <output>${formatLength(offset, units)}</output><input id="documentation-offset" type="range" min="${fromMeters(min, units)}" max="${fromMeters(max, units)}" step="${units === "imperial" ? "any" : ".1"}" value="${fromMeters(offset, units)}"></label>`
         : "";
     showDialog("Project documentation", `<p class="dialog-description">Generate coordinated concept elevations and sections, plus live room and opening schedules from this project.</p><div class="documentation-controls"><label>View<select id="documentation-view"><option value="elevation" ${drawing === "elevation" ? "selected" : ""}>Elevations</option><option value="section" ${drawing === "section" ? "selected" : ""}>Sections</option><option value="rooms" ${isRooms ? "selected" : ""}>Room schedule</option><option value="openings" ${isOpenings ? "selected" : ""}>Door, window & gate schedule</option></select></label>${controls}</div>${content}<div class="dialog-actions documentation-actions"><button class="button primary" id="documentation-download">${isRooms || isOpenings ? "Download CSV" : "Download SVG"}</button></div><p class="dialog-note">Drawings are schematic studies based on room footprints, uniform floor heights, and specified openings. They are not construction documents, code-compliant elevations, or a substitute for professional review.</p>`, "ARCHITECTURAL SET");
     $("#app-dialog").classList.add("documentation-dialog");
@@ -193,7 +193,7 @@ export function documentationDialog({ getProject, showDialog, download, units = 
     if ($("#documentation-side")) $("#documentation-side").onchange = event => { side = event.target.value; render(); };
     if ($("#documentation-axis")) $("#documentation-axis").onchange = event => { axis = event.target.value; offset = undefined; render(); };
     if ($("#documentation-offset")) $("#documentation-offset").oninput = event => {
-      offset = toMeters(Number(event.target.value), units);
+      offset = Math.max(min, Math.min(max, toMeters(Number(event.target.value), units)));
       event.target.previousElementSibling.textContent = formatLength(offset, units);
       $(".documentation-drawing").innerHTML = renderDocumentationDrawing(project, { view: drawing, side, axis, offset, units });
     };

@@ -7,15 +7,15 @@ import { renderFloor3D } from "./floor-view.js?v=20261122-5";
 import { cameraFromDrag, createCamera, DEFAULT_CAMERA, normalizeCamera } from "./camera.js";
 import { SAMPLE_DESIGNS, createSampleDesign } from "./samples.js?v=20261122-7";
 import { featureHost, featureVertices, featureMarkup, fenceSettings, FEATURE_MATERIALS, railingMarkup } from "./architecture.js?v=20261122-5";
-import { outdoorControlsMarkup, roofControlsMarkup, readOutdoorControls, readRoofControls } from "./envelope-ui.js?v=20261122-5";
+import { outdoorControlsMarkup, roofControlsMarkup, readOutdoorControls, readRoofControls } from "./envelope-ui.js?v=20261202-1";
 import { railingSettings, roofSettings } from "./envelope.js?v=20261122-5";
-import { architectureDialog } from "./architecture-ui.js?v=20261201-1";
-import { documentationDialog } from "./documentation.js";
+import { architectureDialog } from "./architecture-ui.js?v=20261202-1";
+import { documentationDialog } from "./documentation.js?v=20261202-1";
 import { shiftSpaceBoundary } from "./space-edit.js?v=20261117-1";
 import { alignItems } from "./alignment.js?v=20261125-1";
 import { shiftOpening, openingEditMarkup } from "./opening-edit.js?v=20261130-1";
 import { openingInspectorMarkup, roomElementActionsMarkup, roomBoundaryControlsMarkup } from "./inspector-ui.js?v=20261201-1";
-import { areaUnit, fromMeters, formatArea as formatAreaValue, formatLength, formatMeasurementError, inputLength, inputLengthLimit, lengthUnit, readInputLength, toMeters, UNIT_SYSTEMS } from "./units.js?v=20261201-1";
+import { areaUnit, formatArea as formatAreaValue, formatLength, formatMeasurementError, inputLength, inputLengthLimit, lengthUnit, readInputLength, toMeters, UNIT_SYSTEMS } from "./units.js?v=20261202-1";
 
 const $ = selector => document.querySelector(selector);
 const paths = {
@@ -110,13 +110,14 @@ try {
   const stored = localStorage.getItem(STORAGE_KEY);
   if (stored) { project = parseProject(stored); activeFloor = project.floors[0].id; }
 } catch (error) { restoreError = `Could not restore your workspace: ${error.message} The sample is open; your stored project has not been overwritten.`; saved = false; appliedDesignSaved = false; }
-const lengthText = value => `${format(fromMeters(value, unitSystem))} ${lengthUnit(unitSystem)}`;
+const lengthText = value => formatLength(value, unitSystem);
 const areaText = value => {
   const [formatted] = formatAreaValue(value, unitSystem, 1).split(" ");
   const amount = Number(formatted.replaceAll(",", "")).toLocaleString("en", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   return `${amount} ${areaUnit(unitSystem)}`;
 };
-const inputLengthAttrs = (min, max, step) => `min="${inputLengthLimit(min, unitSystem)}" max="${inputLengthLimit(max, unitSystem)}" step="${unitSystem === "imperial" ? "any" : step}"`;
+const inputLengthAttrs = (min, max, step) => `min="${inputLengthLimit(min, unitSystem, "min")}" max="${inputLengthLimit(max, unitSystem, "max")}" step="${unitSystem === "imperial" ? "any" : step}"`;
+const nudgeText = value => `${unitSystem === "imperial" ? "about " : ""}${formatLength(value, unitSystem)}`;
 function setUnitSystem(nextUnits) {
   if (!UNIT_SYSTEMS.includes(nextUnits) || nextUnits === unitSystem) return;
   unitSystem = nextUnits;
@@ -364,10 +365,10 @@ function renderPlan() {
       outline.forEach(([px, py], index) => {
         const [nx, ny] = outline[(index + 1) % outline.length];
         boundaryHandles += `<line data-wall="${index}" x1="${px * scale}" y1="${py * scale}" x2="${nx * scale}" y2="${ny * scale}" stroke="transparent" stroke-width="12" style="cursor:move;pointer-events:stroke"/>`;
-        boundaryHandles += `<rect data-wall="${index}" x="${(px + nx) * scale / 2 - 4}" y="${(py + ny) * scale / 2 - 4}" width="8" height="8" fill="#f4f3e8" stroke="#38885c" stroke-width="2" tabindex="0" role="button" aria-label="Move wall ${index + 1}" style="cursor:move"><title>Drag to shift wall; arrow keys adjust by ${formatLength(.1, unitSystem, 3)}, Shift by ${formatLength(.5, unitSystem, 3)}</title></rect>`;
+        boundaryHandles += `<rect data-wall="${index}" x="${(px + nx) * scale / 2 - 4}" y="${(py + ny) * scale / 2 - 4}" width="8" height="8" fill="#f4f3e8" stroke="#38885c" stroke-width="2" tabindex="0" role="button" aria-label="Move wall ${index + 1}" style="cursor:move"><title>Drag to shift wall; arrow keys adjust by ${nudgeText(.1)}, Shift by ${nudgeText(.5)}</title></rect>`;
       });
       outline.forEach(([px, py], index) => {
-        boundaryHandles += `<circle data-corner="${index}" cx="${px * scale}" cy="${py * scale}" r="5" fill="${selectedCorner === index ? "#e4a95c" : "#f4f3e8"}" stroke="#38885c" stroke-width="2" tabindex="0" role="button" aria-label="Move corner ${index + 1}" style="cursor:move"><title>Drag to reshape; arrow keys adjust by ${formatLength(.1, unitSystem, 3)}, Shift by ${formatLength(.5, unitSystem, 3)}</title></circle>`;
+        boundaryHandles += `<circle data-corner="${index}" cx="${px * scale}" cy="${py * scale}" r="5" fill="${selectedCorner === index ? "#e4a95c" : "#f4f3e8"}" stroke="#38885c" stroke-width="2" tabindex="0" role="button" aria-label="Move corner ${index + 1}" style="cursor:move"><title>Drag to reshape; arrow keys adjust by ${nudgeText(.1)}, Shift by ${nudgeText(.5)}</title></circle>`;
       });
       boundaryHandles += "</g>";
     }
@@ -401,7 +402,7 @@ function renderInspector() {
   const opening = (project.features || []).find(feature => feature.id === selectedOpening);
   if (opening && item && view === "2d") {
     $("#inspector-heading").textContent = opening.type === "door" ? "Door properties" : "Window properties";
-    $("#inspector-content").innerHTML = openingInspectorMarkup(opening, item, { icon, lengthText, nudge: formatLength(.1, unitSystem, 3), largeNudge: formatLength(.5, unitSystem, 3) });
+    $("#inspector-content").innerHTML = openingInspectorMarkup(opening, item, { icon, lengthText, nudge: nudgeText(.1), largeNudge: nudgeText(.5) });
     $("#deselect-opening").onclick = () => { selectedOpening = null; render(); };
     $("#edit-selected-opening").onclick = () => architecturalFeatures(opening.id);
     return;
@@ -433,7 +434,7 @@ function renderInspector() {
       <div class="area-readout"><span>Total space area</span><strong>${areaText(roomArea(item))}</strong></div>
       <button class="button primary room-update-button" type="submit">Update space</button>
     </form>
-    ${roomBoundaryControlsMarkup({ roomHasFeatures, cornerCount: corners.length, selectedCorner, keepRightAngles, shiftSharedBoundaries, icon, nudge: formatLength(.1, unitSystem, 3), largeNudge: formatLength(.5, unitSystem, 3) })}
+    ${roomBoundaryControlsMarkup({ roomHasFeatures, cornerCount: corners.length, selectedCorner, keepRightAngles, shiftSharedBoundaries, icon, nudge: nudgeText(.1), largeNudge: nudgeText(.5) })}
     <div class="room-actions"><button id="duplicate-room">${icon("copy")}Duplicate</button><button class="danger" id="delete-room" aria-label="Delete space">${icon("trash")}</button></div>`;
   $("#deselect-room").onclick = () => { selected = null; selectedCorner = null; render(); };
   $("#keep-right-angles").onchange = event => { keepRightAngles = event.target.checked; };
@@ -459,7 +460,7 @@ function renderInspector() {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const updated = { ...item, name: String(data.get("name")).trim(), material: data.get("material") };
-    if (isOutdoor(item)) Object.assign(updated, readOutdoorControls(data, unitSystem));
+    if (isOutdoor(item)) Object.assign(updated, readOutdoorControls(data, railingSettings(item).height, unitSystem));
     for (const key of ["width", "depth", "x", "y"]) updated[key] = readInputLength(data.get(key), item[key], unitSystem);
     if (item.outline && (updated.width !== item.width || updated.depth !== item.depth)) {
       updated.outline = item.outline.map(([x, y]) => [x * updated.width / item.width, y * updated.depth / item.depth]);
@@ -518,9 +519,9 @@ function renderPropertyInspector() {
     $("#inspector-content").insertAdjacentHTML("afterbegin", siteControlsMarkup());
     $("#site-position-form").onsubmit = event => {
       event.preventDefault();
-      const data = new FormData(event.currentTarget), values = {};
+      const data = new FormData(event.currentTarget), values = {}, item = propertyItem(project, selectedSite || "house");
       for (const key of ["x", "y", "radius", "width", "depth", "height"]) {
-        if (data.has(key)) values[key] = toMeters(Number(data.get(key)), unitSystem);
+        if (data.has(key)) values[key] = readInputLength(data.get(key), item[key], unitSystem);
       }
       if (data.has("name")) values.name = String(data.get("name")).trim();
       if (data.has("type")) values.type = String(data.get("type"));
@@ -550,12 +551,12 @@ function siteControlsMarkup() {
   const features = propertyFeatures(project);
   const items = [["house", "Whole house"], ["lot", "Property lot"], ...(features.driveway ? [["driveway", "Driveway"]] : []), ...features.trees.map((tree, index) => [`tree-${index}`, `Tree ${index + 1}`]), ...(project.property.layout?.structures || []).map((building, index) => [`building-${index}`, building.name])];
   const id = selectedSite || "house", item = propertyItem(project, id);
-  const field = (key, label) => `<div class="property-field"><label for="site-${key}">${label} (${lengthUnit(unitSystem)})</label><input id="site-${key}" name="${key}" type="number" step="any" value="${fromMeters(item[key], unitSystem)}" required></div>`;
+  const field = (key, label) => `<div class="property-field"><label for="site-${key}">${label} (${lengthUnit(unitSystem)})</label><input id="site-${key}" name="${key}" type="number" step="any" value="${inputLength(item[key], unitSystem)}" required></div>`;
   const building = id.startsWith("building-");
   const types = Object.entries(SITE_STRUCTURE_TYPES);
   const addForm = `<form id="site-add-form"><div class="property-field"><label for="site-add-type">Add site feature</label><select id="site-add-type" name="type"><option value="tree">Tree</option>${!features.driveway ? '<option value="driveway">Driveway</option>' : ""}${types.map(([value, name]) => `<option value="${value}">${escape(name)}</option>`).join("")}</select></div><button class="add-space-button" type="submit">${icon("plus")}Add feature</button></form>`;
   const editForm = `<form id="site-position-form"><div class="property-field"><label for="site-item">Site item</label><select id="site-item">${items.map(([value, name]) => `<option value="${value}" ${id === value ? "selected" : ""}>${escape(name)}</option>`).join("")}</select></div>${building ? `<div class="property-field"><label for="site-name">Name</label><input id="site-name" name="name" value="${escape(item.name)}" maxlength="60" required></div><div class="property-field"><label for="site-type">Building type</label><select id="site-type" name="type">${types.map(([value, name]) => `<option value="${value}" ${item.type === value ? "selected" : ""}>${escape(name)}</option>`).join("")}</select></div>` : ""}${id !== "lot" ? `<div class="field-row">${field("x", "Position X")}${field("y", "Position Y")}</div>` : ""}${id.startsWith("tree-") ? field("radius", "Canopy radius") : ""}${id === "driveway" ? field("width", "Width") : ""}${building || id === "house" || id === "lot" ? `<div class="field-row">${field("width", id === "house" ? "Outline width" : "Width")}${field("depth", id === "house" ? "Outline depth" : "Depth")}</div>${building ? field("height", "Height") : id === "house" ? '<p class="dialog-note">Planning outline only: resizing it does not change rooms, walls, 3D views, or calculated footprint.</p>' : '<p class="dialog-note">The lot defines the site origin. Move the house or features to reposition them within it.</p>'}` : ""}<button class="add-space-button" type="submit">Update site item</button>${id !== "house" && id !== "lot" ? `<button class="floor-delete" type="button" id="site-remove">${icon("trash")}Remove feature</button>` : ""}</form>`;
-  return `<div class="site-controls"><span class="property-label">ARRANGE YOUR PROPERTY</span><p class="dialog-note">Click a site item to edit its dimensions, drag it to move, or drag its square handle to resize. Focus an item or handle and use arrow keys for ${formatLength(.1, unitSystem, 3)} adjustments; Shift moves ${formatLength(.5, unitSystem, 3)}.</p>${editForm + addForm}<p class="dialog-note">Tree positions use their centers; buildings and driveways use the rear-left corner. Features must fit inside the lot; overlaps and setbacks are not checked.</p><div class="inspector-divider"></div></div>`;
+  return `<div class="site-controls"><span class="property-label">ARRANGE YOUR PROPERTY</span><p class="dialog-note">Select an item to edit it. Drag to move, or drag its handle to resize. Arrow keys move ${nudgeText(.1)}; Shift + arrow moves ${nudgeText(.5)}.</p>${editForm + addForm}<p class="dialog-note">Tree positions use their centers; buildings and driveways use the rear-left corner. Features must fit inside the lot; overlaps and setbacks are not checked.</p><div class="inspector-divider"></div></div>`;
 }
 function revealSiteProperties() {
   $("#design-inspector").scrollTop = 0;
@@ -698,8 +699,8 @@ function projectDialog() {
     for (const field of measurements) {
       const empty = field.input.value === "";
       if (!empty) field.meters = metersFor(field);
-      field.input.min = inputLengthLimit(field.min, nextUnits);
-      field.input.max = inputLengthLimit(field.max, nextUnits);
+      field.input.min = inputLengthLimit(field.min, nextUnits, "min");
+      field.input.max = inputLengthLimit(field.max, nextUnits, "max");
       field.input.value = empty ? "" : inputLength(field.meters, nextUnits);
       field.display = field.input.value;
       $(`label[for="${field.input.id}"]`).textContent = `${field.label} (${lengthUnit(nextUnits)})`;

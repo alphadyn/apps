@@ -1,5 +1,5 @@
 import { FEATURE_STYLES, FEATURE_MATERIALS, GLAZING, SIDES, escape, featureHost, wallLength, featureVertices, featureMarkup, validateFeatures } from "./architecture.js";
-import { formatLength, formatMeasurementError, inputLength, inputLengthLimit, lengthUnit, readInputLength, toMeters } from "./units.js?v=20261201-1";
+import { formatLength, formatMeasurementError, inputLength, inputLengthLimit, lengthUnit, readInputLength } from "./units.js?v=20261202-1";
 
 export function architectureDialog({ getProject, showDialog, change, reveal, selectedRoomId, featureId, newFeatureType, onAdded, units = "metric" }) {
   const $ = selector => document.querySelector(selector);
@@ -31,7 +31,7 @@ export function architectureDialog({ getProject, showDialog, change, reveal, sel
       sill: type === "window" ? .9 : 0, style: FEATURE_STYLES[type][0], material: type === "door" ? "timber" : type === "gate" ? "steel" : "aluminum",
       glazing: type === "window" ? "double" : "none",
     };
-    const field = (key, label, min, max) => `<div class="property-field"><label for="feature-${key}">${label} (${lengthUnit(units)})</label><input id="feature-${key}" name="${key}" type="number" step="any" min="${inputLengthLimit(min, units)}" max="${inputLengthLimit(max, units)}" value="${inputLength(feature[key], units)}" required></div>`;
+    const field = (key, label, min, max) => `<div class="property-field"><label for="feature-${key}">${label} (${lengthUnit(units)})</label><input id="feature-${key}" name="${key}" type="number" step="any" min="${inputLengthLimit(min, units, "min")}" max="${inputLengthLimit(max, units, "max")}" value="${inputLength(feature[key], units)}" required></div>`;
     showDialog(original ? `Edit ${type}.` : `Place a ${type}.`, `<button class="back-overview" id="feature-back">Back to specifications</button><div class="feature-editor"><div><p class="dialog-description">Click an edge to place the ${type}. The highlight shows its exact span. Save to apply it to the model.</p><svg id="feature-placement" viewBox="0 0 600 440" role="img" aria-label="Interactive ${type} placement preview"></svg><p id="feature-error" class="feature-error" role="alert"></p></div><form id="feature-form" class="dialog-form"><div class="property-field"><label for="feature-name">Name</label><input id="feature-name" name="name" value="${escape(feature.name)}" maxlength="60" required></div>${type !== "gate" ? `<div class="property-field"><label for="feature-room">Room / floor</label><select id="feature-room" name="roomId">${rooms().map(item => option(item.room.id, `${item.floor.name} / ${item.room.name}`, feature.roomId)).join("")}</select></div>` : '<p class="dialog-note">Attached to the property boundary.</p>'}<div class="field-row"><div class="property-field"><label for="feature-side">${type === "gate" ? "Boundary" : "Wall"}</label><select id="feature-side" name="side">${SIDES.map(side => option(side, side, feature.side)).join("")}</select></div>${field("offset", "Offset", 0, 200)}</div><div class="field-row">${field("width", "Width", .3, 12)}${field("height", "Height", .3, type === "gate" ? 4 : project.ceiling)}</div>${field("sill", "Sill height", 0, type === "window" ? project.ceiling : 0)}<div class="field-row"><div class="property-field"><label for="feature-style">Style / operation</label><select id="feature-style" name="style">${FEATURE_STYLES[type].map(s => option(s, s, feature.style)).join("")}</select></div><div class="property-field"><label for="feature-material">Frame / leaf material</label><select id="feature-material" name="material">${Object.keys(FEATURE_MATERIALS).map(s => option(s, s, feature.material)).join("")}</select></div></div><div class="property-field"><label for="feature-glazing">Glazing</label><select id="feature-glazing" name="glazing">${GLAZING.map(s => option(s, s, feature.glazing)).join("")}</select></div><div class="dialog-actions">${original ? '<button type="button" class="button danger" id="feature-delete">Delete feature</button>' : ""}<button class="button primary" type="submit">Save ${type}</button></div></form></div>`, "VISUAL PLACEMENT & SPECIFICATIONS");
     wide();
     const form = $("#feature-form"), svg = $("#feature-placement");
@@ -49,10 +49,10 @@ export function architectureDialog({ getProject, showDialog, change, reveal, sel
     const listWith = next => [...(getProject().features || []).filter(f => f.id !== next.id), next];
     function preview() {
       const next = candidate(), host = featureHost(getProject(), next);
-      const scale = Math.min(460 / host.width, 300 / host.depth), ox = (600 - host.width * scale) / 2, oy = (440 - host.depth * scale) / 2;
+      const scale = Math.min(380 / host.width, 300 / host.depth), ox = (600 - host.width * scale) / 2, oy = (440 - host.depth * scale) / 2;
       transform = { scale, ox, oy, host };
       const point = (x, y) => ({ x: ox + (x - host.x) * scale, y: oy + (y - host.y) * scale });
-      svg.innerHTML = `<rect x="${ox}" y="${oy}" width="${host.width * scale}" height="${host.depth * scale}" fill="#dfe6d1" stroke="#718269" stroke-width="4"/><text x="300" y="24" text-anchor="middle" fill="#a9c5b1" font-size="12">NORTH · ${formatLength(host.width, units)}</text><text x="300" y="428" text-anchor="middle" fill="#a9c5b1" font-size="12">SOUTH · ${formatLength(host.width, units)}${type === "gate" ? " · STREET" : ""}</text><text x="15" y="220" fill="#a9c5b1" font-size="11">W · ${formatLength(host.depth, units)}</text><text x="575" y="220" fill="#a9c5b1" font-size="11">E · ${formatLength(host.depth, units)}</text>`;
+      svg.innerHTML = `<rect x="${ox}" y="${oy}" width="${host.width * scale}" height="${host.depth * scale}" fill="#dfe6d1" stroke="#718269" stroke-width="4"/><text x="300" y="24" text-anchor="middle" fill="#a9c5b1" font-size="12">NORTH · ${formatLength(host.width, units)}</text><text x="300" y="428" text-anchor="middle" fill="#a9c5b1" font-size="12">SOUTH · ${formatLength(host.width, units)}${type === "gate" ? " · STREET" : ""}</text><text x="10" y="220" fill="#a9c5b1" font-size="11">W · ${formatLength(host.depth, units)}</text><text x="590" y="220" text-anchor="end" fill="#a9c5b1" font-size="11">E · ${formatLength(host.depth, units)}</text>`;
       try {
         validateFeatures({ ...getProject(), features: listWith(next) });
         svg.innerHTML += featureMarkup(next, featureVertices(next, host), point, true, units);
@@ -65,7 +65,7 @@ export function architectureDialog({ getProject, showDialog, change, reveal, sel
       const x = Math.max(0, Math.min(host.width, (p.x - ox) / scale)), y = Math.max(0, Math.min(host.depth, (p.y - oy) / scale));
       const side = [["north", y], ["east", host.width - x], ["south", host.depth - y], ["west", x]].sort((a, b) => a[1] - b[1])[0][0];
       $("#feature-side").value = side;
-      const along = ["north", "south"].includes(side) ? x : y, width = toMeters(Number($("#feature-width").value), units);
+      const along = ["north", "south"].includes(side) ? x : y, width = readInputLength($("#feature-width").value, feature.width, units);
       $("#feature-offset").value = inputLength(Math.max(0, Math.round(Math.min(wallLength(host, side) - width, along - width / 2) * 20) / 20), units);
       preview();
     };

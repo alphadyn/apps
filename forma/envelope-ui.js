@@ -1,8 +1,8 @@
 import { RAILING_STYLES, ROOF_FINISHES, railingSettings, roofSettings } from "./envelope.js?v=20261122-5";
-import { fromMeters, lengthUnit, toMeters } from "./units.js";
+import { inputLength, inputLengthLimit, lengthUnit, readInputLength, toMeters } from "./units.js?v=20261202-1";
 
 const options = (values, selected) => Object.entries(values).map(([value, name]) => `<option value="${value}" ${selected === value ? "selected" : ""}>${name}</option>`).join("");
-const heightField = (id, name, label, value, min, max, units) => `<div class="property-field"><label for="${id}">${label} (${lengthUnit(units)})</label><input id="${id}" name="${name}" type="number" step="any" min="${fromMeters(min, units)}" max="${fromMeters(max, units)}" value="${fromMeters(value, units)}" required></div>`;
+const heightField = (id, name, label, value, min, max, units) => `<div class="property-field"><label for="${id}">${label} (${lengthUnit(units)})</label><input id="${id}" name="${name}" type="number" step="any" min="${inputLengthLimit(min, units, "min")}" max="${inputLengthLimit(max, units, "max")}" value="${inputLength(value, units)}" required></div>`;
 
 export function outdoorControlsMarkup(room, units = "metric") {
   const settings = railingSettings(room);
@@ -24,10 +24,10 @@ export function roofControlsMarkup(project, units = "metric") {
   </fieldset>`;
 }
 
-export const readOutdoorControls = (data, units = "metric") => ({
+export const readOutdoorControls = (data, originalHeight, units = "metric") => ({
   railing: data.has("railing"),
   railingStyle: String(data.get("railingStyle")),
-  railingHeight: toMeters(Number(data.get("railingHeight")), units),
+  railingHeight: readInputLength(data.get("railingHeight"), originalHeight, units),
 });
 
 export const readRoofControls = (data, units = "metric") => ({

@@ -24,7 +24,7 @@
     <meta name="twitter:image" content="https://alphadyn.github.io/apps/contact-card-generator/ui-preview.png?v=2" />
     <meta name="twitter:image:alt" content="Digital business card preview with a shareable vCard, QR code, and contact details." />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="styles.css?v=5" />
+    <link rel="stylesheet" href="styles.css?v=6" />
   </head>
   <body>
     <div class="page-shell">
@@ -39,6 +39,11 @@
         <p class="subtitle">
           Create a contact file and QR code, ready to share in seconds.
         </p>
+        <ul class="header-features" aria-label="App features">
+          <li>No account needed</li>
+          <li>Browser-based</li>
+          <li>vCard, QR &amp; PNG</li>
+        </ul>
       </header>
 
       <main class="app-card">
@@ -162,7 +167,10 @@
           </fieldset>
 
           <div class="form-actions">
-            <button type="submit" class="btn-primary">Generate contact card</button>
+            <button type="submit" class="btn-primary">
+              Generate contact card
+              <svg class="button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
+            </button>
             <button type="reset" class="btn-secondary">Clear form</button>
           </div>
           <p class="form-footnote">Contact details are processed in your browser, not uploaded.</p>
@@ -199,8 +207,12 @@
                 <span class="sample-badge">LET'S CONNECT</span>
               </div>
             </div>
-            <p class="example-caption">Live preview — updates as you type</p>
-            <button type="button" id="downloadPreviewBtn" class="btn-secondary">Download preview image</button>
+            <p class="example-caption"><span class="live-dot" aria-hidden="true"></span> Live preview — updates as you type</p>
+            <button type="button" id="downloadPreviewBtn" class="btn-secondary">
+              <svg class="button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" /></svg>
+              Download preview image
+              <span class="button-format">PNG</span>
+            </button>
           </div>
           <div class="empty-state" id="emptyState">
             <h3>Make it yours</h3>

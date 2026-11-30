@@ -21,7 +21,8 @@ Select the header logo to reload the app's entry page. The current form and gene
 - Download the contact as a `.vcf` file that can be imported into any contacts app
 - Displays a QR code encoding the vCard so it can be scanned directly by a phone camera or QR reader
 - Download the QR code as a PNG image
-- Compact, responsive workspace with grouped fields, a sticky export panel on desktop, and a stacked layout on mobile
+- Refined, responsive workspace with grouped fields, readable card typography, and a stacked layout on tablets and mobile
+- Sticky export panel on tall desktop screens, with normal scrolling on smaller screens so download controls remain reachable
 - Keyboard-visible focus indicators and reduced-motion support
 
 ## Run locally

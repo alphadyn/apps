@@ -246,6 +246,11 @@ function render() {
   }
   if (view !== "2d" || !(project.features || []).some(feature => feature.id === selectedOpening && (scope === "property" ? feature.type === "gate" : feature.roomId === selected && feature.floorId === activeFloor))) selectedOpening = null;
   const stats = projectStats(project);
+  $("#start-current").textContent = `Currently editing: ${project.name}.`;
+  const activeBuildingName = currentBuilding()?.name || "Main house";
+  $("#building-context").textContent = `Selected building: ${activeBuildingName}. Use the Buildings row above the canvas to choose another.`;
+  const floorOwner = findFloor(project, activeFloor);
+  $("#spaces-context").textContent = `Current floor: ${floorOwner?.building?.name || "Main house"} / ${floorOwner?.floor.name || "Ground floor"}.`;
   $("#sidebar-name").textContent = project.name;
   $("#rename-project").textContent = project.name;
   $("#floor-count").textContent = stats.floors;
@@ -750,7 +755,7 @@ function sampleDetails(id) {
     $("#sample-detail-art").innerHTML = sampleArtwork(design, `${design.name}, ${isFloor ? design.floors.find(f => f.id === value).name : value === "2d" ? "site plan" : "whole-house concept"}`, isFloor ? "3d" : value, isFloor ? value : null);
   };
   $("#use-sample").onclick = () => {
-    if (openDesign(design)) { closeDialog(); $(".sidebar").classList.remove("open"); toast(`${design.name} is ready. Make it your own.`); }
+    if (openDesign(design)) { closeDialog(); responsiveUI.closeNavigation(); beginJourney(); toast(`${design.name} is ready. Make it your own.`); }
   };
 }
 function addRoom(type) {
@@ -825,6 +830,7 @@ function newProjectDialog(onCancel = closeDialog) {
       setUnitSystem($("#new-unit-system").value);
       render();
       closeDialog();
+      beginJourney();
       toast("New project ready. Set your property or add a space.");
     }
   };
@@ -917,7 +923,7 @@ function importProject() {
   confirm.onclick = () => {
     if (!pending) return;
     if (openDesign(pending)) {
-      closeDialog(); $(".sidebar").classList.remove("open"); toast("Design opened. You can continue editing.");
+      closeDialog(); responsiveUI.closeNavigation(); beginJourney(); toast("Design opened. You can continue editing.");
     }
   };
 }
@@ -944,6 +950,30 @@ function svgPoint(event) {
 hydrateIcons();
 const responsiveUI = setupResponsiveUI();
 const layersUI = setupLayersUI({ button: $("#layers-button"), popover: $("#layers-popover"), openButton: $("#guide-fixtures") });
+const journeySteps = ["property", "building", "spaces"];
+let journeyStep = "property";
+function setJourneyStep(step, focus = false) {
+  journeyStep = step;
+  document.querySelectorAll("[data-journey-step]").forEach(button => {
+    if (button.dataset.journeyStep === step) button.setAttribute("aria-current", "step");
+    else button.removeAttribute("aria-current");
+  });
+  document.querySelectorAll("[data-journey-panel]").forEach(panel => { panel.hidden = panel.dataset.journeyPanel !== step; });
+  $("#journey-back").disabled = step === journeySteps[0];
+  $("#journey-next").disabled = step === journeySteps[journeySteps.length - 1];
+  if (focus) $(`[data-journey-step="${step}"]`).focus();
+}
+function beginJourney() {
+  setJourneyStep("property");
+  $("#journey-heading").scrollIntoView({ block: "start" });
+  $('[data-journey-step="property"]').focus({ preventScroll: true });
+}
+document.querySelectorAll("[data-journey-step]").forEach(button => {
+  button.onclick = () => setJourneyStep(button.dataset.journeyStep);
+});
+$("#journey-back").onclick = () => setJourneyStep(journeySteps[journeySteps.indexOf(journeyStep) - 1], true);
+$("#journey-next").onclick = () => setJourneyStep(journeySteps[journeySteps.indexOf(journeyStep) + 1], true);
+setJourneyStep(journeyStep);
 for (const list of [$("#canvas-floor-list"), $("#canvas-building-list")]) {
   list.addEventListener("focusin", event => {
     const button = event.target.closest("button");
@@ -1254,9 +1284,10 @@ $("#rename-project").onclick = projectDialog;
 $("#project-details").onclick = projectDialog;
 $("#add-floor").onclick = () => { responsiveUI.closeNavigation(); addFloorDialog(); };
 $("#canvas-add-floor").onclick = addFloorDialog;
-$("#guide-new").onclick = () => newProjectDialog();
-$("#guide-samples").onclick = sampleGallery;
-$("#guide-open").onclick = importProject;
+$("#start-blank").onclick = () => newProjectDialog();
+$("#start-template").onclick = sampleGallery;
+$("#start-previous").onclick = importProject;
+$("#continue-current").onclick = beginJourney;
 $("#guide-property").onclick = propertyDialog;
 $("#guide-site").onclick = () => {
   view = "2d"; tool = "select"; setScope("property");
@@ -1265,26 +1296,21 @@ $("#guide-site").onclick = () => {
 $("#guide-settings").onclick = projectDialog;
 $("#guide-floor").onclick = addFloorDialog;
 $("#guide-add-space").onclick = () => { view = "2d"; tool = "select"; setScope("floor"); addDialog(); };
-$("#guide-space").onclick = $("#guide-finishes").onclick = () => roomDirectory(true);
+$("#guide-space").onclick = () => roomDirectory(true);
 $("#guide-openings").onclick = () => architecturalFeatures();
-$("#guide-roof").onclick = projectDialog;
 $("#guide-fixtures").onclick = () => {
   view = "2d"; setScope("floor");
   layersUI.open();
   $("#layers-button").scrollIntoView({ block: "center" });
   $("#layer-furniture").focus({ preventScroll: true });
 };
-$("#quick-new-project").onclick = () => newProjectDialog();
-$("#quick-design-property").onclick = propertyDialog;
 $("#quick-design-house").onclick = () => {
-  view = "2d"; tool = "select"; setScope("property");
+  const building = currentBuilding();
+  const id = building ? `building-${project.property.layout.structures.indexOf(building)}` : "house";
+  view = "2d"; viewBuilding(id);
   $("#drawing-surface").scrollIntoView({ block: "center" });
-  selectedOpening = null; selectedSite = "house"; render(); revealSiteProperties();
+  revealSiteProperties();
 };
-$("#quick-house-settings").onclick = projectDialog;
-$("#quick-add-floor").onclick = addFloorDialog;
-$("#quick-add-room").onclick = () => { view = "2d"; tool = "select"; setScope("floor"); addDialog(); };
-$("#quick-add-opening").onclick = () => { view = "2d"; tool = "select"; architecturalFeatures(); };
 $("#quick-add-site").onclick = () => { view = "2d"; tool = "select"; setScope("property"); addToCanvas(); };
 $("#toolbar-add").onclick = addToCanvas;
 $("#browse-spaces").onclick = () => { responsiveUI.closeNavigation(); addDialog(); };

@@ -8,14 +8,14 @@ import { cameraFromDrag, createCamera, DEFAULT_CAMERA, normalizeCamera } from ".
 import { SAMPLE_DESIGNS, createSampleDesign } from "./samples.js?v=20261122-7";
 import { featureHost, featureVertices, featureMarkup, fenceSettings, FEATURE_MATERIALS, railingMarkup } from "./architecture.js?v=20261122-5";
 import { outdoorControlsMarkup, roofControlsMarkup, readOutdoorControls, readRoofControls } from "./envelope-ui.js?v=20261122-5";
-import { railingSettings } from "./envelope.js?v=20261122-5";
-import { architectureDialog } from "./architecture-ui.js?v=20261117-1";
+import { railingSettings, roofSettings } from "./envelope.js?v=20261122-5";
+import { architectureDialog } from "./architecture-ui.js?v=20261201-1";
 import { documentationDialog } from "./documentation.js";
 import { shiftSpaceBoundary } from "./space-edit.js?v=20261117-1";
 import { alignItems } from "./alignment.js?v=20261125-1";
 import { shiftOpening, openingEditMarkup } from "./opening-edit.js?v=20261130-1";
-import { openingInspectorMarkup, roomElementActionsMarkup, roomBoundaryControlsMarkup } from "./inspector-ui.js";
-import { areaUnit, fromMeters, formatArea as formatAreaValue, inputLength, inputLengthLimit, lengthUnit, toMeters, UNIT_SYSTEMS } from "./units.js";
+import { openingInspectorMarkup, roomElementActionsMarkup, roomBoundaryControlsMarkup } from "./inspector-ui.js?v=20261201-1";
+import { areaUnit, fromMeters, formatArea as formatAreaValue, formatLength, formatMeasurementError, inputLength, inputLengthLimit, lengthUnit, readInputLength, toMeters, UNIT_SYSTEMS } from "./units.js?v=20261201-1";
 
 const $ = selector => document.querySelector(selector);
 const paths = {
@@ -129,8 +129,9 @@ const selection = () => floor().rooms.find(item => item.id === selected);
 const snapshot = () => JSON.stringify(project);
 let appliedDesign = snapshot();
 function hasPendingChanges() { return snapshot() !== appliedDesign; }
-function toast(message, error = false) {
+function toast(message, error = false, units = unitSystem) {
   if (!saved && !error) { message += " Not saved locally; export a project backup."; error = true; }
+  if (error) message = formatMeasurementError(message, units);
   const el = $("#toast"); clearTimeout(toastTimer);
   el.textContent = message; el.classList.toggle("error", error); el.hidden = false;
   toastTimer = setTimeout(() => { el.hidden = true; }, error ? 10000 : 4000);
@@ -168,11 +169,11 @@ function commit(before) {
   redoStack = [];
   render();
 }
-function change(action, keepMultiSelection = false) {
+function change(action, keepMultiSelection = false, errorUnits = unitSystem) {
   const before = snapshot();
   const previousFloor = activeFloor, previousSelection = selected, previousScope = scope;
   try { action(); validateProject(project); if (!keepMultiSelection) clearMultiSelection(); commit(before); return true; }
-  catch (error) { project = JSON.parse(before); activeFloor = previousFloor; selected = previousSelection; scope = previousScope; toast(error.message, true); render(); return false; }
+  catch (error) { project = JSON.parse(before); activeFloor = previousFloor; selected = previousSelection; scope = previousScope; toast(error.message, true, errorUnits); render(); return false; }
 }
 function history(redo = false) {
   const source = redo ? redoStack : undoStack;
@@ -363,10 +364,10 @@ function renderPlan() {
       outline.forEach(([px, py], index) => {
         const [nx, ny] = outline[(index + 1) % outline.length];
         boundaryHandles += `<line data-wall="${index}" x1="${px * scale}" y1="${py * scale}" x2="${nx * scale}" y2="${ny * scale}" stroke="transparent" stroke-width="12" style="cursor:move;pointer-events:stroke"/>`;
-        boundaryHandles += `<rect data-wall="${index}" x="${(px + nx) * scale / 2 - 4}" y="${(py + ny) * scale / 2 - 4}" width="8" height="8" fill="#f4f3e8" stroke="#38885c" stroke-width="2" tabindex="0" role="button" aria-label="Move wall ${index + 1}" style="cursor:move"><title>Drag to shift wall; arrow keys adjust by 0.1 m, Shift by 0.5 m</title></rect>`;
+        boundaryHandles += `<rect data-wall="${index}" x="${(px + nx) * scale / 2 - 4}" y="${(py + ny) * scale / 2 - 4}" width="8" height="8" fill="#f4f3e8" stroke="#38885c" stroke-width="2" tabindex="0" role="button" aria-label="Move wall ${index + 1}" style="cursor:move"><title>Drag to shift wall; arrow keys adjust by ${formatLength(.1, unitSystem, 3)}, Shift by ${formatLength(.5, unitSystem, 3)}</title></rect>`;
       });
       outline.forEach(([px, py], index) => {
-        boundaryHandles += `<circle data-corner="${index}" cx="${px * scale}" cy="${py * scale}" r="5" fill="${selectedCorner === index ? "#e4a95c" : "#f4f3e8"}" stroke="#38885c" stroke-width="2" tabindex="0" role="button" aria-label="Move corner ${index + 1}" style="cursor:move"><title>Drag to reshape; arrow keys adjust by 0.1 m, Shift by 0.5 m</title></circle>`;
+        boundaryHandles += `<circle data-corner="${index}" cx="${px * scale}" cy="${py * scale}" r="5" fill="${selectedCorner === index ? "#e4a95c" : "#f4f3e8"}" stroke="#38885c" stroke-width="2" tabindex="0" role="button" aria-label="Move corner ${index + 1}" style="cursor:move"><title>Drag to reshape; arrow keys adjust by ${formatLength(.1, unitSystem, 3)}, Shift by ${formatLength(.5, unitSystem, 3)}</title></circle>`;
       });
       boundaryHandles += "</g>";
     }
@@ -400,7 +401,7 @@ function renderInspector() {
   const opening = (project.features || []).find(feature => feature.id === selectedOpening);
   if (opening && item && view === "2d") {
     $("#inspector-heading").textContent = opening.type === "door" ? "Door properties" : "Window properties";
-    $("#inspector-content").innerHTML = openingInspectorMarkup(opening, item, { icon, lengthText });
+    $("#inspector-content").innerHTML = openingInspectorMarkup(opening, item, { icon, lengthText, nudge: formatLength(.1, unitSystem, 3), largeNudge: formatLength(.5, unitSystem, 3) });
     $("#deselect-opening").onclick = () => { selectedOpening = null; render(); };
     $("#edit-selected-opening").onclick = () => architecturalFeatures(opening.id);
     return;
@@ -414,7 +415,7 @@ function renderInspector() {
     return;
   }
   const spec = TYPES[item.type];
-  const dimensionField = (name, label, value, min, max) => `<div class="property-field"><label for="room-${name}">${label}</label><div class="input-unit"><input id="room-${name}" name="${name}" type="number" value="${inputLength(value, unitSystem)}" ${inputLengthAttrs(min, max, ".1")} required><span>${lengthUnit(unitSystem)}</span></div></div>`;
+  const dimensionField = (name, label, value, min, max) => `<div class="property-field"><label for="room-${name}">${label} (${lengthUnit(unitSystem)})</label><input id="room-${name}" name="${name}" type="number" value="${inputLength(value, unitSystem)}" ${inputLengthAttrs(min, max, "any")} required></div>`;
   const roomHasFeatures = (project.features || []).some(feature => feature.roomId === item.id);
   const corners = roomOutline(item);
   const elementActions = isOutdoor(item) ? "" : roomElementActionsMarkup({
@@ -432,7 +433,7 @@ function renderInspector() {
       <div class="area-readout"><span>Total space area</span><strong>${areaText(roomArea(item))}</strong></div>
       <button class="button primary room-update-button" type="submit">Update space</button>
     </form>
-    ${roomBoundaryControlsMarkup({ roomHasFeatures, cornerCount: corners.length, selectedCorner, keepRightAngles, shiftSharedBoundaries, icon })}
+    ${roomBoundaryControlsMarkup({ roomHasFeatures, cornerCount: corners.length, selectedCorner, keepRightAngles, shiftSharedBoundaries, icon, nudge: formatLength(.1, unitSystem, 3), largeNudge: formatLength(.5, unitSystem, 3) })}
     <div class="room-actions"><button id="duplicate-room">${icon("copy")}Duplicate</button><button class="danger" id="delete-room" aria-label="Delete space">${icon("trash")}</button></div>`;
   $("#deselect-room").onclick = () => { selected = null; selectedCorner = null; render(); };
   $("#keep-right-angles").onchange = event => { keepRightAngles = event.target.checked; };
@@ -459,7 +460,7 @@ function renderInspector() {
     const data = new FormData(event.currentTarget);
     const updated = { ...item, name: String(data.get("name")).trim(), material: data.get("material") };
     if (isOutdoor(item)) Object.assign(updated, readOutdoorControls(data, unitSystem));
-    for (const key of ["width", "depth", "x", "y"]) updated[key] = toMeters(Number(data.get(key)), unitSystem);
+    for (const key of ["width", "depth", "x", "y"]) updated[key] = readInputLength(data.get(key), item[key], unitSystem);
     if (item.outline && (updated.width !== item.width || updated.depth !== item.depth)) {
       updated.outline = item.outline.map(([x, y]) => [x * updated.width / item.width, y * updated.depth / item.depth]);
     }
@@ -554,7 +555,7 @@ function siteControlsMarkup() {
   const types = Object.entries(SITE_STRUCTURE_TYPES);
   const addForm = `<form id="site-add-form"><div class="property-field"><label for="site-add-type">Add site feature</label><select id="site-add-type" name="type"><option value="tree">Tree</option>${!features.driveway ? '<option value="driveway">Driveway</option>' : ""}${types.map(([value, name]) => `<option value="${value}">${escape(name)}</option>`).join("")}</select></div><button class="add-space-button" type="submit">${icon("plus")}Add feature</button></form>`;
   const editForm = `<form id="site-position-form"><div class="property-field"><label for="site-item">Site item</label><select id="site-item">${items.map(([value, name]) => `<option value="${value}" ${id === value ? "selected" : ""}>${escape(name)}</option>`).join("")}</select></div>${building ? `<div class="property-field"><label for="site-name">Name</label><input id="site-name" name="name" value="${escape(item.name)}" maxlength="60" required></div><div class="property-field"><label for="site-type">Building type</label><select id="site-type" name="type">${types.map(([value, name]) => `<option value="${value}" ${item.type === value ? "selected" : ""}>${escape(name)}</option>`).join("")}</select></div>` : ""}${id !== "lot" ? `<div class="field-row">${field("x", "Position X")}${field("y", "Position Y")}</div>` : ""}${id.startsWith("tree-") ? field("radius", "Canopy radius") : ""}${id === "driveway" ? field("width", "Width") : ""}${building || id === "house" || id === "lot" ? `<div class="field-row">${field("width", id === "house" ? "Outline width" : "Width")}${field("depth", id === "house" ? "Outline depth" : "Depth")}</div>${building ? field("height", "Height") : id === "house" ? '<p class="dialog-note">Planning outline only: resizing it does not change rooms, walls, 3D views, or calculated footprint.</p>' : '<p class="dialog-note">The lot defines the site origin. Move the house or features to reposition them within it.</p>'}` : ""}<button class="add-space-button" type="submit">Update site item</button>${id !== "house" && id !== "lot" ? `<button class="floor-delete" type="button" id="site-remove">${icon("trash")}Remove feature</button>` : ""}</form>`;
-  return `<div class="site-controls"><span class="property-label">ARRANGE YOUR PROPERTY</span><p class="dialog-note">Click a site item to edit its dimensions, drag it to move, or drag its square handle to resize. Focus an item or handle and use arrow keys for 0.1 m adjustments; Shift moves 0.5 m.</p>${editForm + addForm}<p class="dialog-note">Tree positions use their centers; buildings and driveways use the rear-left corner. Features must fit inside the lot; overlaps and setbacks are not checked.</p><div class="inspector-divider"></div></div>`;
+  return `<div class="site-controls"><span class="property-label">ARRANGE YOUR PROPERTY</span><p class="dialog-note">Click a site item to edit its dimensions, drag it to move, or drag its square handle to resize. Focus an item or handle and use arrow keys for ${formatLength(.1, unitSystem, 3)} adjustments; Shift moves ${formatLength(.5, unitSystem, 3)}.</p>${editForm + addForm}<p class="dialog-note">Tree positions use their centers; buildings and driveways use the rear-left corner. Features must fit inside the lot; overlaps and setbacks are not checked.</p><div class="inspector-divider"></div></div>`;
 }
 function revealSiteProperties() {
   $("#design-inspector").scrollTop = 0;
@@ -563,15 +564,15 @@ function revealSiteProperties() {
 function propertyDialog() {
   const p = project.property;
   const fence = fenceSettings(project);
-  const field = (name, label, value, min, max) => `<div class="property-field"><label for="property-${name}">${label}</label><div class="input-unit"><input id="property-${name}" name="${name}" type="number" value="${inputLength(value, unitSystem)}" ${inputLengthAttrs(min, max, ".1")} required><span>${lengthUnit(unitSystem)}</span></div></div>`;
+  const field = (name, label, value, min, max) => `<div class="property-field"><label for="property-${name}">${label} (${lengthUnit(unitSystem)})</label><input id="property-${name}" name="${name}" type="number" value="${inputLength(value, unitSystem)}" ${inputLengthAttrs(min, max, "any")} required></div>`;
   showDialog("A place in the world.", `<form id="property-form" class="dialog-form"><p class="dialog-description">Define a rectangular lot and place the whole house on it. All floors share the same house origin.</p><div class="field-row">${field("width", "Lot width", p.width, 8, 200)}${field("depth", "Lot depth", p.depth, 8, 200)}</div><div class="field-row">${field("houseX", "House origin X", p.houseX, -200, 200)}${field("houseY", "House origin Y", p.houseY, -200, 200)}</div><p class="dialog-note property-origin-note">X is measured from the left boundary; Y from the rear boundary. Room positions are relative to this origin. The street is along the front (bottom) boundary.</p><div class="property-field"><label for="property-roadName">Street name</label><input id="property-roadName" name="roadName" value="${escape(p.roadName)}" maxlength="60" required></div><div class="property-checks"><label class="property-checkbox"><input type="checkbox" name="landscaping" ${p.landscaping ? "checked" : ""}>Show conceptual landscaping</label><label class="property-checkbox"><input type="checkbox" name="driveway" ${p.driveway ? "checked" : ""}>Show driveway to street</label></div><p class="dialog-note">House placement outside the lot is allowed for exploration, but will display a warning. Setbacks, zoning, and legal boundaries are not checked.</p><div class="dialog-actions"><button class="button primary" type="submit">Apply property settings</button></div></form>`, "LOT & HOUSE PLACEMENT");
-  $("#property-form .property-checks").insertAdjacentHTML("beforebegin", `<fieldset class="fence-settings"><legend>BOUNDARY FENCING</legend><label class="property-checkbox"><input type="checkbox" name="fence-enabled" id="fence-enabled" ${fence.enabled ? "checked" : ""}>Show perimeter fence (with gate openings)</label><div class="field-row"><div class="property-field"><label for="fence-height">Fence height (${lengthUnit(unitSystem)})</label><input id="fence-height" name="fence-height" type="number" ${inputLengthAttrs(.5, 4, ".1")} value="${inputLength(fence.height, unitSystem)}" required></div><div class="property-field"><label for="fence-style">Style</label><select id="fence-style" name="fence-style">${["slatted", "solid"].map(s => `<option ${fence.style === s ? "selected" : ""}>${s}</option>`).join("")}</select></div></div><div class="property-field"><label for="fence-material">Material</label><select id="fence-material" name="fence-material">${Object.keys(FEATURE_MATERIALS).map(s => `<option ${fence.material === s ? "selected" : ""}>${s}</option>`).join("")}</select></div><p class="dialog-note">Gates cut openings in the fence along their selected boundary. Fence dimensions are conceptual, not certified security or structural specifications.</p></fieldset>`);
+  $("#property-form .property-checks").insertAdjacentHTML("beforebegin", `<fieldset class="fence-settings"><legend>BOUNDARY FENCING</legend><label class="property-checkbox"><input type="checkbox" name="fence-enabled" id="fence-enabled" ${fence.enabled ? "checked" : ""}>Show perimeter fence (with gate openings)</label><div class="field-row"><div class="property-field"><label for="fence-height">Fence height (${lengthUnit(unitSystem)})</label><input id="fence-height" name="fence-height" type="number" ${inputLengthAttrs(.5, 4, "any")} value="${inputLength(fence.height, unitSystem)}" required></div><div class="property-field"><label for="fence-style">Style</label><select id="fence-style" name="fence-style">${["slatted", "solid"].map(s => `<option ${fence.style === s ? "selected" : ""}>${s}</option>`).join("")}</select></div></div><div class="property-field"><label for="fence-material">Material</label><select id="fence-material" name="fence-material">${Object.keys(FEATURE_MATERIALS).map(s => `<option ${fence.material === s ? "selected" : ""}>${s}</option>`).join("")}</select></div><p class="dialog-note">Gates cut openings in the fence along their selected boundary. Fence dimensions are conceptual, not certified security or structural specifications.</p></fieldset>`);
   $("#property-form").onsubmit = event => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const updated = { ...p, roadName: String(data.get("roadName")).trim(), landscaping: data.has("landscaping"), driveway: data.has("driveway") };
-    updated.fence = { enabled: data.has("fence-enabled"), height: toMeters(Number(data.get("fence-height")), unitSystem), style: data.get("fence-style"), material: data.get("fence-material") };
-    for (const key of ["width", "depth", "houseX", "houseY"]) updated[key] = toMeters(Number(data.get(key)), unitSystem);
+    updated.fence = { enabled: data.has("fence-enabled"), height: readInputLength(data.get("fence-height"), fence.height, unitSystem), style: data.get("fence-style"), material: data.get("fence-material") };
+    for (const key of ["width", "depth", "houseX", "houseY"]) updated[key] = readInputLength(data.get(key), p[key], unitSystem);
     try { validateProperty(updated); } catch (error) { toast(error.message, true); return; }
     if (change(() => { project.property = updated; scope = "property"; selected = null; zoom = 1; pan = { x: 0, y: 0 }; })) {
       closeDialog(); toast("Property updated. Your home, in context.");
@@ -683,23 +684,43 @@ function addToCanvas() {
   $("#site-add-type").focus();
 }
 function projectDialog() {
-  showDialog("Your project, your way.", `<form id="settings-form" class="dialog-form"><div class="property-field"><label for="project-name">Project name</label><input id="project-name" name="name" maxlength="80" value="${escape(project.name)}" required></div><div class="field-row"><div class="property-field"><label for="project-style">Design language</label><select id="project-style" name="style">${["Contemporary", "Minimalist", "Modern organic", "Mid-century"].map(style => `<option ${project.style === style ? "selected" : ""}>${style}</option>`).join("")}</select></div><div class="property-field"><label for="ceiling">Ceiling height (${lengthUnit(unitSystem)})</label><input id="ceiling" name="ceiling" type="number" ${inputLengthAttrs(2, 6, ".1")} value="${inputLength(project.ceiling, unitSystem)}" required></div></div><div class="property-field"><label for="unit-system">Measurement units</label><select id="unit-system" name="units"><option value="metric" ${unitSystem === "metric" ? "selected" : ""}>Metric (meters, square meters)</option><option value="imperial" ${unitSystem === "imperial" ? "selected" : ""}>Imperial (feet, square feet)</option></select></div><p class="dialog-note">This is a conceptual planning tool, not architectural or structural documentation. Consult a licensed professional before building. Areas include terraces and stairs; overlapping rooms are counted individually.</p><div class="dialog-actions"><button class="button" type="button" id="import-project">${icon("upload")}Open project</button><button class="button primary" type="submit">Save settings</button></div></form>`, "PROJECT SETTINGS");
+  showDialog("Your project, your way.", `<form id="settings-form" class="dialog-form"><div class="property-field"><label for="project-name">Project name</label><input id="project-name" name="name" maxlength="80" value="${escape(project.name)}" required></div><div class="field-row"><div class="property-field"><label for="project-style">Design language</label><select id="project-style" name="style">${["Contemporary", "Minimalist", "Modern organic", "Mid-century"].map(style => `<option ${project.style === style ? "selected" : ""}>${style}</option>`).join("")}</select></div><div class="property-field"><label for="ceiling">Ceiling height (${lengthUnit(unitSystem)})</label><input id="ceiling" name="ceiling" type="number" ${inputLengthAttrs(2, 6, "any")} value="${inputLength(project.ceiling, unitSystem)}" required></div></div><div class="property-field"><label for="unit-system">Measurement units</label><select id="unit-system" name="units"><option value="metric" ${unitSystem === "metric" ? "selected" : ""}>Metric (meters, square meters)</option><option value="imperial" ${unitSystem === "imperial" ? "selected" : ""}>Imperial (feet, square feet)</option></select></div><p class="dialog-note">This is a conceptual planning tool, not architectural or structural documentation. Consult a licensed professional before building. Areas include terraces and stairs; overlapping rooms are counted individually.</p><div class="dialog-actions"><button class="button" type="button" id="import-project">${icon("upload")}Open project</button><button class="button primary" type="submit">Save settings</button></div></form>`, "PROJECT SETTINGS");
+  $("#settings-form .dialog-note").insertAdjacentHTML("beforebegin", roofControlsMarkup(project, unitSystem));
+  let formUnits = unitSystem;
+  const measurements = [
+    { input: $("#ceiling"), label: "Ceiling height", min: 2, max: 6, meters: project.ceiling },
+    { input: $("#roof-height"), label: "Parapet height", min: .2, max: 1.2, meters: roofSettings(project).height },
+  ];
+  measurements.forEach(field => { field.display = field.input.value; });
+  const metersFor = field => field.input.value === field.display ? field.meters : toMeters(Number(field.input.value), formUnits);
+  $("#unit-system").onchange = event => {
+    const nextUnits = event.currentTarget.value;
+    for (const field of measurements) {
+      const empty = field.input.value === "";
+      if (!empty) field.meters = metersFor(field);
+      field.input.min = inputLengthLimit(field.min, nextUnits);
+      field.input.max = inputLengthLimit(field.max, nextUnits);
+      field.input.value = empty ? "" : inputLength(field.meters, nextUnits);
+      field.display = field.input.value;
+      $(`label[for="${field.input.id}"]`).textContent = `${field.label} (${lengthUnit(nextUnits)})`;
+    }
+    formUnits = nextUnits;
+  };
   $("#settings-form").onsubmit = event => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     if (change(() => {
       project.name = String(data.get("name")).trim();
       project.style = data.get("style");
-      project.ceiling = toMeters(Number(data.get("ceiling")), unitSystem);
-      project.roof = readRoofControls(data, unitSystem);
-    })) {
+      project.ceiling = metersFor(measurements[0]);
+      project.roof = { ...readRoofControls(data, formUnits), height: metersFor(measurements[1]) };
+    }, false, formUnits)) {
       const nextUnits = String(data.get("units"));
       setUnitSystem(nextUnits);
       render();
       closeDialog();
     }
   };
-  $("#settings-form .dialog-note").insertAdjacentHTML("beforebegin", roofControlsMarkup(project, unitSystem));
   $("#import-project").onclick = importProject;
   $("#settings-form").insertAdjacentHTML("beforeend", '<div class="settings-links"><button class="browse-spaces" id="edit-property-settings" type="button">Edit lot & house placement</button><button class="browse-spaces" id="browse-sample-settings" type="button">Browse sample home designs</button><button class="floor-delete" id="new-project" type="button">Start a new, blank project</button></div>');
   $("#browse-sample-settings").onclick = sampleGallery;
@@ -792,7 +813,7 @@ function importProject() {
       $("#upload-status").textContent = "Design checked. Open it when you are ready.";
       confirm.disabled = false;
     } catch (error) {
-      if (input.isConnected && ticket === request && $("#app-dialog").open) showError(`Could not open design: ${error.message}`);
+      if (input.isConnected && ticket === request && $("#app-dialog").open) showError(`Could not open design: ${formatMeasurementError(error.message, unitSystem)}`);
     }
   }
   $("#choose-design").onclick = () => input.click();

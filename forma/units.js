@@ -26,8 +26,43 @@ export function formatArea(value, system = "metric", digits = 2) {
   return `${converted.toLocaleString("en", { maximumFractionDigits: digits })} ${areaUnit(system)}`;
 }
 
+const MEASUREMENT_ERRORS = new Set([
+  "Fence height must be between 0.5 and 4 meters.",
+  "Lot dimensions must be between 8 and 200 meters.",
+  "House positions must be within 200 meters of the lot origin.",
+  "The planning outline must have a valid origin and dimensions between 1 and 200 meters.",
+  "Tree canopies must fit inside the lot, with radii between 0.2 and 5 meters.",
+  "Detached buildings must fit inside the lot, be at least 1 meter wide and deep, and be 1 to 20 meters high.",
+  "Room dimensions must be between 1 and 30 meters.",
+  "Room positions must be within 200 meters of the origin.",
+  "Room walls must be at least 0.5 meters long.",
+  "Room outlines must enclose at least 1 square meter.",
+  "Ceiling height must be between 2 and 6 meters.",
+  "Railing height must be between 0.6 and 1.8 meters.",
+  "Roof parapet height must be between 0.2 and 1.2 meters.",
+]);
+
+export function formatMeasurementError(message, system = "metric") {
+  if (system !== "imperial") return message;
+  const suffix = message.match(/: height plus sill must fit below \d+(?:\.\d+)? m\.$/);
+  if (!suffix && !MEASUREMENT_ERRORS.has(message)) return message;
+  const prefix = suffix ? message.slice(0, suffix.index) : "";
+  const text = suffix ? suffix[0] : message;
+  return prefix + text.replace(/(\d+(?:\.\d+)?)(\s+(to|and)\s+(\d+(?:\.\d+)?))?\s+(square meters?|meters?|m)(?![a-z])/g,
+    (match, first, range, connector, last, unit) => {
+      const format = unit.startsWith("square") ? formatArea : formatLength;
+      if (!range) return format(Number(first), system, 3);
+      const start = format(Number(first), system, 3).split(" ")[0];
+      return `${start} ${connector} ${format(Number(last), system, 3)}`;
+    });
+}
+
 export function inputLength(value, system = "metric") {
   return String(Number(fromMeters(value, system).toFixed(3)));
+}
+
+export function readInputLength(value, original, system = "metric") {
+  return String(value) === inputLength(original, system) ? original : toMeters(Number(value), system);
 }
 
 export function inputLengthLimit(value, system = "metric") {

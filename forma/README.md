@@ -50,7 +50,7 @@ Metadata changes appear on the public URL after deployment. Messaging apps and r
 - Use the visible **Property**, **House**, and **Spaces** workflow to start a project, set the lot, arrange site features, adjust the house, add floors and spaces, or place openings. The step-by-step guide groups the same actions into these three stages.
 - Design edits stay pending until **Apply changes**; **Revert** discards everything since the last apply. Reloading also discards pending changes after a confirmation.
 - Settings include the project name, design language (project metadata), and ceiling height (reflected in the axonometric wall study).
-- Choose metric or imperial units when starting a new project or in **Project settings**. Dimensions, areas, drawings, schedules, and editable measurements on the open design follow the selected units; project files continue to store measurements in meters.
+- Choose metric or imperial units when starting a new project or in **Project settings**. Measurement fields, dimensions, areas, drawings, schedules, and keyboard-step guidance follow the selected units; changing units in settings immediately converts the editable ceiling and parapet values. Project files continue to store measurements in meters, and drag and keyboard increments retain their meter-based precision.
 
 ## Sample home designs
 

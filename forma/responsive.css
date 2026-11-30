@@ -19,6 +19,11 @@ dialog { overscroll-behavior: contain; }
   height: 100%;
 }
 body.navigation-open { overflow: hidden; }
+.site-resize-handle { cursor: nwse-resize; }
+.site-resize-handle rect { fill: #fff; stroke: #38885c; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.site-resize-handle:focus { outline: none; }
+.site-resize-handle:focus rect { stroke: #e4a95c; stroke-width: 3; }
+.pan-mode .site-resize-handle { pointer-events: none; }
 @media (min-width: 1600px) {
   .inspector { max-height: 710px; }
 }

@@ -1,6 +1,6 @@
 import { TYPES, SITE_STRUCTURE_TYPES, createProject, floorArea, projectStats, propertyStats, bounds, isOutdoor, exteriorRoomWalls, roomOutline, roomArea, roomCentroid, validateRoom, validateProject, validateProperty, makeRoom, parseProject, readProjectFile, hasRectangularOutline } from "./model.js?v=20261125-1";
-import { renderPropertyView } from "./property-view.js?v=20261125-2";
-import { propertyFeatures, propertyItem, movePropertyItem, updatePropertyItem, addPropertyItem, removePropertyItem } from "./property-edit.js?v=20261125-1";
+import { renderPropertyView } from "./property-view.js?v=20261129-1";
+import { propertyFeatures, propertyItem, movePropertyItem, resizePropertyItem, updatePropertyItem, addPropertyItem, removePropertyItem } from "./property-edit.js?v=20261129-1";
 import { setupResponsiveUI } from "./responsive-ui.js?v=20261128-1";
 import { setupLayersUI } from "./layers-ui.js";
 import { renderFloor3D } from "./floor-view.js?v=20261122-5";
@@ -258,7 +258,7 @@ function render() {
   $("#alignment-toolbar").querySelectorAll("[data-align]").forEach(button => { button.disabled = !multiSelect || multiSelection.length < 2; });
   $("#zoom-value").textContent = `${Math.round(zoom * 100)}%`;
   $("#empty-floor").hidden = scope === "property" || floor().rooms.length > 0;
-  $("#canvas-help").textContent = tool === "pan" ? "Drag the canvas to pan · V to select" : view === "3d" ? "Drag to rotate · Click to edit · H to pan" : scope === "property" ? "Drag site items · Arrow keys to nudge · H to pan" : "Click a room to edit · Drag to rearrange";
+  $("#canvas-help").textContent = tool === "pan" ? "Drag the canvas to pan · V to select" : view === "3d" ? "Drag to rotate · Click to edit · H to pan" : scope === "property" ? "Click to edit · Drag item to move or handle to resize" : "Click a room to edit · Drag to rearrange";
   renderPlan(); renderInspector();
   updateScale();
   $(".meta-date").textContent = `${project.style.toUpperCase()} RESIDENTIAL`;
@@ -309,7 +309,7 @@ function renderPlan() {
   const viewportWidth = Math.min(900, 690 * surface.width / Math.max(surface.height, 1));
   $("#plan").setAttribute("viewBox", `${450 - viewportWidth / 2} 0 ${viewportWidth} 690`);
   if (scope === "property") {
-    const result = renderPropertyView(project, { view, zoom, pan, dimensions, labels: $("#layer-labels").checked, roof: showRoof, viewportWidth, camera, units: unitSystem, editable: true, selectedSite, selectedSites: multiSelect ? multiSelection : null, framing: drag?.mode === "site" ? drag.framing : null });
+    const result = renderPropertyView(project, { view, zoom, pan, dimensions, labels: $("#layer-labels").checked, roof: showRoof, viewportWidth, camera, units: unitSystem, editable: true, selectedSite, selectedSites: multiSelect ? multiSelection : null, framing: ["site", "site-resize"].includes(drag?.mode) ? drag.framing : null });
     drawing.scale = result.scale;
     drawing.framing = result.framing;
     $("#plan").setAttribute("aria-label", `${project.name}, ${view === "3d" ? "full-house 3D view" : "property site plan"}, ${project.floors.length} floors on a ${lengthText(project.property.width)} by ${lengthText(project.property.depth)} lot`);
@@ -523,7 +523,10 @@ function renderPropertyInspector() {
       const type = new FormData(event.currentTarget).get("type");
       let id;
       if (change(() => { const result = addPropertyItem(project, type); project = result.project; id = result.id; })) {
-        selectedSite = id; render(); toast("Site feature added. Drag it or set its dimensions below.");
+        selectedSite = id; render();
+        $("#site-position-form").scrollIntoView({ block: "nearest" });
+        (id.startsWith("tree-") ? $("#site-radius") : $("#site-width")).focus({ preventScroll: true });
+        toast("Site feature added. Edit its dimensions or drag it on the plan.");
       }
     };
     if ($("#site-remove")) $("#site-remove").onclick = () => {
@@ -541,7 +544,13 @@ function siteControlsMarkup() {
   const field = (key, label) => `<div class="property-field"><label for="site-${key}">${label} (${lengthUnit(unitSystem)})</label><input id="site-${key}" name="${key}" type="number" step="any" value="${fromMeters(item[key], unitSystem)}" required></div>`;
   const building = id.startsWith("building-");
   const types = Object.entries(SITE_STRUCTURE_TYPES);
-  return `<div class="site-controls"><span class="property-label">ARRANGE YOUR PROPERTY</span><p class="dialog-note">Add a feature, then drag it on the site plan or enter exact measurements. Arrow keys move 0.1 m; Shift moves 0.5 m.</p><form id="site-add-form"><div class="property-field"><label for="site-add-type">Add site feature</label><select id="site-add-type" name="type"><option value="tree">Tree</option>${!features.driveway ? '<option value="driveway">Driveway</option>' : ""}${types.map(([value, name]) => `<option value="${value}">${escape(name)}</option>`).join("")}</select></div><button class="add-space-button" type="submit">${icon("plus")}Add feature</button></form><form id="site-position-form"><div class="property-field"><label for="site-item">Site item</label><select id="site-item">${items.map(([value, name]) => `<option value="${value}" ${id === value ? "selected" : ""}>${escape(name)}</option>`).join("")}</select></div>${building ? `<div class="property-field"><label for="site-name">Name</label><input id="site-name" name="name" value="${escape(item.name)}" maxlength="60" required></div><div class="property-field"><label for="site-type">Building type</label><select id="site-type" name="type">${types.map(([value, name]) => `<option value="${value}" ${item.type === value ? "selected" : ""}>${escape(name)}</option>`).join("")}</select></div>` : ""}<div class="field-row">${field("x", "Position X")}${field("y", "Position Y")}</div>${id.startsWith("tree-") ? field("radius", "Canopy radius") : ""}${id === "driveway" ? field("width", "Width") : ""}${building ? `<div class="field-row">${field("width", "Width")}${field("depth", "Depth")}</div>${field("height", "Height")}` : ""}<button class="add-space-button" type="submit">Update site item</button>${id !== "house" ? `<button class="floor-delete" type="button" id="site-remove">${icon("trash")}Remove feature</button>` : ""}</form><p class="dialog-note">Tree positions use their centers; buildings and driveways use the rear-left corner. Features must fit inside the lot; overlaps and setbacks are not checked.</p><div class="inspector-divider"></div></div>`;
+  const addForm = `<form id="site-add-form"><div class="property-field"><label for="site-add-type">Add site feature</label><select id="site-add-type" name="type"><option value="tree">Tree</option>${!features.driveway ? '<option value="driveway">Driveway</option>' : ""}${types.map(([value, name]) => `<option value="${value}">${escape(name)}</option>`).join("")}</select></div><button class="add-space-button" type="submit">${icon("plus")}Add feature</button></form>`;
+  const editForm = `<form id="site-position-form"><div class="property-field"><label for="site-item">Site item</label><select id="site-item">${items.map(([value, name]) => `<option value="${value}" ${id === value ? "selected" : ""}>${escape(name)}</option>`).join("")}</select></div>${building ? `<div class="property-field"><label for="site-name">Name</label><input id="site-name" name="name" value="${escape(item.name)}" maxlength="60" required></div><div class="property-field"><label for="site-type">Building type</label><select id="site-type" name="type">${types.map(([value, name]) => `<option value="${value}" ${item.type === value ? "selected" : ""}>${escape(name)}</option>`).join("")}</select></div>` : ""}<div class="field-row">${field("x", "Position X")}${field("y", "Position Y")}</div>${id.startsWith("tree-") ? field("radius", "Canopy radius") : ""}${id === "driveway" ? field("width", "Width") : ""}${building ? `<div class="field-row">${field("width", "Width")}${field("depth", "Depth")}</div>${field("height", "Height")}` : ""}<button class="add-space-button" type="submit">Update site item</button>${id !== "house" ? `<button class="floor-delete" type="button" id="site-remove">${icon("trash")}Remove feature</button>` : ""}</form>`;
+  return `<div class="site-controls"><span class="property-label">ARRANGE YOUR PROPERTY</span><p class="dialog-note">Click a site feature to edit its dimensions, drag it to move, or drag its square handle to resize. Focus an item or handle and use arrow keys for 0.1 m adjustments; Shift moves 0.5 m.</p>${id === "house" ? addForm + editForm : editForm + addForm}<p class="dialog-note">Tree positions use their centers; buildings and driveways use the rear-left corner. Features must fit inside the lot; overlaps and setbacks are not checked.</p><div class="inspector-divider"></div></div>`;
+}
+function revealSiteProperties() {
+  $("#design-inspector").scrollTop = 0;
+  if (matchMedia("(max-width: 780px)").matches) responsiveUI.openProperties(true);
 }
 function propertyDialog() {
   const p = project.property;
@@ -739,7 +748,7 @@ function exportDialog() {
     const clone = $("#plan").cloneNode(true);
     const box = $("#plan").viewBox.baseVal;
     clone.setAttribute("width", "1400"); clone.setAttribute("height", String(1400 * box.height / box.width));
-    clone.querySelectorAll(".selection-handle").forEach(el => el.remove());
+    clone.querySelectorAll(".selection-handle, .site-resize-handle").forEach(el => el.remove());
     clone.querySelectorAll(".selected").forEach(el => el.classList.remove("selected"));
     clone.insertAdjacentHTML("afterbegin", `<style>.room-label{font-family:Arial,sans-serif;fill:#46513e}.room-name{font-size:10px;font-weight:600;letter-spacing:1.2px}.room-area{font-size:9px;fill:#859076}.room-furniture{stroke:#89917a;stroke-width:1;fill:#edece2}.room-furniture .soft{fill:#dfdfcf}.room-furniture .detail{fill:none;stroke:#aaa993;stroke-width:.7}.dimension{font-size:9px;fill:#929c86;font-family:Arial,sans-serif}.dim-line{stroke:#aab39c;stroke-width:.7;fill:none}</style><rect x="${box.x}" width="${box.width}" height="690" fill="#f5f4ed"/><text x="${box.x + 28}" y="31" font-family="Arial,sans-serif" fill="#53694c" font-size="11">${escape(project.name)} · ${escape(exportName)}</text><text x="${box.x + 28}" y="670" font-family="Arial,sans-serif" fill="#829076" font-size="8">FORMA · CONCEPT DESIGN · NOT FOR CONSTRUCTION</text>`);
     download(new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml" }), `-${exportName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.svg`);
@@ -848,6 +857,13 @@ document.addEventListener("click", event => {
 });
 $("#plan").addEventListener("pointerdown", event => {
   if (event.button !== 0 || drag) return;
+  const resizeHandle = event.target.closest("[data-site-resize]");
+  if (resizeHandle && !multiSelect && view === "2d" && scope === "property" && tool !== "pan") {
+    drag = { mode: "site-resize", id: resizeHandle.dataset.siteResize, start: svgPoint(event), clientStart: { x: event.clientX, y: event.clientY }, before: snapshot(), scale: drawing.scale, framing: drawing.framing, moved: false, pointerId: event.pointerId };
+    $("#plan").setPointerCapture(event.pointerId);
+    event.preventDefault();
+    return;
+  }
   if (multiSelect && view === "2d" && tool !== "pan") {
     const item = scope === "property" ? event.target.closest("[data-site-item]") : event.target.closest(".room-shape");
     if (item) { event.preventDefault(); toggleMultiItem(scope === "property" ? item.dataset.siteItem : item.dataset.room); }
@@ -916,11 +932,12 @@ $("#plan").addEventListener("pointermove", event => {
   const point = svgPoint(event);
   const dx = (point.x - drag.start.x) / zoom, dy = (point.y - drag.start.y) / zoom;
   if (drag.mode === "pan") { pan = { x: drag.pan.x + dx * zoom, y: drag.pan.y + dy * zoom }; renderPlan(); }
-  else if (drag.mode === "site") {
+  else if (drag.mode === "site" || drag.mode === "site-resize") {
     if (!drag.started && Math.hypot(event.clientX - drag.clientStart.x, event.clientY - drag.clientStart.y) <= 4) return;
     drag.started = true;
     try {
-      project = movePropertyItem(JSON.parse(drag.before), drag.id, Math.round(dx / drag.scale * 10) / 10, Math.round(dy / drag.scale * 10) / 10);
+      const edit = drag.mode === "site" ? movePropertyItem : resizePropertyItem;
+      project = edit(JSON.parse(drag.before), drag.id, Math.round(dx / drag.scale * 10) / 10, Math.round(dy / drag.scale * 10) / 10);
       drag.error = null;
       drag.moved = snapshot() !== drag.before;
     } catch (error) { drag.error = error.message; }
@@ -967,11 +984,11 @@ function endDrag(event, cancelled = false) {
   $("#drawing-surface").classList.remove("orbiting");
   if ($("#plan").hasPointerCapture(event.pointerId)) $("#plan").releasePointerCapture(event.pointerId);
   if (cancelled || previous.error) {
-    if (["room", "wall", "corner", "opening", "site"].includes(previous.mode)) project = JSON.parse(previous.before);
+    if (["room", "wall", "corner", "opening", "site", "site-resize"].includes(previous.mode)) project = JSON.parse(previous.before);
     if (previous.mode === "orbit") camera = previous.camera;
     if (previous.mode === "pan") pan = previous.pan;
     if (previous.error && !cancelled) toast(previous.error, true);
-  } else if (["room", "wall", "corner", "opening", "site"].includes(previous.mode) && previous.moved) {
+  } else if (["room", "wall", "corner", "opening", "site", "site-resize"].includes(previous.mode) && previous.moved) {
     try { validateProject(project); commit(previous.before); }
     catch (error) { project = JSON.parse(previous.before); toast(error.message, true); }
   }
@@ -979,6 +996,11 @@ function endDrag(event, cancelled = false) {
     render();
     const root = [...$("#plan").querySelectorAll(".opening-controls")].find(el => el.dataset.feature === previous.id);
     root?.querySelector('[data-opening-action="move"]')?.focus();
+    return;
+  }
+  else if (previous.mode === "site" && !previous.started) {
+    render();
+    revealSiteProperties();
     return;
   }
   else if (previous.mode === "orbit" && !previous.moved) {
@@ -1009,6 +1031,14 @@ $("#plan").addEventListener("keydown", event => {
   if (multiSelect) return;
   const handle = event.target.closest("[data-wall], [data-corner]");
   const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  const resizeId = event.target.closest("[data-site-resize]")?.dataset.siteResize;
+  if (resizeId && scope === "property" && view === "2d" && tool !== "pan" && !event.metaKey && !event.ctrlKey && !event.altKey && arrows[event.key]) {
+    event.preventDefault();
+    const [dx, dy] = arrows[event.key].map(value => value * (event.shiftKey ? .5 : .1));
+    change(() => { project = resizePropertyItem(project, resizeId, dx, dy); });
+    $(`#plan [data-site-resize="${resizeId}"]`)?.focus();
+    return;
+  }
   const siteId = event.target.closest("[data-site-item]")?.dataset.siteItem;
   if (siteId && scope === "property" && view === "2d" && tool !== "pan" && !event.metaKey && !event.ctrlKey && !event.altKey && (arrows[event.key] || ["Enter", " "].includes(event.key))) {
     event.preventDefault();
@@ -1016,8 +1046,11 @@ $("#plan").addEventListener("keydown", event => {
     if (arrows[event.key]) {
       const [dx, dy] = arrows[event.key].map(value => value * (event.shiftKey ? .5 : .1));
       change(() => { project = movePropertyItem(project, siteId, dx, dy); });
-    } else render();
-    $(`#plan [data-site-item="${siteId}"]`)?.focus();
+    } else {
+      render();
+      revealSiteProperties();
+    }
+    if (arrows[event.key] || !matchMedia("(max-width: 780px)").matches) $(`#plan [data-site-item="${siteId}"]`)?.focus();
     return;
   }
   const featureId = event.target.closest("[data-feature]")?.dataset.feature;
@@ -1135,7 +1168,7 @@ $("#about-button").onclick = () => {
 };
 document.addEventListener("keydown", event => {
   const editing = ["INPUT", "SELECT", "TEXTAREA"].includes(event.target.tagName);
-  if (event.key === "Escape" && ["opening", "site"].includes(drag?.mode)) {
+  if (event.key === "Escape" && ["opening", "site", "site-resize"].includes(drag?.mode)) {
     event.preventDefault(); endDrag({ pointerId: drag.pointerId }, true); return;
   }
   if (["opening", "site"].includes(drag?.mode)) { event.preventDefault(); return; }

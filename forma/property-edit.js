@@ -75,6 +75,17 @@ export function updatePropertyItem(project, id, values) {
   return validateProject(updated);
 }
 
+export function resizePropertyItem(project, id, dx, dy) {
+  if (!Number.isFinite(dx) || !Number.isFinite(dy)) throw new Error("Site resize distances must be finite.");
+  const item = propertyItem(project, id);
+  const add = (value, delta) => Math.round((value + delta) * 1e9) / 1e9;
+  if (id.startsWith("tree-")) return dx === 0 ? project : updatePropertyItem(project, id, { radius: add(item.radius, dx) });
+  if (dx === 0 && dy === 0 && (id === "driveway" || id.startsWith("building-"))) return project;
+  if (id === "driveway") return updatePropertyItem(project, id, { width: add(item.width, dx), y: add(item.y, dy) });
+  if (id.startsWith("building-")) return updatePropertyItem(project, id, { width: add(item.width, dx), depth: add(item.depth, dy) });
+  throw new Error("Select a site feature to resize.");
+}
+
 export function addPropertyItem(project, type) {
   const updated = structuredClone(project), p = updated.property;
   p.layout = propertyLayout(project);

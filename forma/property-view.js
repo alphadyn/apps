@@ -3,8 +3,8 @@ import { createCamera, DEFAULT_CAMERA, sortFaces } from "./camera.js";
 import { featureHost, featureVertices, featureMarkup, railingMarkup, boundaryFence, fenceSettings, fenceMarkup } from "./architecture.js?v=20261122-5";
 import { formatLength } from "./units.js";
 import { railingSettings, roofSettings, surfaceMarkup, roofEdgeDetails, exposedRoofEdge, namespaceScene } from "./envelope.js?v=20261122-6";
-import { propertyFeatures } from "./property-edit.js?v=20261125-1";
-export { propertyFeatures } from "./property-edit.js?v=20261125-1";
+import { propertyFeatures } from "./property-edit.js?v=20261129-1";
+export { propertyFeatures } from "./property-edit.js?v=20261129-1";
 
 const escape = value => String(value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const number = value => Number(value.toFixed(2));
@@ -45,7 +45,7 @@ export function renderPropertyView(project, { view = "2d", zoom = 1, pan = { x: 
   const features = propertyFeatures(project);
   const itemAttrs = (id, name) => {
     const selected = selectedSites ? selectedSites.includes(id) : id === selectedSite;
-    return !iso && editable ? `data-site-item="${id}" class="site-item${selected ? " site-selected" : ""}" tabindex="0" role="button" aria-label="Move ${name}" aria-pressed="${selected}"` : "";
+    return !iso && editable ? `data-site-item="${id}" class="site-item${selected ? " site-selected" : ""}" tabindex="0" role="button" aria-label="Select and move ${name}" aria-pressed="${selected}"` : "";
   };
   const roofSpec = roofSettings(project);
   let markup = `<g class="property-scene" transform="translate(${450 + pan.x} ${345 + pan.y}) scale(${zoom}) translate(-450 -345)">`;
@@ -262,6 +262,16 @@ export function renderPropertyView(project, { view = "2d", zoom = 1, pan = { x: 
       markup += worldText(p.width * .5, p.depth * .08, "REAR GARDEN", 0, 'letter-spacing="2"');
       markup += worldText(p.width * .3, p.depth * .74, "LANDSCAPED GROUNDS", 0, 'letter-spacing="1.5" style="font-size:7px"');
       markup += text(450, 621, "GROUND PLAN · DASHED UPPER-FLOOR FOOTPRINTS", 'letter-spacing="1.4"');
+    }
+    if (editable && selectedSite && !selectedSites) {
+      const tree = /^tree-(\d+)$/.exec(selectedSite);
+      const building = /^building-(\d+)$/.exec(selectedSite);
+      const item = tree ? features.trees[Number(tree[1])] : building ? structures[Number(building[1])] : selectedSite === "driveway" ? features.driveway : null;
+      if (item) {
+        const handle = tree ? point(item.x + item.radius, item.y) : point(item.x + item.width, building ? item.y + item.depth : item.y);
+        const label = tree ? "Resize tree canopy" : building ? "Resize building width and depth" : "Resize driveway width and depth";
+        markup += `<g class="site-resize-handle" data-site-resize="${selectedSite}" tabindex="0" role="button" aria-label="${label}; use arrow keys to resize"><title>${label} · drag or use arrow keys</title><circle cx="${handle.x}" cy="${handle.y}" r="${20 / zoom}" fill="transparent"/><rect x="${handle.x - 5 / zoom}" y="${handle.y - 5 / zoom}" width="${10 / zoom}" height="${10 / zoom}" rx="${1 / zoom}"/></g>`;
+      }
     }
   }
   if (dimensions) {

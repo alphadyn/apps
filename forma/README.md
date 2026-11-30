@@ -47,6 +47,7 @@ Metadata changes appear on the public URL after deployment. Messaging apps and r
 - Explore the active floor in 2D or an axonometric 3D concept view with partial-height walls, material-specific floor detailing, and room-appropriate illustrative furniture.
 - Pan, zoom, fit the plan, and toggle dimensions, furniture, labels, and the grid. Close the **Layers** menu with Escape or by clicking outside it.
 - Undo and redo up to 60 project edits. Shortcuts are available at the bottom of the workspace.
+- Use the visible quick actions to start a blank project, design the property, or add a space, doors and windows, or a site feature without opening the step-by-step guide.
 - Design edits stay pending until **Apply changes**; **Revert** discards everything since the last apply. Reloading also discards pending changes after a confirmation.
 - Settings include the project name, design language (project metadata), and ceiling height (reflected in the axonometric wall study).
 - Choose metric or imperial units when starting a new project or in **Project settings**. Dimensions, areas, drawings, schedules, and editable measurements on the open design follow the selected units; project files continue to store measurements in meters.

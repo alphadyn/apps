@@ -1088,6 +1088,11 @@ $("#guide-fixtures").onclick = () => {
   $("#layers-button").scrollIntoView({ block: "center" });
   $("#layer-furniture").focus({ preventScroll: true });
 };
+$("#quick-new-project").onclick = () => newProjectDialog();
+$("#quick-design-property").onclick = propertyDialog;
+$("#quick-add-room").onclick = () => { view = "2d"; tool = "select"; setScope("floor"); addDialog(); };
+$("#quick-add-opening").onclick = () => { view = "2d"; tool = "select"; architecturalFeatures(); };
+$("#quick-add-site").onclick = () => { view = "2d"; tool = "select"; setScope("property"); addToCanvas(); };
 $("#toolbar-add").onclick = addToCanvas;
 $("#browse-spaces").onclick = () => { responsiveUI.closeNavigation(); addDialog(); };
 $("#scope-floor").onclick = () => setScope("floor");

@@ -143,3 +143,52 @@ body.navigation-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .sidebar { transition: none; }
 }
+.workflow-actions {
+  display: grid;
+  grid-template-columns: minmax(170px, .7fr) minmax(0, 2fr);
+  align-items: center;
+  gap: 18px;
+  margin: 0 0 18px;
+  padding: 14px 16px;
+  border: 1px solid #3c4a40;
+  border-radius: 8px;
+  background: #222b25;
+}
+.workflow-actions-heading { display: grid; gap: 6px; }
+.workflow-actions-heading .eyebrow { color: #a9d8b8; font-size: 9px; letter-spacing: 1px; }
+.workflow-actions-heading strong { color: #e9eae7; font-size: 13px; font-weight: 500; line-height: 1.4; }
+.workflow-action-list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.workflow-action {
+  display: flex;
+  min-width: 0;
+  min-height: 58px;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 10px;
+  border: 1px solid #45584a;
+  border-radius: 5px;
+  color: #d3ecda;
+  background: #293a2f;
+  cursor: pointer;
+  text-align: left;
+}
+.workflow-action:hover { background: #354d3c; }
+.workflow-action:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+.workflow-action > .icon { width: 17px; height: 17px; flex: 0 0 auto; color: #a9d8b8; }
+.workflow-action > span:last-child { display: grid; min-width: 0; gap: 3px; }
+.workflow-action strong { overflow: hidden; color: #e4eee6; font-size: 10px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.workflow-action small { overflow: hidden; color: #9eb2a2; font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
+.workflow-action.primary { border-color: #70977a; background: #344b39; }
+.workflow-action.primary:hover { background: #405d46; }
+@media (max-width: 1100px) {
+  .workflow-actions { grid-template-columns: 1fr; gap: 10px; }
+  .workflow-action-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 780px) {
+  .workflow-actions { gap: 8px; margin-bottom: 14px; padding: 12px; }
+  .workflow-actions-heading strong { font-size: 12px; }
+  .workflow-action { min-height: 54px; padding: 8px; }
+  .workflow-action-list { gap: 6px; }
+  .workflow-action strong { font-size: 10px; }
+  .workflow-action small { font-size: 8px; }
+}

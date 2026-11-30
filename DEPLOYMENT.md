@@ -10,6 +10,8 @@ GitHub repository settings should use **Settings → Pages → Build and deploym
 
 The preview-page generation steps use public app configuration and do not need deployment secrets. Pulse and Experiences share previews read public data using the public Supabase configuration in their app directories.
 
+After the builds, the workflow stages the site in the runner's temporary directory. Generated data, histories, and share pages are included; Git metadata, editor settings, Python caches, dependency directories, and the Nexus SQLite database and its sidecars are excluded from the Pages artifact. This does not remove those database files from Git history or any previous deployment.
+
 ## Vercel projects
 
 Vercel projects can remain separate when an app needs its own frontend or runtime configuration. The repository-root project also provides API proxy routes for the GitHub Pages apps.

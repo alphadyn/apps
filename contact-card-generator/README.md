@@ -10,6 +10,8 @@ A static browser utility for creating downloadable vCard (.vcf) contact files an
 
 Select the header logo to reload the app's entry page. The current form and generated contact are not retained across the reload.
 
+The logo, simplified favicon, and social preview share the live card's navy gradient, rounded card shape, and contact-detail layout. The social preview uses fictional sample details. After updating `ui-preview.svg`, regenerate the 1200 × 630 PNG with `resvg_py` and bump the social image URL version in `index.html` to encourage cache refreshes.
+
 ## Features
 
 - Enter first, middle, and last name, organization, job title, phone numbers (mobile and work), email, website, address, birthday, and notes

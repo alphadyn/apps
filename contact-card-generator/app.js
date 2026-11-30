@@ -1,4 +1,4 @@
-// Builds a vCard (.vcf) file and a matching QR code from the contact form.
+// Builds contact previews, vCard files, and QR codes in the browser.
 
 const form = document.getElementById("contactForm");
 const resultPanel = document.getElementById("resultPanel");
@@ -29,9 +29,19 @@ const removePhotoBtn = document.getElementById("removePhotoBtn");
 
 const PHOTO_MAX_DIMENSION = 240;
 const PHOTO_JPEG_QUALITY = 0.8;
+const FIELD_IDS = [
+  "firstName", "middleName", "lastName", "organization", "jobTitle",
+  "phoneMobile", "phoneWork", "email", "website",
+  "street", "city", "state", "postalCode", "country", "birthday", "notes",
+];
+const contactFields = Object.fromEntries(
+  FIELD_IDS.map((id) => [id, document.getElementById(id)])
+);
 
 let currentVcf = "";
 let currentFileName = "contact.vcf";
+let photoVersion = 0;
+let imageRendererPromise;
 // Base64 JPEG data (no data URL prefix) for the currently selected profile picture, if any.
 let currentPhotoBase64 = "";
 
@@ -45,7 +55,28 @@ function escapeVcfValue(value) {
 }
 
 function getFieldValue(id) {
-  return document.getElementById(id).value.trim();
+  return contactFields[id].value.trim();
+}
+
+function getContactFields() {
+  return {
+    ...Object.fromEntries(FIELD_IDS.map((id) => [id, getFieldValue(id)])),
+    photoBase64: currentPhotoBase64,
+  };
+}
+
+function getFullName(fields) {
+  return [fields.firstName, fields.middleName, fields.lastName].filter(Boolean).join(" ");
+}
+
+function getFileStem(name) {
+  return name.replace(/[^a-z0-9]+/gi, "_").toLowerCase() || "contact";
+}
+
+function invalidateResult() {
+  resultPanel.hidden = true;
+  emptyState.hidden = false;
+  currentVcf = "";
 }
 
 function updateCardPreview() {
@@ -82,7 +113,8 @@ function updateCardPreview() {
   cardPhoto.hidden = !currentPhotoBase64;
   cardInitials.hidden = Boolean(currentPhotoBase64);
   if (currentPhotoBase64) {
-    cardPhoto.src = `data:image/jpeg;base64,${currentPhotoBase64}`;
+    const photoUrl = `data:image/jpeg;base64,${currentPhotoBase64}`;
+    if (cardPhoto.src !== photoUrl) cardPhoto.src = photoUrl;
   } else {
     cardPhoto.removeAttribute("src");
   }
@@ -134,7 +166,7 @@ function buildVcf(fields, options) {
     photoBase64,
   } = fields;
 
-  const fullName = [firstName, middleName, lastName].filter(Boolean).join(" ") || "Unnamed Contact";
+  const fullName = getFullName(fields) || "Unnamed Contact";
 
   const lines = ["BEGIN:VCARD", "VERSION:3.0"];
 
@@ -193,6 +225,7 @@ function renderQrCodeWithFallback(fields) {
     renderQrCode(fullVcf);
     qrNote.hidden = true;
   } catch (error) {
+    if (!fields.photoBase64 || typeof qrcode !== "function") throw error;
     const { vcf: vcfWithoutPhoto } = buildVcf(fields, { includePhoto: false });
     renderQrCode(vcfWithoutPhoto);
     qrNote.textContent = "The profile picture made the QR code too dense, so the QR code excludes the photo. The downloaded .vcf file still includes it.";
@@ -200,38 +233,61 @@ function renderQrCodeWithFallback(fields) {
   }
 }
 
-function readImageAsResizedJpegBase64(file) {
+function createCanvas(width, height) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Your browser could not create an image.");
+  return { canvas, context };
+}
+
+function canvasToPng(canvas) {
   return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(reader.error);
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error("Could not read image file."));
-      img.onload = () => {
-        let { width, height } = img;
-        if (width > height && width > PHOTO_MAX_DIMENSION) {
-          height = Math.round((height * PHOTO_MAX_DIMENSION) / width);
-          width = PHOTO_MAX_DIMENSION;
-        } else if (height > PHOTO_MAX_DIMENSION) {
-          width = Math.round((width * PHOTO_MAX_DIMENSION) / height);
-          height = PHOTO_MAX_DIMENSION;
-        }
-
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext("2d");
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, width, height);
-        ctx.drawImage(img, 0, 0, width, height);
-
-        const dataUrl = canvas.toDataURL("image/jpeg", PHOTO_JPEG_QUALITY);
-        resolve(dataUrl.split(",")[1]);
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error("Could not create the PNG image."));
+    }, "image/png");
   });
+}
+
+async function readImageAsResizedJpegBase64(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const scale = Math.min(1, PHOTO_MAX_DIMENSION / Math.max(image.width, image.height));
+    const { canvas, context } = createCanvas(
+      Math.max(1, Math.round(image.width * scale)),
+      Math.max(1, Math.round(image.height * scale))
+    );
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", PHOTO_JPEG_QUALITY).split(",")[1];
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function loadImageRenderer() {
+  if (!imageRendererPromise) {
+    imageRendererPromise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js";
+      script.integrity = "sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H";
+      script.crossOrigin = "anonymous";
+      script.onload = () => resolve(html2canvas);
+      script.onerror = () => {
+        script.remove();
+        imageRendererPromise = undefined;
+        reject(new Error("The image renderer could not be loaded."));
+      };
+      document.head.appendChild(script);
+    });
+  }
+  return imageRendererPromise;
 }
 
 function downloadBlob(content, mimeType, fileName) {
@@ -243,65 +299,52 @@ function downloadBlob(content, mimeType, fileName) {
   document.body.appendChild(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+  // Give browsers time to start reading the download before releasing its URL.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 photoInput.addEventListener("change", async () => {
   const file = photoInput.files[0];
   if (!file) return;
+  const version = ++photoVersion;
 
   try {
-    currentPhotoBase64 = await readImageAsResizedJpegBase64(file);
+    const photo = await readImageAsResizedJpegBase64(file);
+    if (version !== photoVersion) return;
+    currentPhotoBase64 = photo;
     photoPreview.src = `data:image/jpeg;base64,${currentPhotoBase64}`;
     photoPreview.hidden = false;
     removePhotoBtn.hidden = false;
+    invalidateResult();
     updateCardPreview();
   } catch (error) {
+    if (version !== photoVersion) return;
+    console.error("Could not read the profile photo:", error);
     window.alert("Could not read that image file. Please try a different one.");
     photoInput.value = "";
   }
 });
 
 removePhotoBtn.addEventListener("click", () => {
+  photoVersion++;
   currentPhotoBase64 = "";
   photoInput.value = "";
   photoPreview.src = "";
   photoPreview.hidden = true;
   removePhotoBtn.hidden = true;
+  invalidateResult();
   updateCardPreview();
 });
 
 form.addEventListener("input", () => {
   updateCardPreview();
-  if (!resultPanel.hidden) {
-    resultPanel.hidden = true;
-    emptyState.hidden = false;
-    currentVcf = "";
-  }
+  invalidateResult();
 });
 
 form.addEventListener("submit", (event) => {
   event.preventDefault();
 
-  const fields = {
-    firstName: getFieldValue("firstName"),
-    middleName: getFieldValue("middleName"),
-    lastName: getFieldValue("lastName"),
-    organization: getFieldValue("organization"),
-    jobTitle: getFieldValue("jobTitle"),
-    phoneMobile: getFieldValue("phoneMobile"),
-    phoneWork: getFieldValue("phoneWork"),
-    email: getFieldValue("email"),
-    website: getFieldValue("website"),
-    street: getFieldValue("street"),
-    city: getFieldValue("city"),
-    state: getFieldValue("state"),
-    postalCode: getFieldValue("postalCode"),
-    country: getFieldValue("country"),
-    birthday: getFieldValue("birthday"),
-    notes: getFieldValue("notes"),
-    photoBase64: currentPhotoBase64,
-  };
+  const fields = getContactFields();
 
   const hasAnyValue = Object.entries(fields).some(
     ([key, value]) => key !== "photoBase64" && value.length > 0
@@ -312,12 +355,19 @@ form.addEventListener("submit", (event) => {
   }
 
   const { vcf, fullName } = buildVcf(fields);
+  try {
+    renderQrCodeWithFallback(fields);
+  } catch (error) {
+    invalidateResult();
+    console.error("Could not generate the contact QR code:", error);
+    window.alert("Could not generate the QR code. Check your connection or shorten the contact details and try again.");
+    return;
+  }
   currentVcf = vcf;
-  currentFileName = `${fullName.replace(/[^a-z0-9]+/gi, "_").toLowerCase() || "contact"}.vcf`;
+  currentFileName = `${getFileStem(fullName)}.vcf`;
 
   vcfPreview.textContent = vcf;
   previewName.textContent = fullName;
-  renderQrCodeWithFallback(fields);
 
   resultPanel.hidden = false;
   emptyState.hidden = true;
@@ -329,9 +379,8 @@ form.addEventListener("submit", (event) => {
 });
 
 form.addEventListener("reset", () => {
-  resultPanel.hidden = true;
-  emptyState.hidden = false;
-  currentVcf = "";
+  invalidateResult();
+  photoVersion++;
   currentPhotoBase64 = "";
   photoPreview.src = "";
   photoPreview.hidden = true;
@@ -342,32 +391,25 @@ form.addEventListener("reset", () => {
 updateCardPreview();
 
 downloadPreviewBtn.addEventListener("click", async () => {
-  const name = [getFieldValue("firstName"), getFieldValue("middleName"), getFieldValue("lastName")]
-    .filter(Boolean).join(" ");
-  const fileName = `${name.replace(/[^a-z0-9]+/gi, "_").toLowerCase() || "contact"}_card.png`;
   downloadPreviewBtn.disabled = true;
+  downloadPreviewBtn.setAttribute("aria-busy", "true");
   try {
-    if (typeof html2canvas !== "function") {
-      throw new Error("The image renderer could not be loaded.");
-    }
+    const renderImage = await loadImageRenderer();
+    const fileName = `${getFileStem(getFullName(getContactFields()))}_card.png`;
     if (!cardPhoto.hidden) await cardPhoto.decode();
-    const canvas = await html2canvas(cardPreview, {
+    const canvas = await renderImage(cardPreview, {
       backgroundColor: null,
       scale: 3,
       logging: false,
     });
-    const blob = await new Promise((resolve, reject) => {
-      canvas.toBlob((result) => {
-        if (result) resolve(result);
-        else reject(new Error("Could not create the PNG image."));
-      }, "image/png");
-    });
+    const blob = await canvasToPng(canvas);
     downloadBlob(blob, "image/png", fileName);
   } catch (error) {
     console.error("Could not download the card preview:", error);
     window.alert("Could not download the preview image. Please check your connection and try again.");
   } finally {
     downloadPreviewBtn.disabled = false;
+    downloadPreviewBtn.removeAttribute("aria-busy");
   }
 });
 
@@ -376,7 +418,7 @@ downloadVcfBtn.addEventListener("click", () => {
   downloadBlob(currentVcf, "text/vcard;charset=utf-8", currentFileName);
 });
 
-downloadQrBtn.addEventListener("click", () => {
+downloadQrBtn.addEventListener("click", async () => {
   const svg = qrCodeEl.querySelector("svg");
   if (!svg) return;
 
@@ -384,28 +426,24 @@ downloadQrBtn.addEventListener("click", () => {
   const svgBlob = new Blob([svgData], { type: "image/svg+xml;charset=utf-8" });
   const svgUrl = URL.createObjectURL(svgBlob);
 
-  const img = new Image();
-  img.onload = () => {
-    const size = 512;
-    const canvas = document.createElement("canvas");
-    canvas.width = size;
-    canvas.height = size;
-    const ctx = canvas.getContext("2d");
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, size, size);
-    ctx.drawImage(img, 0, 0, size, size);
+  const fileName = currentFileName.replace(/\.vcf$/i, "_qr.png");
+  downloadQrBtn.disabled = true;
+  downloadQrBtn.setAttribute("aria-busy", "true");
+  try {
+    const image = new Image();
+    image.src = svgUrl;
+    await image.decode();
+    const { canvas, context } = createCanvas(512, 512);
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    downloadBlob(await canvasToPng(canvas), "image/png", fileName);
+  } catch (error) {
+    console.error("Could not download the QR code:", error);
+    window.alert("Could not download the QR code. Please try again.");
+  } finally {
     URL.revokeObjectURL(svgUrl);
-
-    canvas.toBlob((pngBlob) => {
-      const pngUrl = URL.createObjectURL(pngBlob);
-      const link = document.createElement("a");
-      link.href = pngUrl;
-      link.download = currentFileName.replace(/\.vcf$/i, "_qr.png");
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(pngUrl);
-    }, "image/png");
-  };
-  img.src = svgUrl;
+    downloadQrBtn.disabled = false;
+    downloadQrBtn.removeAttribute("aria-busy");
+  }
 });

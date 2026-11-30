@@ -22,7 +22,7 @@ Select the header logo to reload the app's entry page. The current form and gene
 - Displays a QR code encoding the vCard so it can be scanned directly by a phone camera or QR reader
 - Download the QR code as a PNG image
 - Refined, responsive workspace with grouped fields, readable card typography, and a stacked layout on tablets and mobile
-- Sticky export panel on tall desktop screens, with normal scrolling on smaller screens so download controls remain reachable
+- Fluid desktop columns and adaptive form rows, with normal scrolling so download controls remain reachable even for long cards
 - Keyboard-visible focus indicators and reduced-motion support
 
 ## Run locally
@@ -55,6 +55,7 @@ http://localhost:8000/
 - Profile pictures are resized to a maximum dimension of 240 pixels and converted to JPEG for the contact file.
 - Contact generation runs in the browser; it does not upload contacts to a contact database. The QR code and downloaded files contain your contact details, so share them intentionally.
 - An internet connection is needed to load the CDN-hosted QR and [html2canvas](https://html2canvas.hertzen.com/) libraries. Repository page-view analytics are separate from contact generation.
+- The PNG preview renderer loads only when you first download a preview, reducing the initial page load. A failed load can be retried.
 
 ## Files
 

@@ -32,7 +32,7 @@ h1 { margin: 0 0 10px; font-size: clamp(1.85rem, 3.2vw, 2.65rem); line-height: 1
 .header-features li { display: inline-flex; align-items: center; gap: 8px; }
 .header-features li::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: #7d91b7; }
 h2 { margin: 8px 0; font-size: 1.35rem; line-height: 1.3; letter-spacing: -.025em; }
-.app-card { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 24px; align-items: start; }
+.app-card { display: grid; grid-template-columns: minmax(0, 1fr) clamp(340px, 32vw, 400px); gap: 24px; align-items: start; }
 .form-grid, .export-sidebar { min-width: 0; border: 1px solid var(--border); border-radius: 20px; background: var(--panel); box-shadow: 0 8px 32px #17243b05, 0 1px 3px #17243b03; }
 .form-grid { padding: clamp(20px, 2.4vw, 32px); }
 .form-heading { margin-bottom: 30px; }
@@ -41,7 +41,7 @@ h2 { margin: 8px 0; font-size: 1.35rem; line-height: 1.3; letter-spacing: -.025e
 .form-section legend { padding: 0 14px 0 0; font-size: .88rem; font-weight: 700; }
 .section-number { display: inline-grid; place-items: center; width: 25px; height: 25px; margin-right: 8px; border-radius: 7px; background: #edf2ff; color: var(--accent-strong); font-size: .65rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 16px; margin-bottom: 16px; }
-.form-section:first-of-type .field-row:first-of-type { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.form-section:first-of-type .field-row:first-of-type { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
 .field-row:last-child { margin-bottom: 0; }
 .field { display: flex; flex-direction: column; min-width: 0; gap: 7px; font-size: .8rem; }
 .field > span, .photo-field > label { font-weight: 600; }
@@ -87,7 +87,8 @@ input[type="file"]::file-selector-button { min-height: 44px; margin-right: 10px;
 .example-caption { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 14px 0 18px; color: var(--muted); font-size: .7rem; text-align: center; }
 .live-dot { width: 5px; height: 5px; flex: 0 0 auto; border-radius: 50%; background: #237b61; }
 .live-preview > button { width: 100%; margin-bottom: 24px; }
-.live-preview > button:disabled { cursor: wait; opacity: .7; }
+button:disabled { cursor: wait; opacity: .7; }
+button[aria-busy="true"] { border-style: dashed; }
 .empty-state { padding: 20px; border: 1px solid var(--border); border-radius: 12px; background: #f8faff; }
 .empty-state h3 { margin: 0 0 6px; font-size: 1rem; }
 .empty-state > p:not(.example-caption) { margin: 0; font-size: .82rem; line-height: 1.7; color: var(--muted); }
@@ -113,10 +114,6 @@ summary { min-height: 44px; padding: 10px 0; color: var(--muted); cursor: pointe
 .vcf-preview { margin: 4px 0 0; padding: 14px; border-radius: 8px; background: #17243b; color: #e0e9fa; font-size: .72rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow-y: auto; }
 .page-footer { display: flex; justify-content: space-between; gap: 12px; margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--border); color: var(--muted); font-size: .72rem; }
 
-@media (min-width: 981px) and (min-height: 1100px) {
-  .export-sidebar { position: sticky; top: 24px; }
-}
-
 @media (min-width: 1200px) {
   .other-section { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, 2fr); gap: 12px; }
   .other-section .field-row { margin-bottom: 0; }
@@ -140,12 +137,14 @@ summary { min-height: 44px; padding: 10px 0; color: var(--muted); cursor: pointe
   .empty-state { padding: 16px; }
   .button-format { display: none; }
   .brand-bar .eyebrow { font-size: .6rem; }
-  .form-actions > button { width: 100%; }
   .photo-picker { flex-wrap: wrap; }
 }
 
 @media (max-width: 560px) {
   .app-card { gap: 20px; }
+  .form-heading { margin-bottom: 24px; }
+  .form-section { margin-bottom: 24px; }
+  .field-row { gap: 12px; margin-bottom: 12px; }
   .form-section:first-of-type .field-row:first-of-type { grid-template-columns: minmax(0, 1fr); }
   .form-actions > button { width: 100%; }
 }

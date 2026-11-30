@@ -181,6 +181,14 @@ export function validateProperty(property) {
   for (const key of ["houseX", "houseY"]) {
     if (!Number.isFinite(property[key]) || Math.abs(property[key]) > 200) throw new Error("House positions must be within 200 meters of the lot origin.");
   }
+  if (property.houseFootprint !== undefined) {
+    const footprint = property.houseFootprint;
+    if (!footprint || ![footprint.x, footprint.y, footprint.width, footprint.depth].every(Number.isFinite) ||
+      Math.abs(footprint.x) > 200 || Math.abs(footprint.y) > 200 ||
+      footprint.width < 1 || footprint.width > 200 || footprint.depth < 1 || footprint.depth > 200) {
+      throw new Error("The planning outline must have a valid origin and dimensions between 1 and 200 meters.");
+    }
+  }
   if (typeof property.roadName !== "string" || !property.roadName.trim() || property.roadName.length > 60) throw new Error("Street names must be between 1 and 60 characters.");
   if (typeof property.landscaping !== "boolean" || typeof property.driveway !== "boolean") throw new Error("Property landscape and driveway settings must be on or off.");
   if (property.layout !== undefined) {

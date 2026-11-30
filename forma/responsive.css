@@ -20,6 +20,7 @@ dialog { overscroll-behavior: contain; }
 }
 body.navigation-open { overflow: hidden; }
 .site-resize-handle { cursor: nwse-resize; }
+.site-item[data-site-item="lot"] { cursor: pointer; }
 .site-resize-handle rect { fill: #fff; stroke: #38885c; stroke-width: 2; vector-effect: non-scaling-stroke; }
 .site-resize-handle:focus { outline: none; }
 .site-resize-handle:focus rect { stroke: #e4a95c; stroke-width: 3; }
@@ -162,11 +163,15 @@ body.navigation-open { overflow: hidden; }
 .workflow-actions-heading { display: grid; gap: 6px; }
 .workflow-actions-heading .eyebrow { color: #a9d8b8; font-size: 9px; letter-spacing: 1px; }
 .workflow-actions-heading strong { color: #e9eae7; font-size: 13px; font-weight: 500; line-height: 1.4; }
-.workflow-action-list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.workflow-action-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.workflow-actions-heading .button { margin-top: 6px; justify-self: start; }
+.workflow-stage { min-width: 0; padding: 10px; border: 1px solid #45584a; border-radius: 5px; }
+.workflow-stage > strong { display: block; margin: 6px 0 10px; font-size: 12px; }
+.workflow-stage > div { display: flex; flex-wrap: wrap; gap: 6px; }
 .workflow-action {
   display: flex;
   min-width: 0;
-  min-height: 58px;
+  min-height: 36px;
   align-items: center;
   gap: 9px;
   padding: 9px 10px;
@@ -187,13 +192,12 @@ body.navigation-open { overflow: hidden; }
 .workflow-action.primary:hover { background: #405d46; }
 @media (max-width: 1100px) {
   .workflow-actions { grid-template-columns: 1fr; gap: 10px; }
-  .workflow-action-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 780px) {
   .workflow-actions { gap: 8px; margin-bottom: 14px; padding: 12px; }
   .workflow-actions-heading strong { font-size: 12px; }
-  .workflow-action { min-height: 54px; padding: 8px; }
-  .workflow-action-list { gap: 6px; }
+  .workflow-action { min-height: 44px; padding: 8px; }
+  .workflow-action-list { grid-template-columns: 1fr; gap: 6px; }
   .workflow-action strong { font-size: 10px; }
   .workflow-action small { font-size: 8px; }
 }

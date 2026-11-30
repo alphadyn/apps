@@ -25,8 +25,8 @@
   <meta name="twitter:image:alt" content="Forma home design studio: a space for possibility, with an illustrated floor plan.">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css?v=20261128-1">
-  <link rel="stylesheet" href="responsive.css?v=20261129-2">
-  <script type="module" src="app.js?v=20261129-3"></script>
+  <link rel="stylesheet" href="responsive.css?v=20261130-1">
+  <script type="module" src="app.js?v=20261130-1"></script>
 </head>
 <body>
   <aside class="sidebar" id="workspace-navigation" aria-label="Workspace navigation">
@@ -83,25 +83,20 @@
       </section>
 
       <section class="workflow-actions" aria-label="Quick actions">
-        <div class="workflow-actions-heading"><span class="eyebrow">QUICK ACTIONS</span><strong>Start fresh or build on this design</strong></div>
+        <div class="workflow-actions-heading"><span class="eyebrow">DESIGN WORKFLOW</span><strong>Work from the property to the spaces</strong><button class="button" id="quick-new-project"><span data-icon="plus"></span>New project</button></div>
         <div class="workflow-action-list">
-          <button class="workflow-action primary" id="quick-new-project"><span data-icon="plus"></span><span><strong>New project</strong><small>Start with a blank home</small></span></button>
-          <button class="workflow-action" id="quick-design-property"><span data-icon="property"></span><span><strong>Design property</strong><small>Set the lot and house position</small></span></button>
-          <button class="workflow-action" id="quick-add-room"><span data-icon="room-add"></span><span><strong>Add a space</strong><small>Choose a room or area</small></span></button>
-          <button class="workflow-action" id="quick-add-opening"><span data-icon="door"></span><span><strong>Doors & windows</strong><small>Add an opening or gate</small></span></button>
-          <button class="workflow-action" id="quick-add-site"><span data-icon="property"></span><span><strong>Site feature</strong><small>Add a tree, driveway, or building</small></span></button>
+          <div class="workflow-stage"><span class="property-label">01 · PROPERTY</span><strong>Design the property</strong><div><button class="workflow-action" id="quick-design-property">Lot settings</button><button class="workflow-action" id="quick-add-site">Add site feature</button></div></div>
+          <div class="workflow-stage"><span class="property-label">02 · HOUSE</span><strong>Design the house</strong><div><button class="workflow-action" id="quick-design-house">House & outline</button><button class="workflow-action" id="quick-house-settings">House settings</button><button class="workflow-action" id="quick-add-floor">Add floor</button></div></div>
+          <div class="workflow-stage"><span class="property-label">03 · SPACES</span><strong>Design the spaces</strong><div><button class="workflow-action" id="quick-add-room">Add a space</button><button class="workflow-action" id="quick-add-opening">Doors & windows</button></div></div>
         </div>
       </section>
 
       <details class="design-guide">
         <summary><span><strong>Design your home, step by step</strong><small>Start anywhere and return whenever you need a hand.</small></span></summary>
         <ol class="guide-steps">
-          <li><div><span class="guide-number">01</span><h3>Start a design</h3></div><p>Begin with a blank project, a sample, or a saved design.</p><div class="guide-actions"><button id="guide-new">New project</button><button id="guide-samples">Browse samples</button><button id="guide-open">Open design</button></div></li>
-          <li><div><span class="guide-number">02</span><h3>Shape the property</h3></div><p>Set the lot and house position, then arrange site features.</p><div class="guide-actions"><button id="guide-property">Edit property</button><button id="guide-site">Arrange site</button></div></li>
-          <li><div><span class="guide-number">03</span><h3>Design the house</h3></div><p>Set the project name and ceiling height, and add floors.</p><div class="guide-actions"><button id="guide-settings">House settings</button><button id="guide-floor">Add floor</button></div></li>
-          <li><div><span class="guide-number">04</span><h3>Arrange spaces</h3></div><p>Add rooms, then select one to adjust its size and walls.</p><div class="guide-actions"><button id="guide-add-space">Add a space</button><button id="guide-space">Choose a space</button></div></li>
-          <li><div><span class="guide-number">05</span><h3>Finishes & openings</h3></div><p>Choose room flooring, edit walls, add doors and windows, and set the roof. Wall and ceiling finishes are not editable.</p><div class="guide-actions"><button id="guide-finishes">Choose a space</button><button id="guide-openings">Doors & windows</button><button id="guide-roof">Ceiling & roof</button></div></li>
-          <li><div><span class="guide-number">06</span><h3>Review fixtures</h3></div><p>Furniture and fixtures are illustrative, not individually configurable. Show or hide them in the floor view.</p><div class="guide-actions"><button id="guide-fixtures">Show floor layers</button></div></li>
+          <li><div><span class="guide-number">01</span><h3>Design the property</h3></div><p>Start a design, set the lot, and arrange site features.</p><div class="guide-actions"><button id="guide-new">New project</button><button id="guide-samples">Browse samples</button><button id="guide-open">Open design</button><button id="guide-property">Edit property</button><button id="guide-site">Arrange site</button></div></li>
+          <li><div><span class="guide-number">02</span><h3>Design the house</h3></div><p>Set the project name, ceiling and roof, then add floors.</p><div class="guide-actions"><button id="guide-settings">House settings</button><button id="guide-floor">Add floor</button><button id="guide-roof">Ceiling & roof</button></div></li>
+          <li><div><span class="guide-number">03</span><h3>Design the spaces</h3></div><p>Add rooms, adjust walls and finishes, and place openings. Furniture is illustrative.</p><div class="guide-actions"><button id="guide-add-space">Add a space</button><button id="guide-space">Choose a space</button><button id="guide-finishes">Finishes</button><button id="guide-openings">Doors & windows</button><button id="guide-fixtures">Floor layers</button></div></li>
         </ol>
         <p class="guide-save-note">Changes remain a draft until you select <strong>Apply changes</strong>. Export a project file to keep a portable copy.</p>
       </details>

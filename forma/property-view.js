@@ -1,25 +1,28 @@
-import { TYPES, bounds, isOutdoor, exteriorWalls, exteriorRoomWalls, roomVertices, roomCentroid, propertyStats } from "./model.js?v=20261125-1";
+import { TYPES, bounds, isOutdoor, exteriorWalls, exteriorRoomWalls, roomVertices, roomCentroid, propertyStats } from "./model.js?v=20261130-1";
 import { createCamera, DEFAULT_CAMERA, sortFaces } from "./camera.js";
 import { featureHost, featureVertices, featureMarkup, railingMarkup, boundaryFence, fenceSettings, fenceMarkup } from "./architecture.js?v=20261122-5";
 import { formatLength } from "./units.js";
 import { railingSettings, roofSettings, surfaceMarkup, roofEdgeDetails, exposedRoofEdge, namespaceScene } from "./envelope.js?v=20261122-6";
-import { propertyFeatures } from "./property-edit.js?v=20261129-1";
-export { propertyFeatures } from "./property-edit.js?v=20261129-1";
+import { houseFootprint, propertyFeatures } from "./property-edit.js?v=20261130-1";
+import { openingEditMarkup } from "./opening-edit.js?v=20261130-1";
+export { propertyFeatures } from "./property-edit.js?v=20261130-1";
 
 const escape = value => String(value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const number = value => Number(value.toFixed(2));
 
-export function renderPropertyView(project, { view = "2d", zoom = 1, pan = { x: 0, y: 0 }, dimensions = true, labels = true, roof = true, viewportWidth = 900, camera: angles = DEFAULT_CAMERA, units = "metric", idPrefix = "", editable = false, selectedSite = null, selectedSites = null, framing = null } = {}) {
+export function renderPropertyView(project, { view = "2d", zoom = 1, pan = { x: 0, y: 0 }, dimensions = true, labels = true, roof = true, viewportWidth = 900, camera: angles = DEFAULT_CAMERA, units = "metric", idPrefix = "", editable = false, selectedSite = null, selectedSites = null, selectedOpening = null, framing = null } = {}) {
   const iso = view === "3d";
   const camera = createCamera(angles), projectPoint = camera.project;
   const p = project.property;
   const structures = p.layout?.structures || [];
   const allRooms = project.floors.flatMap(f => f.rooms);
   const b = bounds(allRooms);
-  const minX = Math.min(-3, allRooms.length ? p.houseX + b.x - 2 : 0);
-  const minY = Math.min(-3, allRooms.length ? p.houseY + b.y - 2 : 0);
-  const maxX = Math.max(p.width + 3, allRooms.length ? p.houseX + b.x + b.width + 2 : 0);
-  const maxY = Math.max(p.depth + 8, allRooms.length ? p.houseY + b.y + b.depth + 2 : 0);
+  const planning = houseFootprint(project);
+  const showPlanning = !iso && (p.houseFootprint || editable && selectedSite === "house" && !selectedSites);
+  const minX = Math.min(-3, allRooms.length ? p.houseX + b.x - 2 : 0, showPlanning ? p.houseX + planning.x - 2 : 0);
+  const minY = Math.min(-3, allRooms.length ? p.houseY + b.y - 2 : 0, showPlanning ? p.houseY + planning.y - 2 : 0);
+  const maxX = Math.max(p.width + 3, allRooms.length ? p.houseX + b.x + b.width + 2 : 0, showPlanning ? p.houseX + planning.x + planning.width + 2 : 0);
+  const maxY = Math.max(p.depth + 8, allRooms.length ? p.houseY + b.y + b.depth + 2 : 0, showPlanning ? p.houseY + planning.y + planning.depth + 2 : 0);
   const world = [[minX, minY], [maxX, minY], [maxX, maxY], [minX, maxY]];
   const height = propertyStats(project).height;
   const fence = fenceSettings(project), fenceSegments = boundaryFence(project);
@@ -45,7 +48,7 @@ export function renderPropertyView(project, { view = "2d", zoom = 1, pan = { x: 
   const features = propertyFeatures(project);
   const itemAttrs = (id, name) => {
     const selected = selectedSites ? selectedSites.includes(id) : id === selectedSite;
-    return !iso && editable ? `data-site-item="${id}" class="site-item${selected ? " site-selected" : ""}" tabindex="0" role="button" aria-label="Select and move ${name}" aria-pressed="${selected}"` : "";
+    return !iso && editable && !(id === "lot" && selectedSites) ? `data-site-item="${id}" class="site-item${selected ? " site-selected" : ""}" tabindex="0" role="button" aria-label="${id === "lot" ? "Select" : "Select and move"} ${name}" aria-pressed="${selected}"` : "";
   };
   const roofSpec = roofSettings(project);
   let markup = `<g class="property-scene" transform="translate(${450 + pan.x} ${345 + pan.y}) scale(${zoom}) translate(-450 -345)">`;
@@ -57,9 +60,11 @@ export function renderPropertyView(project, { view = "2d", zoom = 1, pan = { x: 
     <linearGradient id="property-facade-light" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f0eee4"/><stop offset="1" stop-color="#d9ddd1"/></linearGradient>
     <linearGradient id="property-facade-shade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#d7ddd1"/><stop offset="1" stop-color="#bfc9bc"/></linearGradient>
   </defs>`;
+  markup += `<g ${itemAttrs("lot", "property lot")}>`;
   markup += polygon(rect(0, 0, p.width, p.depth, -.15), "#b5c5a1", 'data-property-lot="true"');
   markup += polygon(rect(0, 0, p.width, p.depth), "#d8e2c6");
   markup += polygon(rect(0, 0, p.width, p.depth), "url(#property-grass)", 'style="stroke:none"');
+  markup += "</g>";
   markup += polygon(rect(-2, p.depth + .6, p.width + 4, 1.1), "#e8e7dc");
   markup += polygon(rect(-2, p.depth + 1.7, p.width + 4, 4.5), "#cbd0c7", 'data-property-road="true"');
   markup += `<polyline points="${points([[-2, p.depth + 3.95], [p.width + 2, p.depth + 3.95]])}" fill="none" stroke="#f4f4e9" stroke-width="1.7" stroke-dasharray="14 12"/>`;
@@ -224,6 +229,10 @@ export function renderPropertyView(project, { view = "2d", zoom = 1, pan = { x: 
   } else {
     const ground = project.floors[0];
     markup += `<g ${itemAttrs("house", "whole house")}>`;
+    if (showPlanning) {
+      markup += polygon(rect(p.houseX + planning.x, p.houseY + planning.y, planning.width, planning.depth), "#91b88b18", 'data-planning-outline="true" style="stroke:#397a5b;stroke-width:1.5;stroke-dasharray:6 4"');
+      if (labels) markup += worldText(p.houseX + planning.x + planning.width / 2, p.houseY + planning.y - .35, "PLANNING OUTLINE", 0, 'style="font-size:7px"');
+    }
     for (const r of ground.rooms) {
       markup += `<g class="property-floor" data-property-floor="${escape(ground.id)}" data-room="${escape(r.id)}"${editable ? "" : ` role="button" tabindex="0" aria-label="Edit ${escape(r.name)}"`}>`;
       markup += polygon(roomVertices(r).map(([x, y]) => [x + p.houseX, y + p.houseY]), TYPES[r.type].color, `style="stroke:#67785b;stroke-width:1.4" data-room="${escape(r.id)}"`);
@@ -263,16 +272,18 @@ export function renderPropertyView(project, { view = "2d", zoom = 1, pan = { x: 
       markup += worldText(p.width * .3, p.depth * .74, "LANDSCAPED GROUNDS", 0, 'letter-spacing="1.5" style="font-size:7px"');
       markup += text(450, 621, "GROUND PLAN · DASHED UPPER-FLOOR FOOTPRINTS", 'letter-spacing="1.4"');
     }
-    if (editable && selectedSite && !selectedSites) {
+    if (editable && selectedSite && !selectedSites && !selectedOpening) {
       const tree = /^tree-(\d+)$/.exec(selectedSite);
       const building = /^building-(\d+)$/.exec(selectedSite);
-      const item = tree ? features.trees[Number(tree[1])] : building ? structures[Number(building[1])] : selectedSite === "driveway" ? features.driveway : null;
+      const item = tree ? features.trees[Number(tree[1])] : building ? structures[Number(building[1])] : selectedSite === "driveway" ? features.driveway : selectedSite === "house" ? { ...planning, x: p.houseX + planning.x, y: p.houseY + planning.y } : selectedSite === "lot" ? { x: 0, y: 0, width: p.width, depth: p.depth } : null;
       if (item) {
-        const handle = tree ? point(item.x + item.radius, item.y) : point(item.x + item.width, building ? item.y + item.depth : item.y);
-        const label = tree ? "Resize tree canopy" : building ? "Resize building width and depth" : "Resize driveway width and depth";
+        const handle = tree ? point(item.x + item.radius, item.y) : point(item.x + item.width, selectedSite === "driveway" ? item.y : item.y + item.depth);
+        const label = tree ? "Resize tree canopy" : building ? "Resize building width and depth" : selectedSite === "house" ? "Resize house planning outline" : selectedSite === "lot" ? "Resize property lot" : "Resize driveway width and depth";
         markup += `<g class="site-resize-handle" data-site-resize="${selectedSite}" tabindex="0" role="button" aria-label="${label}; use arrow keys to resize"><title>${label} · drag or use arrow keys</title><circle cx="${handle.x}" cy="${handle.y}" r="${20 / zoom}" fill="transparent"/><rect x="${handle.x - 5 / zoom}" y="${handle.y - 5 / zoom}" width="${10 / zoom}" height="${10 / zoom}" rx="${1 / zoom}"/></g>`;
       }
     }
+    const gate = editable && !selectedSites && (project.features || []).find(feature => feature.id === selectedOpening && feature.type === "gate");
+    if (gate) markup += openingEditMarkup(gate, featureVertices(gate, featureHost(project, gate)), point, units);
   }
   if (dimensions) {
     const a = point(0, -1.5), b = point(p.width, -1.5), c = point(-1.5, 0), d = point(-1.5, p.depth);

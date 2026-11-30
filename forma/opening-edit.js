@@ -1,4 +1,4 @@
-import { validateProject } from "./model.js";
+import { validateProject } from "./model.js?v=20261130-1";
 import { escape } from "./architecture.js";
 import { formatLength } from "./units.js";
 
@@ -6,7 +6,7 @@ const clean = value => Math.round(value * 1e9) / 1e9;
 
 export function shiftOpening(project, id, action, dx, dy) {
   const feature = (project.features || []).find(item => item.id === id);
-  if (!feature || !["door", "window"].includes(feature.type)) throw new Error("Select a door or window to move or resize.");
+  if (!feature || !["door", "window", "gate"].includes(feature.type)) throw new Error("Select a door, window, or gate to move or resize.");
   if (!["move", "start", "end"].includes(action)) throw new Error("Choose a valid opening adjustment.");
   if (!Number.isFinite(dx) || !Number.isFinite(dy)) throw new Error("Opening movement must be a finite distance.");
   const distance = ["north", "south"].includes(feature.side) ? dx : dy;

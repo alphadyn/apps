@@ -1,4 +1,4 @@
-import { bounds, validateProject, SITE_STRUCTURE_TYPES } from "./model.js?v=20261125-1";
+import { bounds, validateProject, SITE_STRUCTURE_TYPES } from "./model.js?v=20261130-1";
 
 export function propertyLayout(project) {
   if (project.property.layout) return structuredClone(project.property.layout);
@@ -27,8 +27,19 @@ export function propertyFeatures(project) {
   };
 }
 
+export function houseFootprint(project) {
+  if (project.property.houseFootprint) return { ...project.property.houseFootprint };
+  const rooms = project.floors.flatMap(floor => floor.rooms);
+  const outline = bounds(rooms);
+  return { ...outline, width: Math.max(1, outline.width), depth: Math.max(1, outline.depth) };
+}
+
 export function propertyItem(project, id) {
-  if (id === "house") return { name: "Whole house", x: project.property.houseX, y: project.property.houseY };
+  if (id === "lot") return { name: "Property lot", width: project.property.width, depth: project.property.depth };
+  if (id === "house") {
+    const { width, depth } = houseFootprint(project);
+    return { name: "Whole house", x: project.property.houseX, y: project.property.houseY, width, depth };
+  }
   const features = propertyFeatures(project);
   if (id === "driveway" && features.driveway) return { ...features.driveway, name: "Driveway" };
   const index = /^tree-(\d+)$/.exec(id)?.[1];
@@ -48,6 +59,7 @@ function storedItem(project, id) {
 
 export function movePropertyItem(project, id, dx, dy) {
   if (!Number.isFinite(dx) || !Number.isFinite(dy)) throw new Error("Site movement must be a finite distance.");
+  if (id === "lot") throw new Error("The lot defines the site origin; move the house and features instead.");
   propertyItem(project, id);
   const updated = structuredClone(project);
   dx = Math.round(dx * 1e9) / 1e9;
@@ -65,8 +77,17 @@ export function movePropertyItem(project, id, dx, dy) {
 export function updatePropertyItem(project, id, values) {
   propertyItem(project, id);
   const updated = structuredClone(project);
+  if (id === "lot") {
+    for (const key of ["width", "depth"]) if (Object.hasOwn(values, key)) updated.property[key] = values[key];
+    return validateProject(updated);
+  }
   updated.property.layout = propertyLayout(project);
   const item = storedItem(updated, id);
+  const outline = id === "house" ? houseFootprint(project) : null;
+  if (outline && ["width", "depth"].some(key => Object.hasOwn(values, key) && (!Number.isFinite(values[key]) || Math.abs(values[key] - outline[key]) > 1e-9))) {
+    updated.property.houseFootprint = { ...outline };
+    for (const key of ["width", "depth"]) if (Object.hasOwn(values, key)) updated.property.houseFootprint[key] = values[key];
+  }
   const allowed = id === "house" ? ["x", "y"] : id === "driveway" ? ["x", "y", "width"] :
     id.startsWith("tree-") ? ["x", "y", "radius"] : ["x", "y", "width", "depth", "height", "name", "type"];
   for (const key of allowed) {
@@ -80,7 +101,8 @@ export function resizePropertyItem(project, id, dx, dy) {
   const item = propertyItem(project, id);
   const add = (value, delta) => Math.round((value + delta) * 1e9) / 1e9;
   if (id.startsWith("tree-")) return dx === 0 ? project : updatePropertyItem(project, id, { radius: add(item.radius, dx) });
-  if (dx === 0 && dy === 0 && (id === "driveway" || id.startsWith("building-"))) return project;
+  if (dx === 0 && dy === 0 && (id === "lot" || id === "house" || id === "driveway" || id.startsWith("building-"))) return project;
+  if (id === "lot" || id === "house") return updatePropertyItem(project, id, { width: add(item.width, dx), depth: add(item.depth, dy) });
   if (id === "driveway") return updatePropertyItem(project, id, { width: add(item.width, dx), y: add(item.y, dy) });
   if (id.startsWith("building-")) return updatePropertyItem(project, id, { width: add(item.width, dx), depth: add(item.depth, dy) });
   throw new Error("Select a site feature to resize.");

@@ -78,8 +78,25 @@ body {
   gap: 2px;
 }
 
-.save-btn {
+.photo-actions {
+  display: flex;
   justify-self: end;
+}
+
+.photo-info {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  z-index: 1;
+  max-width: min(360px, calc(100% - 24px));
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 10px;
+  background: rgb(18 19 21 / 94%);
+  color: #f2f3f7;
+  font-size: 0.875rem;
+  pointer-events: none;
 }
 
 .control-btn {
@@ -110,6 +127,10 @@ body {
 }
 
 .play-btn {
+  background: #303238;
+}
+
+.control-btn[aria-pressed="true"] {
   background: #303238;
 }
 

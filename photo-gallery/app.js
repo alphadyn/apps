@@ -6,6 +6,35 @@ const SWIPE_THRESHOLD = 50;
 const TAP_SLOP = 12;
 const DOUBLE_TAP_DELAY = 300;
 const DOUBLE_TAP_DISTANCE = 32;
+const PREVIEW_DESCRIPTION = "A pastel sunset over a turquoise beach.";
+
+const PHOTO_DESCRIPTIONS = {
+  "unsplash:photo-1507525428034-b723cf961d3e": PREVIEW_DESCRIPTION,
+  "picsum:0": "A laptop and coffee on a wooden table.",
+  "picsum:1": "A person using a laptop at a wooden table.",
+  "picsum:2": "A laptop and coffee on a wooden table.",
+  "picsum:3": "A person holding a phone in front of a laptop.",
+  "picsum:4": "A person writing in a notebook beside a laptop.",
+  "picsum:5": "A person typing on a laptop at a wooden table.",
+  "picsum:6": "An open laptop on a wooden table.",
+  "picsum:7": "People working together at a table with coffee and devices.",
+  "picsum:8": "A laptop, notebook, phone, and coffee viewed from above.",
+  "picsum:9": "A laptop, phone, and drink on a wooden table.",
+  "picsum:10": "A forest and distant mountains under a blue sky.",
+  "picsum:11": "A river winding through a green valley.",
+  "picsum:12": "Rocks on a sandy beach beside the sea.",
+  "picsum:13": "A pebbled shore beside blue water and trees.",
+  "picsum:14": "A rocky coastline beside a calm sea.",
+  "picsum:15": "A waterfall in a rocky forested ravine.",
+  "picsum:16": "A rocky shore overlooking blue water.",
+  "picsum:17": "A path through a grassy clearing toward a forest.",
+  "picsum:18": "Tall grass in a sunlit meadow.",
+  "picsum:19": "A moss-covered rock beneath trees.",
+  "picsum:20": "A laptop and design materials arranged on a desk.",
+  "picsum:21": "White high-heeled shoes against a red background.",
+  "picsum:22": "A person walking across a road.",
+  "picsum:23": "Forks arranged against a dark background.",
+};
 
 const PHOTO_IDS = [
   "photo-1500530855697-b586d89ba3ee",
@@ -71,8 +100,8 @@ const PHOTO_IDS = [
 ];
 
 const PHOTO_CATALOG = [
-  ...PHOTO_IDS.map((id) => ({ id, source: "unsplash" })),
-  ...PICSUM_PHOTOS.map((photo) => ({ ...photo, source: "picsum" })),
+  ...PHOTO_IDS.map((id) => ({ id, source: "unsplash", description: PHOTO_DESCRIPTIONS[`unsplash:${id}`] })),
+  ...PICSUM_PHOTOS.map((photo) => ({ ...photo, source: "picsum", description: PHOTO_DESCRIPTIONS[`picsum:${photo.id}`] })),
 ];
 
 function selectPhotos() {
@@ -91,7 +120,9 @@ const caption = document.getElementById("caption");
 const prevBtn = document.getElementById("prev-btn");
 const nextBtn = document.getElementById("next-btn");
 const playBtn = document.getElementById("play-btn");
+const infoBtn = document.getElementById("info-btn");
 const saveBtn = document.getElementById("save-btn");
+const photoInfo = document.getElementById("photo-info");
 const playIcon = document.getElementById("play-icon");
 const pauseIcon = document.getElementById("pause-icon");
 const carousel = document.getElementById("carousel");
@@ -102,6 +133,7 @@ let playing = true;
 let timerId = null;
 let gesture = null;
 let pendingTap = null;
+let showInfo = false;
 
 function photoUrl(photo, width) {
   if (photo.source === "picsum") {
@@ -119,7 +151,9 @@ function createPhotoImage(photo, { alt, width, loading = "lazy" }) {
   img.draggable = false;
   img.addEventListener("error", () => {
     console.error("Unable to load gallery photo:", img.src);
+    img.dataset.fallback = "true";
     img.src = FALLBACK_IMAGE;
+    if (img.closest(".slide.active")) renderSlide();
   }, { once: true });
   img.src = photoUrl(photo, width);
   return img;
@@ -130,7 +164,8 @@ function buildSlides(photos) {
     const label = `Photo ${index + 1} of ${photos.length}`;
     const slide = document.createElement("div");
     slide.className = "slide";
-    slide.appendChild(createPhotoImage(photo, { alt: "", width: 1200, loading: index === 0 ? "eager" : "lazy" }));
+    const image = createPhotoImage(photo, { alt: "", width: 1200, loading: index === 0 ? "eager" : "lazy" });
+    slide.appendChild(image);
     track.appendChild(slide);
 
     const thumb = document.createElement("button");
@@ -141,7 +176,7 @@ function buildSlides(photos) {
     thumb.addEventListener("click", () => goTo(index));
     thumbnails.appendChild(thumb);
 
-    return { slide, thumb };
+    return { slide, thumb, image, photo };
   });
 }
 
@@ -155,6 +190,18 @@ function renderSlide() {
     thumb.setAttribute("aria-current", String(active));
   });
   caption.textContent = `${current + 1} / ${slides.length}`;
+  const { image, photo } = slides[current];
+  photoInfo.textContent = image.dataset.fallback === "true"
+    ? PREVIEW_DESCRIPTION
+    : photo.description || "No description available for this photo.";
+  photoInfo.hidden = !showInfo;
+  infoBtn.setAttribute("aria-pressed", String(showInfo));
+  infoBtn.setAttribute("aria-label", showInfo ? "Hide photo information" : "Show photo information");
+}
+
+function toggleInfo() {
+  showInfo = !showInfo;
+  renderSlide();
 }
 
 function goTo(index) {
@@ -261,6 +308,7 @@ function handleTouchTap(x, y) {
 prevBtn.addEventListener("click", () => step(-1));
 nextBtn.addEventListener("click", () => step(1));
 playBtn.addEventListener("click", togglePlay);
+infoBtn.addEventListener("click", toggleInfo);
 saveBtn.addEventListener("click", saveDisplayedPhoto);
 controls.addEventListener("pointerdown", cancelPendingTap);
 

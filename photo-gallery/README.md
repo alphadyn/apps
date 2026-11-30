@@ -15,6 +15,7 @@ Photo Gallery has no clickable app icon or brand link. Reload the page to select
 - Fullscreen-only layout that fills the browser viewport without cropping the photo
 - Automatic slideshow with a compact control panel hidden by default
 - Previous, next, play/pause, photo counter, and thumbnails available with one tap or click
+- An information toggle shows the current photo's description when available; it is off when the app loads
 - Keyboard navigation (Left / Right arrow keys)
 - Mobile swipe gestures to move between photos
 - Mobile double-tap to play or pause without opening the controls
@@ -36,7 +37,8 @@ No build tools, API keys, or installation are required. An internet connection i
 3. The gallery rotates automatically every 4 seconds.
 4. Tap or click the photo area to show the controls, and again to hide them. With keyboard focus on the gallery, Enter or Space toggles the controls; Escape hides them.
 5. Use the arrow buttons, thumbnails, Left/Right keys, or a horizontal swipe to navigate manually.
-6. On phones and tablets, double-tap the photo area to pause or resume the slideshow. The play/pause button works on every device.
+6. Use the "i" button to show or hide information about the displayed photo. The information stays visible as photos change and when the controls are hidden, and resets to hidden on reload; photos without descriptions say so.
+7. On phones and tablets, double-tap the photo area to pause or resume the slideshow. The play/pause button works on every device.
 
 ## Test the project
 
@@ -58,4 +60,4 @@ The script fetches the paginated Picsum catalog, excludes originals narrower tha
 
 ## Notes
 
-Photos are served by [Lorem Picsum](https://picsum.photos/) and [Unsplash](https://unsplash.com/). Random selection is independent on each refresh, so some overlap between visits is still possible. The slideshow continues to loop its selected 10 photos; reload for a new selection. Since the photos are fetched over the network, the app requires an active internet connection and will not work fully offline.
+Photos are served by [Lorem Picsum](https://picsum.photos/) and [Unsplash](https://unsplash.com/). Descriptions are currently available for a small subset of the catalog and the local preview image. Random selection is independent on each refresh, so some overlap between visits is still possible. The slideshow continues to loop its selected 10 photos; reload for a new selection. Since the photos are fetched over the network, the app requires an active internet connection and will not work fully offline.

@@ -1,4 +1,4 @@
-import { cellInput, inputCell, columnName, expandFormula, SPREADSHEET_FUNCTION_GROUPS, workbookCalculator, validateWorkbook, SHEET_LIMITS } from "./spreadsheet.js?v=6";
+import { cellInput, inputCell, columnName, expandFormula, SPREADSHEET_FUNCTION_GROUPS, workbookCalculator, validateWorkbook, SHEET_LIMITS, SHEET_DIMENSIONS } from "./spreadsheet.js?v=9";
 import { slideColors, validatePresentation } from "./presentation.js";
 
 function node(tag, text, className) {
@@ -59,6 +59,12 @@ export class SpreadsheetEditor {
     this.selectedRow = 0;
     this.selectedColumn = 0;
     this.selection = { anchor: { row: 0, column: 0 }, focus: { row: 0, column: 0 } };
+    this.selectionType = "cell";
+    this.selectionActive = true;
+    this.handleOutsidePointer = event => {
+      if (!this.container.contains(event.target)) this.clearSelection();
+    };
+    document.addEventListener("pointerdown", this.handleOutsidePointer);
     this.render();
   }
   value() {
@@ -69,8 +75,16 @@ export class SpreadsheetEditor {
     if (this.invalid.size) { this.error(new Error("Correct the invalid cell input before changing the sheet structure.")); return; }
     const previous = structuredClone(this.model);
     const previousSheet = this.sheet, previousPage = this.page;
+    const previousRow = this.selectedRow, previousColumn = this.selectedColumn;
+    const previousSelection = structuredClone(this.selection), previousSelectionActive = this.selectionActive;
+    const previousSelectionType = this.selectionType;
     try { callback(); validateWorkbook(this.model); this.invalid.clear(); this.changed(); }
-    catch (error) { this.model = previous; this.sheet = previousSheet; this.page = previousPage; this.error(error); }
+    catch (error) {
+      this.model = previous; this.sheet = previousSheet; this.page = previousPage;
+      this.selectedRow = previousRow; this.selectedColumn = previousColumn;
+      this.selection = previousSelection; this.selectionActive = previousSelectionActive; this.selectionType = previousSelectionType;
+      this.error(error);
+    }
     this.render();
   }
   insertFunction(template) {
@@ -85,19 +99,216 @@ export class SpreadsheetEditor {
   selectCell(row, column, extend = false) {
     this.selectedRow = row;
     this.selectedColumn = column;
+    this.selectionActive = true;
+    this.selectionType = extend ? "range" : "cell";
     if (extend) this.selection.focus = { row, column };
     else this.selection = { anchor: { row, column }, focus: { row, column } };
     this.updateSelectionUI();
   }
+  selectRow(row) {
+    const columns = Math.max(1, ...this.model.sheets[this.sheet].rows.map(values => values.length));
+    this.selectedRow = row;
+    this.selectedColumn = 0;
+    this.selectionActive = true;
+    this.selectionType = "row";
+    this.selection = { anchor: { row, column: 0 }, focus: { row, column: columns - 1 } };
+    this.updateSelectionUI();
+  }
+  selectColumn(column) {
+    const rows = Math.max(1, this.model.sheets[this.sheet].rows.length);
+    this.selectedRow = 0;
+    this.selectedColumn = column;
+    this.selectionActive = true;
+    this.selectionType = "column";
+    this.selection = { anchor: { row: 0, column }, focus: { row: rows - 1, column } };
+    this.updateSelectionUI();
+  }
+  updateDimension(sheet, kind, index, size, notify = true) {
+    const dimension = SHEET_DIMENSIONS[kind];
+    const sizes = { ...(sheet[dimension.property] || {}) };
+    const value = Math.max(dimension.min, Math.min(dimension.max, Math.round(size)));
+    if (value === dimension.default) delete sizes[index];
+    else sizes[index] = value;
+    if (Object.keys(sizes).length) sheet[dimension.property] = sizes;
+    else delete sheet[dimension.property];
+    if (notify) {
+      try { validateWorkbook(this.model); this.changed(); }
+      catch (error) { this.error(error); }
+    }
+    return value;
+  }
+  resizeHandle(kind, index, target) {
+    const handle = node("button", undefined, `sheet-resize-handle ${kind}-resize-handle`);
+    handle.type = "button";
+    handle.setAttribute("aria-label", `Resize ${kind} ${kind === "column" ? columnName(index) : index + 1}`);
+    handle.title = `Drag to resize ${kind}`;
+    handle.addEventListener("keydown", event => {
+      const direction = kind === "column"
+        ? event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0
+        : event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
+      if (!direction) return;
+      event.preventDefault();
+      const dimension = SHEET_DIMENSIONS[kind];
+      const size = this.model.sheets[this.sheet][dimension.property]?.[index] ?? dimension.default;
+      const updated = this.updateDimension(this.model.sheets[this.sheet], kind, index, size + direction * (event.shiftKey ? 10 : 1));
+      target.style[kind === "column" ? "width" : "height"] = `${updated}px`;
+    });
+    handle.addEventListener("pointerdown", event => {
+      event.preventDefault();
+      event.stopPropagation();
+      const sheet = this.model.sheets[this.sheet], dimension = SHEET_DIMENSIONS[kind];
+      const property = kind === "column" ? "width" : "height";
+      const coordinate = kind === "column" ? "clientX" : "clientY";
+      const start = event[coordinate], initial = target.getBoundingClientRect()[property] || sheet[dimension.property]?.[index] || dimension.default;
+      let updated = initial;
+      handle.setPointerCapture?.(event.pointerId);
+      const move = moveEvent => {
+        updated = Math.max(dimension.min, Math.min(dimension.max, Math.round(initial + moveEvent[coordinate] - start)));
+        target.style[property] = `${updated}px`;
+      };
+      const finish = finishEvent => {
+        handle.removeEventListener("pointermove", move);
+        handle.removeEventListener("pointerup", finish);
+        handle.removeEventListener("pointercancel", cancel);
+        if (finishEvent.type === "pointercancel") target.style[property] = `${initial}px`;
+        else if (updated !== initial) this.updateDimension(sheet, kind, index, updated);
+      };
+      const cancel = cancelEvent => finish(cancelEvent);
+      handle.addEventListener("pointermove", move);
+      handle.addEventListener("pointerup", finish);
+      handle.addEventListener("pointercancel", cancel);
+    });
+    return handle;
+  }
+  resizeMargin(kind, delta) {
+    if (!delta) return;
+    const sheet = this.model.sheets[this.sheet];
+    const current = kind === "column" ? Math.max(1, ...sheet.rows.map(row => row.length)) : sheet.rows.length;
+    const limit = SHEET_DIMENSIONS[kind].limit;
+    const next = Math.max(1, Math.min(limit, current + delta));
+    if (next === current) return;
+    this.perform(() => {
+      if (kind === "column") {
+        if (next > current) {
+          for (const row of sheet.rows) {
+            while (row.length < current) row.push(null);
+            while (row.length < next) row.push(null);
+          }
+        } else if (next < current) {
+          sheet.rows.forEach(row => row.splice(next));
+          this.trimDimension(sheet, "column", next);
+        }
+        this.selectedColumn = Math.min(this.selectedColumn, next - 1);
+      } else {
+        if (next > current) {
+          const columns = Math.max(1, ...sheet.rows.map(row => row.length));
+          for (let row = current; row < next; row++) sheet.rows.push(Array(columns).fill(null));
+        } else if (next < current) {
+          sheet.rows.splice(next);
+          this.trimDimension(sheet, "row", next);
+        }
+        this.selectedRow = Math.min(this.selectedRow, next - 1);
+        this.page = Math.floor((next - 1) / 30);
+      }
+      if (this.selectionActive) {
+        const { top, bottom, left, right } = this.selectionCells();
+        const lastRow = sheet.rows.length - 1, lastColumn = Math.max(0, ...sheet.rows.map(row => row.length)) - 1;
+        this.selection = {
+          anchor: { row: Math.min(top, lastRow), column: Math.min(left, lastColumn) },
+          focus: { row: Math.min(bottom, lastRow), column: Math.min(right, lastColumn) },
+        };
+      }
+    });
+  }
+  marginHandle(kind, step) {
+    const handle = node("button", "+", `sheet-margin-handle ${kind}-margin-handle`);
+    handle.type = "button";
+    handle.setAttribute("aria-label", `Add or remove worksheet ${kind}s`);
+    handle.title = `Click to add a ${kind}; drag to add or remove ${kind}s`;
+    let suppressClick = false;
+    handle.addEventListener("click", event => {
+      event.stopPropagation();
+      if (suppressClick) { suppressClick = false; return; }
+      this.resizeMargin(kind, 1);
+    });
+    handle.addEventListener("keydown", event => {
+      const direction = kind === "column"
+        ? event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0
+        : event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+      if (!direction) return;
+      event.preventDefault();
+      this.resizeMargin(kind, direction * (event.shiftKey ? 5 : 1));
+    });
+    handle.addEventListener("pointerdown", event => {
+      event.preventDefault();
+      event.stopPropagation();
+      const coordinate = kind === "column" ? "clientX" : "clientY";
+      const start = event[coordinate];
+      let delta = 0;
+      suppressClick = false;
+      handle.setPointerCapture?.(event.pointerId);
+      const move = moveEvent => {
+        const distance = moveEvent[coordinate] - start;
+        delta = Math.sign(distance) * Math.floor(Math.abs(distance) / step + .4);
+        handle.textContent = delta ? `${delta > 0 ? "+" : ""}${delta}` : "＋";
+        handle.classList.toggle("resizing", delta !== 0);
+      };
+      const finish = finishEvent => {
+        handle.removeEventListener("pointermove", move);
+        handle.removeEventListener("pointerup", finish);
+        handle.removeEventListener("pointercancel", cancel);
+        handle.textContent = "＋";
+        handle.classList.remove("resizing");
+        if (finishEvent.type === "pointerup" && delta) {
+          suppressClick = true;
+          this.resizeMargin(kind, delta);
+        }
+      };
+      const cancel = cancelEvent => finish(cancelEvent);
+      handle.addEventListener("pointermove", move);
+      handle.addEventListener("pointerup", finish);
+      handle.addEventListener("pointercancel", cancel);
+    });
+    return handle;
+  }
+  shiftDimension(sheet, kind, index, delta) {
+    const property = SHEET_DIMENSIONS[kind].property, sizes = sheet[property];
+    if (!sizes) return;
+    const shifted = {};
+    for (const [key, size] of Object.entries(sizes)) {
+      const position = Number(key);
+      if (delta > 0) shifted[position >= index ? position + delta : position] = size;
+      else if (position !== index) shifted[position > index ? position + delta : position] = size;
+    }
+    if (Object.keys(shifted).length) sheet[property] = shifted;
+    else delete sheet[property];
+  }
+  trimDimension(sheet, kind, limit) {
+    const property = SHEET_DIMENSIONS[kind].property, sizes = sheet[property];
+    if (!sizes) return;
+    for (const index of Object.keys(sizes)) if (Number(index) >= limit) delete sizes[index];
+    if (!Object.keys(sizes).length) delete sheet[property];
+  }
+  swapDimension(sheet, kind, first, second) {
+    const property = SHEET_DIMENSIONS[kind].property, sizes = { ...(sheet[property] || {}) };
+    [sizes[first], sizes[second]] = [sizes[second], sizes[first]];
+    for (const index of [first, second]) if (sizes[index] === undefined) delete sizes[index];
+    if (Object.keys(sizes).length) sheet[property] = sizes;
+    else delete sheet[property];
+  }
   updateSelectionUI() {
-    const { top, bottom, left, right } = this.selectionCells();
+    const range = this.selectionActive ? this.selectionCells() : null;
     this.container.querySelectorAll(".sheet-grid td").forEach(td => {
       const input = td.querySelector("input");
       const row = Number(input?.dataset.row), column = Number(input?.dataset.column);
-      td.classList.toggle("range-selected", row >= top && row <= bottom && column >= left && column <= right);
+      td.classList.toggle("range-selected", Boolean(range && row >= range.top && row <= range.bottom && column >= range.left && column <= range.right));
+    });
+    this.container.querySelectorAll(".sheet-grid thead th[data-column], .sheet-grid tbody th[data-row]").forEach(header => {
+      const column = Number(header.dataset.column), row = Number(header.dataset.row);
+      header.classList.toggle("range-selected", Boolean(range && (this.selectionType === "column" && header.hasAttribute("data-column") && column >= range.left && column <= range.right || this.selectionType === "row" && header.hasAttribute("data-row") && row >= range.top && row <= range.bottom)));
     });
     const label = this.container.querySelector(".selection-range-label");
-    if (label) label.textContent = `${columnName(left)}${top + 1}:${columnName(right)}${bottom + 1}`;
+    if (label) label.textContent = range ? `${columnName(range.left)}${range.top + 1}:${columnName(range.right)}${range.bottom + 1}` : "—";
     const raw = this.model.sheets[this.sheet].rows[this.selectedRow]?.[this.selectedColumn];
     const style = raw && typeof raw === "object" ? raw.style || {} : {};
     const fontName = this.container.querySelector('[aria-label="Typeface"]');
@@ -120,6 +331,7 @@ export class SpreadsheetEditor {
     } else sheet.rows[row][column] = value;
   }
   applyFontProperty(property, value) {
+    if (!this.selectionActive) { this.error(new Error("Select cells before applying font formatting.")); return; }
     const { top, bottom, left, right } = this.selectionCells();
     this.perform(() => {
       const sheet = this.model.sheets[this.sheet];
@@ -146,6 +358,7 @@ export class SpreadsheetEditor {
     return { top, bottom, left, right };
   }
   applyToSelection(text) {
+    if (!this.selectionActive) { this.error(new Error("Select cells before applying a value or formula.")); return; }
     const { anchor } = this.selection;
     const { top, bottom, left, right } = this.selectionCells();
     this.perform(() => {
@@ -170,6 +383,7 @@ export class SpreadsheetEditor {
       if (sheet.rows.length >= SHEET_LIMITS.rows) throw new Error("Each sheet is limited to 2,000 rows.");
       const rowIndex = Math.max(0, Math.min(index, sheet.rows.length));
       sheet.rows.splice(rowIndex, 0, Array(columns).fill(null));
+      this.shiftDimension(sheet, "row", rowIndex, 1);
       this.selectedRow = rowIndex;
       this.page = Math.floor(rowIndex / 30);
     });
@@ -178,7 +392,9 @@ export class SpreadsheetEditor {
     this.perform(() => {
       const sheet = this.model.sheets[this.sheet];
       if (sheet.rows.length <= 1) throw new Error("Keep at least one row.");
-      sheet.rows.splice(Math.min(this.selectedRow, sheet.rows.length - 1), 1);
+      const row = Math.min(this.selectedRow, sheet.rows.length - 1);
+      sheet.rows.splice(row, 1);
+      this.shiftDimension(sheet, "row", row, -1);
       this.selectedRow = Math.max(0, this.selectedRow - (this.selectedRow >= sheet.rows.length ? 1 : 0));
       this.page = Math.floor(this.selectedRow / 30);
     });
@@ -189,6 +405,7 @@ export class SpreadsheetEditor {
       if (columns >= SHEET_LIMITS.columns) throw new Error("Each sheet is limited to 100 columns.");
       if (!sheet.rows.length) sheet.rows.push([]);
       sheet.rows.forEach(row => { while (row.length < columns) row.push(null); row.splice(Math.min(this.selectedColumn, row.length), 0, null); });
+      this.shiftDimension(sheet, "column", this.selectedColumn, 1);
     });
   }
   deleteColumn() {
@@ -196,6 +413,7 @@ export class SpreadsheetEditor {
       const sheet = this.model.sheets[this.sheet], columns = Math.max(1, ...sheet.rows.map(row => row.length));
       if (columns <= 1) throw new Error("Keep at least one column.");
       sheet.rows.forEach(row => row.splice(Math.min(this.selectedColumn, columns - 1), 1));
+      this.shiftDimension(sheet, "column", Math.min(this.selectedColumn, columns - 1), -1);
       this.selectedColumn = Math.min(this.selectedColumn, columns - 2);
     });
   }
@@ -205,6 +423,9 @@ export class SpreadsheetEditor {
       if (sheet.rows.length >= SHEET_LIMITS.rows) throw new Error("Each sheet is limited to 2,000 rows.");
       const index = Math.min(this.selectedRow, sheet.rows.length - 1);
       sheet.rows.splice(index + 1, 0, structuredClone(sheet.rows[index]));
+      this.shiftDimension(sheet, "row", index + 1, 1);
+      const height = sheet.rowHeights?.[index];
+      if (height !== undefined) sheet.rowHeights[index + 1] = height;
       this.selectedRow = index + 1; this.page = Math.floor(this.selectedRow / 30);
     });
   }
@@ -213,9 +434,14 @@ export class SpreadsheetEditor {
       const sheet = this.model.sheets[this.sheet], columns = Math.max(1, ...sheet.rows.map(row => row.length));
       if (columns >= SHEET_LIMITS.columns) throw new Error("Each sheet is limited to 100 columns.");
       sheet.rows.forEach(row => { while (row.length < columns) row.push(null); row.splice(Math.min(this.selectedColumn + 1, row.length), 0, structuredClone(row[Math.min(this.selectedColumn, row.length - 1)])); });
+      const index = this.selectedColumn + 1;
+      this.shiftDimension(sheet, "column", index, 1);
+      const width = sheet.columnWidths?.[this.selectedColumn];
+      if (width !== undefined) sheet.columnWidths[index] = width;
     });
   }
   clearSelected() {
+    if (!this.selectionActive) { this.error(new Error("Select cells before clearing them.")); return; }
     this.perform(() => {
       const sheet = this.model.sheets[this.sheet];
       const { top, bottom, left, right } = this.selectionCells();
@@ -233,6 +459,7 @@ export class SpreadsheetEditor {
       const to = this.selectedRow + direction;
       if (to < 0 || to >= sheet.rows.length) throw new Error(direction < 0 ? "This row is already first." : "This row is already last.");
       [sheet.rows[this.selectedRow], sheet.rows[to]] = [sheet.rows[to], sheet.rows[this.selectedRow]];
+      this.swapDimension(sheet, "row", this.selectedRow, to);
       this.selectedRow = to; this.page = Math.floor(to / 30);
     });
   }
@@ -266,6 +493,7 @@ export class SpreadsheetEditor {
       const to = this.selectedColumn + direction;
       if (to < 0 || to >= columns) throw new Error(direction < 0 ? "This column is already first." : "This column is already last.");
       sheet.rows.forEach(row => { while (row.length < columns) row.push(null); [row[this.selectedColumn], row[to]] = [row[to], row[this.selectedColumn]]; });
+      this.swapDimension(sheet, "column", this.selectedColumn, to);
       this.selectedColumn = to;
     });
   }
@@ -374,13 +602,52 @@ export class SpreadsheetEditor {
     const result = node("output", "Select a cell to inspect its calculated value.", "cell-result");
     result.setAttribute("aria-live", "polite");
     const table = node("table", undefined, "sheet-grid");
+    const colgroup = node("colgroup");
+    const rowHeaderColumn = node("col");
+    rowHeaderColumn.style.width = "56px";
+    colgroup.append(rowHeaderColumn);
+    for (let c = 0; c < columns; c++) {
+      const col = node("col");
+      col.dataset.column = c;
+      col.style.width = `${sheet.columnWidths?.[c] ?? SHEET_DIMENSIONS.column.default}px`;
+      colgroup.append(col);
+    }
+    const marginColumn = node("col");
+    marginColumn.style.width = "16px";
+    colgroup.append(marginColumn);
+    table.append(colgroup);
     const head = node("thead"), headings = node("tr");
     headings.append(node("th", ""));
-    for (let c = 0; c < columns; c++) { const th = node("th", columnName(c)); th.scope = "col"; headings.append(th); }
+    for (let c = 0; c < columns; c++) {
+      const th = node("th", columnName(c));
+      th.scope = "col";
+      th.tabIndex = 0;
+      th.dataset.column = c;
+      th.addEventListener("click", event => { if (!event.target.closest(".sheet-resize-handle")) this.selectColumn(c); });
+      th.addEventListener("keydown", event => {
+        if (event.key === "Enter" || event.key === " ") { event.preventDefault(); this.selectColumn(c); }
+      });
+      th.append(this.resizeHandle("column", c, colgroup.children[c + 1]));
+      headings.append(th);
+    }
+    const columnMargin = node("th");
+    columnMargin.className = "sheet-column-margin";
+    columnMargin.setAttribute("aria-hidden", "true");
+    headings.append(columnMargin);
     head.append(headings); table.append(head);
     const body = node("tbody");
     for (let r = this.page * 30; r < Math.min(rows, (this.page + 1) * 30); r++) {
-      const tr = node("tr"), th = node("th", String(r + 1)); th.scope = "row"; tr.append(th);
+      const tr = node("tr"), th = node("th", String(r + 1));
+      tr.style.height = `${sheet.rowHeights?.[r] ?? SHEET_DIMENSIONS.row.default}px`;
+      th.scope = "row";
+      th.tabIndex = 0;
+      th.dataset.row = r;
+      th.addEventListener("click", event => { if (!event.target.closest(".sheet-resize-handle")) this.selectRow(r); });
+      th.addEventListener("keydown", event => {
+        if (event.key === "Enter" || event.key === " ") { event.preventDefault(); this.selectRow(r); }
+      });
+      th.append(this.resizeHandle("row", r, tr));
+      tr.append(th);
       for (let c = 0; c < columns; c++) {
         const td = node("td"), input = node("input");
         const key = `${sheet.name}:${r}:${c}`;
@@ -488,18 +755,52 @@ export class SpreadsheetEditor {
         } else td.append(input);
         tr.append(td);
       }
+      tr.append(node("td", undefined, "sheet-right-margin"));
       body.append(tr);
     }
     table.append(body);
-    const scroll = node("div", undefined, "sheet-scroll"); scroll.append(table);
+    if ((this.page + 1) * 30 >= rows) {
+      const foot = node("tfoot"), marginRow = node("tr");
+      const rowHeader = node("th");
+      rowHeader.className = "sheet-row-end-header";
+      rowHeader.scope = "row";
+      rowHeader.dataset.row = rows - 1;
+      rowHeader.setAttribute("aria-label", `${rows} (row controls)`);
+      rowHeader.append(this.marginHandle("row", sheet.rowHeights?.[rows - 1] ?? SHEET_DIMENSIONS.row.default));
+      const marginCell = node("td");
+      marginCell.colSpan = columns + 1;
+      marginRow.append(rowHeader, marginCell);
+      foot.append(marginRow);
+      table.append(foot);
+    }
+    const scroll = node("div", undefined, "sheet-scroll");
+    const columnDock = node("div", undefined, "sheet-column-dock");
+    const columnDockTable = node("table", undefined, "sheet-margin-dock-grid sheet-column-dock-grid");
+    const columnDockHead = node("thead"), columnDockRow = node("tr"), columnDockHeader = node("th");
+    columnDockHeader.scope = "col";
+    columnDockHeader.dataset.column = columns - 1;
+    columnDockHeader.append(this.marginHandle("column", sheet.columnWidths?.[columns - 1] ?? SHEET_DIMENSIONS.column.default));
+    columnDockRow.append(columnDockHeader);
+    columnDockHead.append(columnDockRow);
+    columnDockTable.append(columnDockHead);
+    columnDock.append(columnDockTable);
+    scroll.append(columnDock, table);
     const footer = node("div", undefined, "productivity-toolbar");
     const previous = action("Previous rows", () => { this.page--; this.render(); }); previous.disabled = this.page === 0;
     const next = action("Next rows", () => { this.page++; this.render(); }); next.disabled = (this.page + 1) * 30 >= rows;
     footer.append(previous, node("span", `Rows ${this.page * 30 + 1}–${Math.min(rows, (this.page + 1) * 30)} of ${rows} · ${columns} columns`), next);
-    this.container.replaceChildren(toolbar, result, scroll, footer, node("p", "Choose a typeface, size, or text style to format the selected cells. Font formatting is saved in Folio JSON; other export formats may not preserve it. Enter =SUM(A1:A5) or other common same-sheet formulas. Focus a formula cell and drag its green fill handle to copy and expand relative references. Shift-click or use Shift+arrow keys to select a range, then apply a value or formula to every selected cell. Prefix text with ' to avoid number/formula conversion. Cross-sheet, external, array, and unsupported formulas show errors.", "productivity-help"));
+    this.container.replaceChildren(toolbar, result, scroll, footer, node("p", "Use the + controls pinned after the final row in the row-header gutter and at the right end of the column headers to append one; drag them to add or remove trailing rows or columns. The row control is available on the last page and stays visible while scrolling. Contracting removes trailing contents. Drag row or column header edges to resize; click a header to select the entire row or column. Clicking outside the spreadsheet clears its selection. Choose a typeface, size, or text style to format the selected cells. Font formatting is saved in Folio JSON; other export formats may not preserve it. Enter =SUM(A1:A5) or other common same-sheet formulas. Focus a formula cell and drag its green fill handle to copy and expand relative references. Shift-click or use Shift+arrow keys to select a range, then apply a value or formula to every selected cell. Prefix text with ' to avoid number/formula conversion. Cross-sheet, external, array, and unsupported formulas show errors.", "productivity-help"));
     this.updateSelectionUI();
   }
-  destroy() { this.container.replaceChildren(); }
+  clearSelection() {
+    if (!this.selectionActive) return;
+    this.selectionActive = false;
+    this.updateSelectionUI();
+  }
+  destroy() {
+    document.removeEventListener("pointerdown", this.handleOutsidePointer);
+    this.container.replaceChildren();
+  }
 }
 
 export class PresentationEditor {

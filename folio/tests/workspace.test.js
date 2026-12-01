@@ -27,6 +27,7 @@ const assert = (condition, message) => {
 // Run in a local browser, never against a real backend.
 export async function runWorkspaceTests() {
   runFileMoveTests();
+  assert(document.querySelector("#auth .brand")?.getAttribute("href") === "./", "The Folio header logo must navigate to Folio rather than the app catalog");
   const toolbarFixture = document.createElement("div");
   toolbarFixture.innerHTML = '<div contenteditable="true"><p><b><i><u><s>Styled</s></u></i></b> plain</p><ul><li>List</li></ul></div><div>' +
     ["bold", "italic", "underline", "strikeThrough", "insertUnorderedList", "insertOrderedList"].map(command => `<button data-command="${command}" aria-pressed="false"></button>`).join("") + "</div>";
@@ -389,6 +390,7 @@ export async function runWorkspaceTests() {
   try { parseProductivity('{"version":1,"kind":"unknown"}'); } catch { unknownBackupRejected = true; }
   assert(unknownBackupRejected, "Unrecognized native backup types must be rejected");
   const editorRoot = document.createElement("section");
+  document.body.append(editorRoot);
   const editorErrors = [];
   const grid = new SpreadsheetEditor(editorRoot, workbook, formulas, () => {}, error => editorErrors.push(error), async () => true);
   const cell = editorRoot.querySelector('[aria-label="A1"]');
@@ -437,7 +439,60 @@ export async function runWorkspaceTests() {
   grid.model.sheets[0].rows[0][0] = { formula: "A1+B1" };
   grid.fillFormula(1, 2);
   assert(grid.value().sheets[0].rows[1][1].formula === "B2+C2", "Formula fill must expand relative references");
+  const columnHeader = editorRoot.querySelector('.sheet-grid thead th[data-column="1"]');
+  columnHeader.click();
+  assert(grid.selection.anchor.row === 0 && grid.selection.focus.row === grid.model.sheets[0].rows.length - 1 && grid.selectedColumn === 1, "Clicking a column header must select the whole column");
+  assert(editorRoot.querySelectorAll(".sheet-grid tbody th.range-selected").length === 0 && columnHeader.classList.contains("range-selected"), "Selecting a column must not highlight row headers");
+  const rowHeader = editorRoot.querySelector('.sheet-grid tbody th[data-row="2"]');
+  rowHeader.click();
+  assert(grid.selection.anchor.column === 0 && grid.selection.focus.column === 8 && grid.selectedRow === 2, "Clicking a row header must select the whole row");
+  assert(editorRoot.querySelectorAll(".sheet-grid thead th.range-selected").length === 0 && rowHeader.classList.contains("range-selected"), "Selecting a row must not highlight column headers");
+  const columnResize = columnHeader.querySelector(".column-resize-handle");
+  columnResize.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+  assert(grid.value().sheets[0].columnWidths[1] === 125, "Keyboard resizing must update the saved column width");
+  const rowResize = rowHeader.querySelector(".row-resize-handle");
+  rowResize.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+  assert(grid.value().sheets[0].rowHeights[2] === 35, "Keyboard resizing must update the saved row height");
+  assert(parseProductivity(JSON.stringify(grid.value()), "spreadsheet").sheets[0].columnWidths[1] === 125, "Worksheet dimensions must survive a Folio JSON save and reopen");
+  grid.selectedColumn = 1; grid.insertColumn();
+  assert(grid.value().sheets[0].columnWidths[2] === 125, "Column widths must move with columns inserted before them");
+  grid.deleteColumn();
+  grid.selectedRow = 2; grid.insertRow();
+  assert(grid.value().sheets[0].rowHeights[3] === 35, "Row heights must move with rows inserted before them");
+  grid.deleteRow();
+  let invalidDimensionsRejected = false;
+  try { validateWorkbook({ ...grid.value(), sheets: [{ ...grid.value().sheets[0], columnWidths: { 1: 20 } }] }); } catch { invalidDimensionsRejected = true; }
+  assert(invalidDimensionsRejected, "Invalid worksheet dimensions must be rejected");
+  const columnMargin = editorRoot.querySelector(".column-margin-handle");
+  assert(columnMargin.closest("th[scope=col][data-column]"), "The column incrementer must remain associated with a valid column header");
+  columnMargin.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+  assert(Math.max(...grid.value().sheets[0].rows.map(row => row.length)) === 9, "Extending the column margin must append a column");
+  grid.model.sheets[0].rows[0][8] = "remove me";
+  columnMargin.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+  assert(Math.max(...grid.value().sheets[0].rows.map(row => row.length)) === 8 && grid.value().sheets[0].rows[0][8] === undefined, "Contracting the column margin must remove its trailing cells");
+  editorRoot.querySelector(".column-margin-handle").click();
+  assert(Math.max(...grid.value().sheets[0].rows.map(row => row.length)) === 9, "Clicking the column margin plus must add a column");
+  grid.resizeMargin("column", -1);
+  const rowsBeforeMarginResize = grid.value().sheets[0].rows.length;
+  const rowMargin = editorRoot.querySelector(".row-margin-handle");
+  const rowEndHeader = rowMargin.closest(".sheet-grid tfoot th[scope=row][data-row]");
+  assert(rowEndHeader, "The row incrementer must be after the last row in a valid row header");
+  assert(getComputedStyle(rowEndHeader).position === "sticky" && getComputedStyle(rowEndHeader).bottom === "0px", "The final row header must stay pinned at the bottom while scrolling");
+  rowMargin.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+  assert(grid.value().sheets[0].rows.length === rowsBeforeMarginResize + 1, "Extending the row margin must append a row");
+  grid.model.sheets[0].rows.at(-1)[0] = "remove me";
+  rowMargin.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+  assert(grid.value().sheets[0].rows.length === rowsBeforeMarginResize, "Contracting the row margin must remove trailing row contents");
+  editorRoot.querySelector(".row-margin-handle").click();
+  assert(grid.value().sheets[0].rows.length === rowsBeforeMarginResize + 1, "Clicking the row margin plus must add a row");
+  grid.resizeMargin("row", -1);
+  editorRoot.querySelector('.sheet-grid thead th[data-column="1"]').click();
+  document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+  assert(!grid.selectionActive && !editorRoot.querySelector(".sheet-grid .range-selected"), "Clicking outside the spreadsheet must clear the active selection");
+  editorRoot.querySelector('[aria-label="A1"]').click();
+  assert(grid.selectionActive, "Clicking a cell must restore spreadsheet selection");
   grid.destroy();
+  editorRoot.remove();
   const slideEditor = new PresentationEditor(editorRoot, deck, () => {}, error => editorErrors.push(error), async () => true);
   const slideTitle = editorRoot.querySelector("label input");
   slideTitle.value = "Edited slide"; slideTitle.dispatchEvent(new Event("input"));

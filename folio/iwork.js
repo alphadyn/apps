@@ -1,7 +1,7 @@
 import { MAX_BYTES, validFontName } from "./client.js";
 import { readArchive } from "./archive.js";
 import { markdownFromHTML, markdownToHTML } from "./document-import.js";
-import { formulaLibrary, validateWorkbook, workbookCalculator } from "./spreadsheet.js?v=6";
+import { formulaLibrary, validateWorkbook, workbookCalculator } from "./spreadsheet.js?v=9";
 import { validatePresentation } from "./presentation.js";
 import { documentModel } from "./document-export.js";
 

@@ -4,8 +4,9 @@ import { pdfFromDefinition } from "./document-export.js";
 
 export const SHEET_IMPORTS = ["xlsx", "xls", "xlsb", "xlsm", "xltx", "ods", "ots", "fods", "csv", "tsv", "dif", "sylk", "slk"];
 export const SHEET_EXPORTS = { xlsx: "XLSX (Excel)", ods: "ODS (OpenDocument)", numbers: "Numbers (values only)", xls: "XLS (values only)", xlsb: "XLSB (values only)", fods: "FODS (flat OpenDocument)", csv: "CSV (current sheet)", tsv: "TSV (current sheet)", dif: "DIF (current sheet)", sylk: "SYLK (current sheet)", html: "HTML (all sheets)", pdf: "PDF (all sheets)", json: "Folio JSON (lossless)" };
-export const SHEET_WARNING = "Imports retain sheet names, cell values, and formulas where supported. Imported styling, merged cells, charts, macros, links, validation, and advanced features are not retained. Font formatting added in Folio is retained in Folio JSON, but other export formats may not preserve it. Formula calculation supports common same-sheet functions only; unsupported formulas show errors. XLS/XLSB exports retain calculated values, not formulas. CSV/TSV/DIF/SYLK export only the selected sheet's values; legacy formats may lose Unicode. Keep your original file.";
+export const SHEET_WARNING = "Imports retain sheet names, cell values, formulas, and row/column dimensions where supported. Imported cell styling, merged cells, charts, macros, links, validation, and advanced features are not retained. Font formatting added in Folio is retained in Folio JSON, but other export formats may not preserve it. Formula calculation supports common same-sheet functions only; unsupported formulas show errors. XLS/XLSB exports retain calculated values, not formulas. CSV/TSV/DIF/SYLK export only the selected sheet's values; legacy formats may lose Unicode. Keep your original file.";
 export const SHEET_LIMITS = { sheets: 20, rows: 2000, columns: 100, cells: 50000 };
+export const SHEET_DIMENSIONS = { column: { property: "columnWidths", min: 48, max: 480, default: 124, limit: SHEET_LIMITS.columns }, row: { property: "rowHeights", min: 24, max: 240, default: 34, limit: SHEET_LIMITS.rows } };
 const scalar = value => value === null || typeof value === "string" || typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value));
 export const SPREADSHEET_FUNCTION_GROUPS = {
   Math: [["SUM", "SUM(A1:A10)"], ["AVERAGE", "AVERAGE(A1:A10)"], ["MIN", "MIN(A1:A10)"], ["MAX", "MAX(A1:A10)"], ["ROUND", "ROUND(A1,2)"], ["ROUNDUP", "ROUNDUP(A1,2)"], ["ROUNDDOWN", "ROUNDDOWN(A1,2)"], ["ABS", "ABS(A1)"], ["INT", "INT(A1)"], ["MOD", "MOD(A1,B1)"], ["POWER", "POWER(A1,2)"], ["SQRT", "SQRT(A1)"], ["CEILING", "CEILING(A1,1)"], ["FLOOR", "FLOOR(A1,1)"], ["VALUE", "VALUE(A1)"]],
@@ -27,6 +28,14 @@ export function validateWorkbook(value) {
     if (!sheet || typeof sheet.name !== "string" || !sheet.name.trim() || sheet.name.length > 31 || /[\\/?*[\]:]/.test(sheet.name) || names.has(sheet.name.toLowerCase())) throw new Error("Sheet names must be unique, 1–31 characters, without \\ / ? * [ ] :.");
     names.add(sheet.name.toLowerCase());
     if (!Array.isArray(sheet.rows) || sheet.rows.length > SHEET_LIMITS.rows) throw new Error("Each sheet is limited to 2,000 rows.");
+    for (const dimension of Object.values(SHEET_DIMENSIONS)) {
+      const sizes = sheet[dimension.property];
+      if (sizes === undefined) continue;
+      if (!sizes || typeof sizes !== "object" || Array.isArray(sizes)) throw new Error("Invalid worksheet dimensions.");
+      for (const [index, size] of Object.entries(sizes)) {
+        if (!/^(0|[1-9]\d*)$/.test(index) || Number(index) >= dimension.limit || !Number.isInteger(size) || size < dimension.min || size > dimension.max) throw new Error("Invalid worksheet dimensions.");
+      }
+    }
     for (const row of sheet.rows) {
       if (!Array.isArray(row) || row.length > SHEET_LIMITS.columns) throw new Error("Each sheet is limited to 100 columns.");
       count += row.length;
@@ -184,7 +193,9 @@ export async function importWorkbook(file) {
       }
       rows.push(cells);
     }
-    workbook.sheets.push({ name, rows });
+    const columnWidths = Object.fromEntries((sheet["!cols"] || []).flatMap((column, index) => Number.isFinite(column?.wpx) ? [[index, Math.max(SHEET_DIMENSIONS.column.min, Math.min(SHEET_DIMENSIONS.column.max, Math.round(column.wpx)))]] : []));
+    const rowHeights = Object.fromEntries((sheet["!rows"] || []).flatMap((row, index) => Number.isFinite(row?.hpx) ? [[index, Math.max(SHEET_DIMENSIONS.row.min, Math.min(SHEET_DIMENSIONS.row.max, Math.round(row.hpx)))]] : []));
+    workbook.sheets.push({ name, rows, ...(Object.keys(columnWidths).length ? { columnWidths } : {}), ...(Object.keys(rowHeights).length ? { rowHeights } : {}) });
   }
   return validateWorkbook(workbook);
 }
@@ -212,6 +223,8 @@ export async function exportWorkbook(workbook, format, activeSheet = 0, title = 
       return value ?? "";
     }));
     output["!ref"] = `A1:${columnName(Math.max(0, ...sheet.rows.map(row => row.length - 1)))}${Math.max(1, sheet.rows.length)}`;
+    if (sheet.columnWidths) output["!cols"] = Array.from({ length: Math.max(1, ...sheet.rows.map(row => row.length)) }, (_, index) => Number.isInteger(sheet.columnWidths[index]) ? { wpx: sheet.columnWidths[index] } : undefined);
+    if (sheet.rowHeights) output["!rows"] = Array.from({ length: Math.max(1, sheet.rows.length) }, (_, index) => Number.isInteger(sheet.rowHeights[index]) ? { hpx: sheet.rowHeights[index] } : undefined);
     api.utils.book_append_sheet(book, output, sheet.name);
     display.push(rows);
   }

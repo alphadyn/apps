@@ -1,4 +1,4 @@
-import { validateWorkbook, SHEET_EXPORTS } from "./spreadsheet.js?v=6";
+import { validateWorkbook, SHEET_EXPORTS } from "./spreadsheet.js?v=9";
 import { validatePresentation, SLIDE_EXPORTS } from "./presentation.js";
 
 export function parseProductivity(content, kind) {

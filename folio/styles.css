@@ -1393,6 +1393,7 @@ dialog .muted {
 .sheet-grid {
   border-collapse: separate;
   border-spacing: 0;
+  table-layout: fixed;
   width: max-content;
   background: white;
   font-variant-numeric: tabular-nums;
@@ -1414,6 +1415,12 @@ dialog .muted {
   position: sticky;
   left: 0;
   z-index: 1;
+  user-select: none;
+}
+
+.sheet-grid th:first-child {
+  width: 56px;
+  min-width: 56px;
 }
 
 .sheet-grid thead th {
@@ -1421,9 +1428,106 @@ dialog .muted {
   z-index: 2;
 }
 
+.sheet-grid thead th:not(:first-child) {
+  left: auto;
+  cursor: pointer;
+}
+
+.sheet-grid thead th:first-child {
+  width: 56px;
+  min-width: 56px;
+}
+
+.sheet-grid .sheet-column-margin {
+  position: relative;
+  width: 16px;
+  min-width: 16px;
+  padding: 0;
+  border-right: 0;
+}
+
+.sheet-grid .sheet-right-margin {
+  width: 16px;
+  min-width: 16px;
+  padding: 0;
+  border-right: 0;
+  background: #f8faf5;
+}
+
+.sheet-column-dock {
+  position: sticky;
+  left: 0;
+  z-index: 5;
+  height: 0;
+  pointer-events: none;
+}
+
+.sheet-column-dock {
+  top: 0;
+  width: 100%;
+}
+
+.sheet-margin-dock-grid {
+  position: absolute;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  pointer-events: none;
+}
+
+.sheet-margin-dock-grid th {
+  box-sizing: border-box;
+  position: relative;
+  min-width: 0;
+  padding: 0;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: #e8eee1;
+}
+
+.sheet-column-dock-grid {
+  top: 0;
+  right: 0;
+  width: 16px;
+  height: 30px;
+}
+
+.sheet-column-dock-grid th {
+  width: 16px;
+  height: 30px;
+}
+
+.sheet-grid tfoot th {
+  position: sticky;
+  bottom: 0;
+  left: 0;
+  z-index: 3;
+  width: 56px;
+  min-width: 56px;
+  height: 18px;
+  padding: 0 22px 0 6px;
+  border-bottom: 0;
+  text-align: left;
+}
+
+.sheet-grid tfoot td {
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: #f8faf5;
+}
+
+.sheet-grid th.range-selected {
+  background: #dce9d2;
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+
 .sheet-grid input {
-  width: 124px;
-  min-height: 34px;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -1433,6 +1537,97 @@ dialog .muted {
 
 .sheet-grid td {
   position: relative;
+  height: inherit;
+}
+
+.sheet-grid tbody th {
+  cursor: pointer;
+}
+
+.sheet-resize-handle {
+  position: absolute;
+  z-index: 4;
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  max-width: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  opacity: 0;
+  touch-action: none;
+}
+
+.column-resize-handle {
+  top: 0;
+  right: -4px;
+  bottom: 0;
+  width: 8px;
+  cursor: col-resize;
+}
+
+.row-resize-handle {
+  right: 0;
+  bottom: -4px;
+  left: 0;
+  height: 8px;
+  cursor: row-resize;
+}
+
+.sheet-resize-handle:hover,
+.sheet-resize-handle:focus-visible {
+  background: var(--green);
+  opacity: .7;
+  outline: 0;
+}
+
+.sheet-margin-handle {
+  position: absolute;
+  z-index: 4;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  max-width: none;
+  padding: 0;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: #f8faf5;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 700;
+  opacity: .7;
+  touch-action: none;
+}
+
+.sheet-margin-handle:hover,
+.sheet-margin-handle:focus-visible,
+.sheet-margin-handle.resizing {
+  border-color: var(--green);
+  background: #e8f0df;
+  opacity: 1;
+  outline: 0;
+}
+
+.column-margin-handle {
+  top: 3px;
+  bottom: auto;
+  right: 3px;
+  left: auto;
+  width: 14px;
+  height: 14px;
+  cursor: col-resize;
+  pointer-events: auto;
+}
+
+.row-margin-handle {
+  top: 1px;
+  right: 3px;
+  width: 14px;
+  height: 14px;
+  cursor: row-resize;
+  pointer-events: auto;
 }
 
 .sheet-grid td.range-selected {

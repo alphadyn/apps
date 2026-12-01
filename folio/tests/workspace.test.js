@@ -396,6 +396,18 @@ export async function runWorkspaceTests() {
   assert(invalidCellBlocked, "An invalid draft cell must block saving/exporting rather than use its previous value");
   cell.value = "9"; cell.dispatchEvent(new Event("input"));
   assert(grid.value().sheets[0].rows[0][0] === 9, "Correcting a cell must update the workbook");
+  grid.selectedRow = 0; grid.selectedColumn = 0;
+  grid.insertRow();
+  assert(grid.value().sheets[0].rows[0].every(value => value === null), "Insert row must add a blank row at the selected position");
+  grid.selectedRow = 0; grid.selectedColumn = 0;
+  grid.insertColumn();
+  assert(grid.value().sheets[0].rows[0].length === 9, "Insert column must add a column at the selected position");
+  grid.deleteColumn();
+  assert(grid.value().sheets[0].rows[0].length === 8, "Delete column must remove the selected column");
+  grid.duplicateRow();
+  assert(grid.value().sheets[0].rows.length === 22 && grid.value().sheets[0].rows[1].every(value => value === null), "Duplicate row must add a copy after the selected row");
+  grid.clearSelected();
+  assert(grid.value().sheets[0].rows[0][0] === null, "Clear cell must clear the selected cell");
   grid.destroy();
   const slideEditor = new PresentationEditor(editorRoot, deck, () => {}, error => editorErrors.push(error), async () => true);
   const slideTitle = editorRoot.querySelector("label input");

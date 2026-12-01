@@ -33,6 +33,8 @@ export class SpreadsheetEditor {
     this.invalid = new Map();
     this.sheet = 0;
     this.page = 0;
+    this.selectedRow = 0;
+    this.selectedColumn = 0;
     this.render();
   }
   value() {
@@ -43,9 +45,85 @@ export class SpreadsheetEditor {
     if (this.invalid.size) { this.error(new Error("Correct the invalid cell input before changing the sheet structure.")); return; }
     const previous = structuredClone(this.model);
     const previousSheet = this.sheet, previousPage = this.page;
-    try { callback(); validateWorkbook(this.model); this.changed(); }
+    try { callback(); validateWorkbook(this.model); this.invalid.clear(); this.changed(); }
     catch (error) { this.model = previous; this.sheet = previousSheet; this.page = previousPage; this.error(error); }
     this.render();
+  }
+  insertRow(index = this.selectedRow) {
+    this.perform(() => {
+      const sheet = this.model.sheets[this.sheet], columns = Math.max(1, ...sheet.rows.map(row => row.length));
+      if (sheet.rows.length >= SHEET_LIMITS.rows) throw new Error("Each sheet is limited to 2,000 rows.");
+      const rowIndex = Math.max(0, Math.min(index, sheet.rows.length));
+      sheet.rows.splice(rowIndex, 0, Array(columns).fill(null));
+      this.selectedRow = rowIndex;
+      this.page = Math.floor(rowIndex / 30);
+    });
+  }
+  deleteRow() {
+    this.perform(() => {
+      const sheet = this.model.sheets[this.sheet];
+      if (sheet.rows.length <= 1) throw new Error("Keep at least one row.");
+      sheet.rows.splice(Math.min(this.selectedRow, sheet.rows.length - 1), 1);
+      this.selectedRow = Math.max(0, this.selectedRow - (this.selectedRow >= sheet.rows.length ? 1 : 0));
+      this.page = Math.floor(this.selectedRow / 30);
+    });
+  }
+  insertColumn() {
+    this.perform(() => {
+      const sheet = this.model.sheets[this.sheet], columns = Math.max(1, ...sheet.rows.map(row => row.length));
+      if (columns >= SHEET_LIMITS.columns) throw new Error("Each sheet is limited to 100 columns.");
+      if (!sheet.rows.length) sheet.rows.push([]);
+      sheet.rows.forEach(row => { while (row.length < columns) row.push(null); row.splice(Math.min(this.selectedColumn, row.length), 0, null); });
+    });
+  }
+  deleteColumn() {
+    this.perform(() => {
+      const sheet = this.model.sheets[this.sheet], columns = Math.max(1, ...sheet.rows.map(row => row.length));
+      if (columns <= 1) throw new Error("Keep at least one column.");
+      sheet.rows.forEach(row => row.splice(Math.min(this.selectedColumn, columns - 1), 1));
+      this.selectedColumn = Math.min(this.selectedColumn, columns - 2);
+    });
+  }
+  duplicateRow() {
+    this.perform(() => {
+      const sheet = this.model.sheets[this.sheet];
+      if (sheet.rows.length >= SHEET_LIMITS.rows) throw new Error("Each sheet is limited to 2,000 rows.");
+      const index = Math.min(this.selectedRow, sheet.rows.length - 1);
+      sheet.rows.splice(index + 1, 0, structuredClone(sheet.rows[index]));
+      this.selectedRow = index + 1; this.page = Math.floor(this.selectedRow / 30);
+    });
+  }
+  duplicateColumn() {
+    this.perform(() => {
+      const sheet = this.model.sheets[this.sheet], columns = Math.max(1, ...sheet.rows.map(row => row.length));
+      if (columns >= SHEET_LIMITS.columns) throw new Error("Each sheet is limited to 100 columns.");
+      sheet.rows.forEach(row => { while (row.length < columns) row.push(null); row.splice(Math.min(this.selectedColumn + 1, row.length), 0, structuredClone(row[Math.min(this.selectedColumn, row.length - 1)])); });
+    });
+  }
+  clearSelected() {
+    this.perform(() => {
+      const sheet = this.model.sheets[this.sheet];
+      if (sheet.rows[this.selectedRow]) sheet.rows[this.selectedRow][this.selectedColumn] = null;
+    });
+  }
+  moveRow(direction) {
+    this.perform(() => {
+      const sheet = this.model.sheets[this.sheet];
+      const to = this.selectedRow + direction;
+      if (to < 0 || to >= sheet.rows.length) throw new Error(direction < 0 ? "This row is already first." : "This row is already last.");
+      [sheet.rows[this.selectedRow], sheet.rows[to]] = [sheet.rows[to], sheet.rows[this.selectedRow]];
+      this.selectedRow = to; this.page = Math.floor(to / 30);
+    });
+  }
+  moveColumn(direction) {
+    this.perform(() => {
+      const sheet = this.model.sheets[this.sheet];
+      const columns = Math.max(1, ...sheet.rows.map(row => row.length));
+      const to = this.selectedColumn + direction;
+      if (to < 0 || to >= columns) throw new Error(direction < 0 ? "This column is already first." : "This column is already last.");
+      sheet.rows.forEach(row => { while (row.length < columns) row.push(null); [row[this.selectedColumn], row[to]] = [row[to], row[this.selectedColumn]]; });
+      this.selectedColumn = to;
+    });
   }
   render() {
     const sheet = this.model.sheets[this.sheet];
@@ -72,8 +150,19 @@ export class SpreadsheetEditor {
         if (!await this.confirm("Delete this worksheet?", "All cells in this worksheet will be removed. The shared copy is unchanged until you save.")) return;
         this.perform(() => { this.model.sheets.splice(this.sheet, 1); this.sheet = Math.max(0, this.sheet - 1); this.page = 0; });
       }),
-      action("+ Row", () => this.perform(() => { sheet.rows.push(Array(columns).fill(null)); this.page = Math.floor((sheet.rows.length - 1) / 30); })),
-      action("+ Column", () => this.perform(() => { if (!sheet.rows.length) sheet.rows.push([]); sheet.rows.forEach(row => { while (row.length < columns) row.push(null); row.push(null); }); })),
+      action("+ Row", () => this.perform(() => { const rowIndex = sheet.rows.length; if (rowIndex >= SHEET_LIMITS.rows) throw new Error("Each sheet is limited to 2,000 rows."); sheet.rows.push(Array(columns).fill(null)); this.selectedRow = rowIndex; this.page = Math.floor(rowIndex / 30); })),
+      action("Insert row", () => this.insertRow()),
+      action("Delete row", () => this.deleteRow()),
+      action("Duplicate row", () => this.duplicateRow()),
+      action("+ Column", () => this.perform(() => { if (columns >= SHEET_LIMITS.columns) throw new Error("Each sheet is limited to 100 columns."); if (!sheet.rows.length) sheet.rows.push([]); sheet.rows.forEach(row => { while (row.length < columns) row.push(null); row.push(null); }); this.selectedColumn = columns; })),
+      action("Insert column", () => this.insertColumn()),
+      action("Delete column", () => this.deleteColumn()),
+      action("Duplicate column", () => this.duplicateColumn()),
+      action("Move row up", () => this.moveRow(-1)),
+      action("Move row down", () => this.moveRow(1)),
+      action("Move column left", () => this.moveColumn(-1)),
+      action("Move column right", () => this.moveColumn(1)),
+      action("Clear cell", () => this.clearSelected()),
     );
     const result = node("output", "Select a cell to inspect its calculated value.", "cell-result");
     result.setAttribute("aria-live", "polite");
@@ -94,6 +183,7 @@ export class SpreadsheetEditor {
         if (this.invalid.has(key)) { input.value = this.invalid.get(key); input.setAttribute("aria-invalid", "true"); }
         input.setAttribute("aria-label", `${columnName(c)}${r + 1}`);
         input.spellcheck = false;
+        input.addEventListener("focus", () => { this.selectedRow = r; this.selectedColumn = c; });
         input.addEventListener("focus", () => {
           input.value = this.invalid.has(key) ? this.invalid.get(key) : cellInput(sheet.rows[r]?.[c] ?? null);
           const current = calculate(r, c);

@@ -24,7 +24,7 @@ create table if not exists public.folio_entries (
   id uuid primary key default gen_random_uuid(),
   space_id uuid not null references public.folio_spaces(id) on delete cascade,
   parent_id uuid,
-  kind text not null check (kind in ('folder', 'document', 'spreadsheet', 'presentation', 'text', 'image', 'svg', 'pdf')),
+  kind text not null check (kind in ('folder', 'document', 'spreadsheet', 'presentation', 'text', 'image', 'svg', 'pdf', 'iwork')),
   title text not null check (length(btrim(title)) between 1 and 160),
   content text not null default '' check (octet_length(content) <= 7340032),
   description text not null default '' check (length(description) <= 2000),
@@ -38,7 +38,7 @@ create table if not exists public.folio_entries (
 );
 alter table public.folio_entries drop constraint if exists folio_entries_kind_check;
 alter table public.folio_entries add constraint folio_entries_kind_check
-  check (kind in ('folder', 'document', 'spreadsheet', 'presentation', 'text', 'image', 'svg', 'pdf'));
+  check (kind in ('folder', 'document', 'spreadsheet', 'presentation', 'text', 'image', 'svg', 'pdf', 'iwork'));
 
 create index if not exists folio_members_user_idx on public.folio_members(user_id);
 create index if not exists folio_invites_email_idx on public.folio_invites(email);

@@ -16,6 +16,7 @@ import { newPresentation, validatePresentation, exportPresentation, importPresen
 import { parseProductivity, productivityFilename, importProductivityHTML } from "../productivity.js";
 import { SpreadsheetEditor, PresentationEditor } from "../productivity-editors.js";
 import { readArchive, parseXML } from "../archive.js";
+import { convertIwork, exportIwork, iworkBlob, iworkExtension, readIwork } from "../iwork.js";
 
 const assert = (condition, message) => {
   if (!condition) throw new Error(message);
@@ -69,6 +70,56 @@ export async function runWorkspaceTests() {
   assert(converted.textContent.includes("Café") && converted.textContent.includes("Next\u00a0\u00a0line"), "ODT Unicode or spaces lost");
   assert(!converted.querySelector("p p"), "ODT export created nested paragraphs");
   const { unzipSync, zipSync, strFromU8, strToU8 } = await import("https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js");
+  const appleBytes = zipSync({ "Index/Document.iwa": strToU8("test content") });
+  for (const extension of ["pages", "numbers", "key"]) {
+    const stored = await readIwork(new File([appleBytes], `Test.${extension}`), extension);
+    const restored = new Uint8Array(await iworkBlob(stored).arrayBuffer());
+    assert(iworkExtension(stored) === extension && restored.length === appleBytes.length && restored.every((byte, index) => byte === appleBytes[index]), `Apple ${extension} original bytes were not preserved`);
+  }
+  let badApple = false;
+  try { await readIwork(new File(["not a package"], "bad.pages"), "pages"); } catch { badApple = true; }
+  assert(badApple, "Invalid Apple package was accepted");
+  const appleCases = [
+    { kind: "document", extension: "pages", format: "odt", value: "<h1>Apple proof</h1><p>Unicode café <b>bold</b></p>" },
+    { kind: "spreadsheet", extension: "numbers", format: "ods", value: { version: 1, kind: "spreadsheet", sheets: [{ name: "First", rows: [[3, { formula: "A1*2" }], ["hello", true]] }, { name: "Second", rows: [["separate"]] }] } },
+    { kind: "presentation", extension: "key", format: "odp", value: { version: 1, kind: "presentation", theme: "sage", slides: [{ title: "First", body: "Slide body", notes: "Presenter note" }, { title: "Second", body: "More", notes: "" }] } }
+  ];
+  for (const test of appleCases) {
+    const native = await exportIwork(test.kind, test.value);
+    const stored = await readIwork(new File([native], `Proof.${test.extension}`), test.extension);
+    const converted = await convertIwork(stored);
+    assert(converted.kind === test.kind, `Apple ${test.extension} conversion kind mismatch`);
+    if (test.kind === "document") {
+      const open = await exportDocument(converted.content, "Proof", test.format);
+      const roundTrip = await importDocument(new File([open], "Proof.odt"));
+      assert(roundTrip.content.includes("Apple proof") && roundTrip.content.includes("bold"), "Pages to ODT lost basic text");
+    } else if (test.kind === "spreadsheet") {
+      const model = JSON.parse(converted.content);
+      assert(model.sheets[0].rows[0][1] === 6 && model.sheets[1].rows[0][0] === "separate", "Numbers values or sheets lost");
+      const open = await exportWorkbook(model, test.format);
+      const roundTrip = await importWorkbook(new File([open], "Proof.ods"));
+      assert(roundTrip.sheets[0].rows[0][1] === 6 && roundTrip.sheets[1].rows[0][0] === "separate", "Numbers to ODS lost values");
+    } else {
+      const model = JSON.parse(converted.content);
+      const open = await exportPresentation(model, test.format);
+      const roundTrip = await importPresentation(new File([open], "Proof.odp"));
+      assert(roundTrip.slides[0].notes === "Presenter note" && roundTrip.slides[1].title === "Second", "Keynote to ODP lost slides or notes");
+    }
+  }
+  let formulaRejected = false;
+  try { await exportIwork("spreadsheet", { version: 1, kind: "spreadsheet", sheets: [{ name: "Errors", rows: [[{ formula: "UNKNOWN(1)" }]] }] }); } catch { formulaRejected = true; }
+  assert(formulaRejected, "Numbers export must reject formula errors");
+  const appleLibrary = await import("https://cdn.jsdelivr.net/npm/cupertino-files@0.7.0/dist/index.js");
+  const multiTable = appleLibrary.NumbersDocument.blank();
+  multiTable.tables()[0].setCell(0, 0, "First table");
+  multiTable.addTable(multiTable.sheets()[0].id, { name: "Second" }).setCell(0, 0, "Second table");
+  const multiStored = await readIwork(new File([multiTable.save()], "multi.numbers"), "numbers");
+  const multiConverted = JSON.parse((await convertIwork(multiStored)).content);
+  assert(multiConverted.sheets.length === 2 && multiConverted.sheets[0].rows[0][0] === "First table" && multiConverted.sheets[1].rows[0][0] === "Second table", "Numbers tables must become separate worksheets");
+  const bomb = zipSync({ "Index/Document.iwa": new Uint8Array([0, 5, 0, 0, 0xff, 0xff, 0xff, 0xff, 0x0f]) });
+  let bombRejected = false;
+  try { await convertIwork(await readIwork(new File([bomb], "bomb.pages"), "pages")); } catch { bombRejected = true; }
+  assert(bombRejected, "Oversized IWA expansion must be rejected");
   const exportHTML = '<h1>Export &amp; proof</h1><p>Café <b>bold <i>nested</i></b> <u>underlined</u> <s>removed</s><br>Second\tline {safe}\\</p><ol><li>First<ul><li>Nested bullet</li></ul></li><li>Second</li></ol><p>日本語 😀</p>';
   const model = documentModel(exportHTML);
   assert(model[0].heading === 1 && model[2].ordered && model[2].items[0][1].type === "list", "Shared export model lost document structure");

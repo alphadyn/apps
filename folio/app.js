@@ -17,6 +17,7 @@ import { newWorkbook, importWorkbook, exportWorkbook, formulaLibrary, SHEET_IMPO
 import { newPresentation, importPresentation, exportPresentation, SLIDE_IMPORTS, SLIDE_EXPORTS, SLIDE_WARNING } from "./presentation.js";
 import { parseProductivity, productivityFilename, importProductivityHTML } from "./productivity.js";
 import { SpreadsheetEditor, PresentationEditor } from "./productivity-editors.js";
+import { IWORK_TYPES, convertIwork, exportIwork, iworkBlob, iworkExtension, readIwork } from "./iwork.js";
 
 const $ = id => document.getElementById(id);
 const client = new Client();
@@ -54,7 +55,7 @@ let flipped = false;
 let brightness = 100;
 let productivityEditor = null;
 let editorSelection = null;
-const documentFormats = { html: "HTML", docx: "DOCX (Word)", odt: "ODF Text (.odt)", fodt: "FODT (flat OpenDocument)", pdf: "PDF", rtf: "RTF (legacy Word)", md: "Markdown", txt: "Plain text" };
+const documentFormats = { html: "HTML", docx: "DOCX (Word)", odt: "ODF Text (.odt)", fodt: "FODT (flat OpenDocument)", pages: "Pages (basic conversion)", pdf: "PDF", rtf: "RTF (legacy Word)", md: "Markdown", txt: "Plain text" };
 
 function notify(message, error = false) {
   clearTimeout(toastTimer);
@@ -174,7 +175,7 @@ function render() {
   const query = $("search").value.trim().toLowerCase();
   const status = $("statusFilter").value;
   let entries = state.entries.filter(entry => {
-    if (state.section === "documents" && !["text", "document", "spreadsheet", "presentation", "pdf"].includes(entry.kind)) return false;
+    if (state.section === "documents" && !["text", "document", "spreadsheet", "presentation", "pdf", "iwork"].includes(entry.kind)) return false;
     if (state.section === "images" && !["image", "svg"].includes(entry.kind)) return false;
     if (state.section === "cms" && entry.kind === "folder") return false;
     if (state.section === "desktop" && !query && entry.parent_id !== state.folder) return false;
@@ -219,9 +220,9 @@ function card(entry) {
     } catch (error) {
       preview.textContent = error.message;
     }
-  } else if (entry.kind === "pdf") {
+  } else if (["pdf", "iwork"].includes(entry.kind)) {
     const paper = element("div", "preview-paper");
-    paper.append(element("strong", "", "PDF"), element("i"), element("i"), element("i"));
+    paper.append(element("strong", "", entry.kind === "pdf" ? "PDF" : "Apple iWork"), element("i"), element("i"), element("i"));
     preview.append(paper);
   } else if (["spreadsheet", "presentation"].includes(entry.kind)) {
     const paper = element("div", `preview-paper ${entry.kind}-paper`);
@@ -240,6 +241,7 @@ function card(entry) {
     spreadsheet: "▦",
     presentation: "▣",
     pdf: "▤",
+    iwork: "▤",
     text: "≡",
     image: "▧",
     svg: "◇"
@@ -375,6 +377,7 @@ async function openEditor(entry) {
   $("pdfStage").hidden = entry.kind !== "pdf";
   $("spreadsheetEditor").hidden = entry.kind !== "spreadsheet";
   $("presentationEditor").hidden = entry.kind !== "presentation";
+  $("iworkStage").hidden = entry.kind !== "iwork";
   if (entry.kind === "spreadsheet") productivityEditor = new SpreadsheetEditor($("spreadsheetEditor"), model, formulaAPI, markDirty, report, confirmAction);
   if (entry.kind === "presentation") productivityEditor = new PresentationEditor($("presentationEditor"), model, markDirty, report, confirmAction);
   $("richEditor").innerHTML = entry.kind === "document" ? sanitizeHTML(entry.content) : "";
@@ -385,7 +388,7 @@ async function openEditor(entry) {
   if (["image", "svg"].includes(entry.kind)) $("imagePreview").src = imageURL(entry);
   $("imagePreview").style.transform = "";
   $("imagePreview").style.filter = "";
-  $("editorFootnote").textContent = entry.kind === "pdf" ? "PDF preview is read-only. Save updates the title, description, and publishing status without changing the original PDF." : entry.kind === "folder" ? "Edit folder details in the panel. Only empty folders can be deleted." : entry.kind === "svg" ? "Edit SVG source above the preview. Preview updates when the SVG is valid." : "All changes stay in this editor until you save. Ctrl / ⌘ + S";
+  $("editorFootnote").textContent = entry.kind === "iwork" ? "Export the original file to edit it in an Apple app." : entry.kind === "pdf" ? "PDF preview is read-only. Save updates the title, description, and publishing status without changing the original PDF." : entry.kind === "folder" ? "Edit folder details in the panel. Only empty folders can be deleted." : entry.kind === "svg" ? "Edit SVG source above the preview. Preview updates when the SVG is valid." : "All changes stay in this editor until you save. Ctrl / ⌘ + S";
   $("conflict").hidden = true;
   if (!$("editorDialog").open) $("editorDialog").showModal();
 }
@@ -425,8 +428,9 @@ async function editorPatch() {
   const title = $("entryTitle").value.trim();
   if (!title) throw new Error("Give this item a title before saving.");
   const kind = state.editor.kind;
-  const content = ["spreadsheet", "presentation"].includes(kind) ? JSON.stringify(productivityEditor.value()) : kind === "pdf" ? state.editor.content : kind === "folder" ? "" : kind === "document" ? sanitizeHTML($("richEditor").innerHTML) : kind === "image" ? await rasterContent() : $("textEditor").value;
+  const content = ["spreadsheet", "presentation"].includes(kind) ? JSON.stringify(productivityEditor.value()) : ["pdf", "iwork"].includes(kind) ? state.editor.content : kind === "folder" ? "" : kind === "document" ? sanitizeHTML($("richEditor").innerHTML) : kind === "image" ? await rasterContent() : $("textEditor").value;
   if (kind === "pdf") pdfBlob(content);
+  if (kind === "iwork") iworkBlob(content);
   if (kind === "svg") svgURL(content);
   validateSize(content);
   return {
@@ -473,14 +477,26 @@ async function exportEntry() {
   const kind = state.editor.kind;
   if (kind === "pdf") {
     downloadBlob(pdfBlob(patch.content), `${safeName.replace(/\.pdf$/i, "")}.pdf`);
+  } else if (kind === "iwork") {
+    const extension = iworkExtension(patch.content);
+    downloadBlob(iworkBlob(patch.content), `${safeName.replace(/\.(?:pages|numbers|key)$/i, "")}.${extension}`);
   } else if (kind === "image") {
     const blob = await (await fetch(patch.content)).blob();
     downloadBlob(blob, `${safeName.replace(/\.(png|jpe?g)$/i, "")}.${blob.type === "image/jpeg" ? "jpg" : "png"}`);
   } else if (kind === "document") {
     const format = $("exportFormat").value;
-    downloadBlob(await exportDocument(patch.content, patch.title, format), documentFilename(patch.title, format));
+    if (format === "pages") {
+      if (!await confirmAction("Export to Pages?", "This creates a new basic document. Layout, typefaces, sizes, underline, strikethrough, images, and other formatting may be lost. Keep the original.")) return;
+      downloadBlob(await exportDocument(patch.content, patch.title, format), documentFilename(patch.title, format));
+    } else downloadBlob(await exportDocument(patch.content, patch.title, format), documentFilename(patch.title, format));
   } else if (["spreadsheet", "presentation"].includes(kind)) {
     const format = $("exportFormat").value;
+    if (["numbers", "key"].includes(format)) {
+      if (!await confirmAction("Export to Apple format?", kind === "spreadsheet" ? "This creates a new basic Numbers file. Formulas become calculated values; formatting and other features are not retained. Formula errors block export. Keep the original." : "This creates a new basic Keynote deck with titles, body text and notes. The original theme, layout and other features are not retained. Keep the original.")) return;
+      const model = parseProductivity(patch.content, kind);
+      downloadBlob(await exportIwork(kind, model), productivityFilename(patch.title, format, kind));
+      return;
+    }
     if (kind === "presentation" && ["md", "txt"].includes(format) && !await confirmAction("Export a text outline?", "This format does not preserve themes or speaker notes. Use PPTX, ODP, or Folio JSON to keep speaker notes.")) return;
     if (kind === "spreadsheet" && ["xls", "xlsb", "csv", "tsv", "dif", "sylk"].includes(format) && !await confirmAction("Export calculated values?", `${["csv", "tsv", "dif", "sylk"].includes(format) ? "Only the selected worksheet will be exported. " : ""}Formulas become calculated values or visible calculation errors, not editable formulas. Use XLSX, ODS, FODS, or Folio JSON to preserve formulas. Legacy DIF/SYLK may not preserve every character.`)) return;
     const model = parseProductivity(patch.content, kind);
@@ -494,7 +510,9 @@ async function importFile(file) {
   if (file.size > MAX_BYTES) throw new Error(`${file.name}: uploads must be smaller than 5 MB.`);
   const extension = file.name.split(".").pop().toLowerCase();
   let kind, content;
-  if (extension === "json") {
+  if (Object.hasOwn(IWORK_TYPES, extension)) {
+    kind = "iwork"; content = await readIwork(file, extension);
+  } else if (extension === "json") {
     const value = parseProductivity(await file.text());
     kind = value.kind; content = JSON.stringify(value);
   } else if (SHEET_IMPORTS.includes(extension)) {
@@ -546,7 +564,7 @@ async function importFile(file) {
     kind = extension === "svg" ? "svg" : "text";
     if (kind === "svg") svgURL(content);
     if (kind === "document") content = sanitizeHTML(content);
-  } else throw new Error(`${file.name}: unsupported format. See the format guide for supported browser imports. Legacy DOC, PPT, encrypted office files, and Apple iWork formats are not supported.`);
+  } else throw new Error(`${file.name}: unsupported format. See the format guide for supported browser imports. Legacy DOC and PPT and encrypted office conversions are not supported.`);
   await createEntry({
     title: file.name,
     kind,
@@ -760,6 +778,14 @@ document.querySelectorAll("dialog:not(#confirmDialog)").forEach(dialog => dialog
 }));
 $("save").addEventListener("click", () => run(save));
 $("download").addEventListener("click", () => run(exportEntry));
+$("convertIwork").addEventListener("click", () => run(async () => {
+  if (!await confirmAction("Convert an editable copy?", "This conversion is lossy. Pages preserves basic text; Numbers imports cached cell values, not formulas, and converts each table to a separate worksheet; Keynote imports slide titles, body text, and notes. Layout, images, charts, styling, and other features may be omitted. The original remains unchanged.")) return;
+  const converted = await convertIwork(state.editor.content);
+  const base = state.editor.title.replace(/\.(?:pages|numbers|key)$/i, "");
+  const suffix = { document: "document", spreadsheet: "spreadsheet", presentation: "presentation" }[converted.kind];
+  await createEntry({ title: `${base.slice(0, 130)} (${suffix} copy)`, kind: converted.kind, content: converted.content, description: "Converted from an Apple file; review for missing content.", status: "draft" });
+  notify("Editable copy created. Review it for missing content before exporting.");
+}));
 ["entryTitle", "entryDescription", "entryStatus", "richEditor", "textEditor"].forEach(id => $(id).addEventListener("input", () => {
   markDirty();
   if (id === "entryTitle") $("editorHeading").textContent = $("entryTitle").value || "Untitled";

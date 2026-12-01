@@ -14,6 +14,7 @@ A collaborative content desktop for invitation-only teams. Folio is an independe
 - Build presentations in a dedicated slide editor with titles, body text, speaker notes, three themes, slide ordering, duplication, and a responsive preview.
 - Convert documents, spreadsheets, and presentations entirely in the browser. Choose an export format for the current editor; review the [compatibility matrix](#format-compatibility) before converting. Imports require confirmation when conversion is lossy; keep original files.
 - Upload PDFs, preview their pages with Previous/Next controls, and download the original file. PDFs appear in Documents, Desktop, folders, and the Content manager; edit their title, description, and publishing status without altering the PDF bytes. Editing existing PDF text/images, annotations, and saving viewer form changes are not supported. If previewing is unavailable on your browser/device, use **Open the original in a new tab** or **Export**. Password-protected or malformed files may require a desktop PDF reader; upload validation checks the PDF signature, not every internal object.
+- Upload ZIP-packaged Apple Pages (`.pages`), Numbers (`.numbers`), and Keynote (`.key`) files and export the original bytes. Use **Convert to editable copy** to create a separate, simplified Folio item; export that item to OpenDocument or another supported format. Native content preview and editing remain unavailable.
 - Upload PNG/JPEG images; rotate, flip, adjust brightness, and export edited images. Raster editing is limited to 24 megapixels.
 - Create, preview, and edit SVG designs as source. SVGs are rendered only as images, never inserted into the page DOM.
 - Manage Draft, In review, and Published states with descriptions in **Content manager**. These are editorial states, not public access grants or a public website publishing system.
@@ -37,7 +38,7 @@ The header brand returns to Folio's entry URL. Leaving with unsaved edits trigge
 
 Content is stored in the `folio_entries` Postgres table, including images and PDFs as data URLs. Uploads are limited to 5 MB per file; this simple architecture suits small editorial teams, not large asset libraries. Database constraints also cap stored content. No Storage bucket or external document service is needed. PDF previews render locally using Mozilla's Apache-2.0-licensed PDF.js (`pdfjs-dist` 6.5.438), loaded on demand from jsDelivr with its worker/font resources. Internet access to that CDN is needed for previews; documents themselves are never sent there. A page is rendered at a time with a four-megapixel canvas limit. Temporary local Blob URLs and PDF worker resources are released when switching items, closing the editor, or logging out.
 
-**Existing installations:** rerun [supabase-schema.sql](supabase-schema.sql) before creating/importing spreadsheets or presentations (or PDFs on older installs). It adds `spreadsheet` and `presentation` to the allowed kinds without changing existing records, membership, or revisions. Spreadsheet and slide models are versioned JSON stored in the same table and use the same membership, revision checks, folders, and CMS workflow as documents.
+**Existing installations:** rerun [supabase-schema.sql](supabase-schema.sql) before uploading Apple files or creating/importing spreadsheets or presentations (or PDFs on older installs). It adds the `iwork`, `spreadsheet`, and `presentation` kinds without changing existing records, membership, or revisions. Spreadsheet and slide models are versioned JSON stored in the same table and use the same membership, revision checks, folders, and CMS workflow as documents.
 
 ## Format compatibility
 
@@ -45,14 +46,21 @@ These are **basic browser conversions**, not a full Microsoft Office/LibreOffice
 
 | Editor | Imports | Exports |
 | --- | --- | --- |
-| Document | DOCX, DOTX, ODT, OTT, FODT, RTF, MD, MARKDOWN, HTML, HTM | DOCX, ODT, FODT, RTF, MD, HTML, TXT, PDF |
+| Document | DOCX, DOTX, ODT, OTT, FODT, RTF, MD, MARKDOWN, HTML, HTM | DOCX, ODT, FODT, PAGES, RTF, MD, HTML, TXT, PDF |
 | Plain text | TXT; existing Markdown source entries remain text | Original text with its filename |
-| Spreadsheet | XLSX, XLS, XLSB, XLSM, XLTX, ODS, OTS, FODS, CSV, TSV, DIF, SYLK/SLK | XLSX, ODS, FODS, XLS, XLSB, CSV, TSV, DIF, SYLK, HTML, PDF, Folio JSON |
-| Presentation | PPTX, PPSX, POTX, ODP, OTP, FODP, Folio `.slides.md` outlines | PPTX, ODP, FODP, PDF, HTML, `.slides.md`, TXT, Folio JSON |
+| Spreadsheet | XLSX, XLS, XLSB, XLSM, XLTX, ODS, OTS, FODS, CSV, TSV, DIF, SYLK/SLK | XLSX, ODS, FODS, NUMBERS, XLS, XLSB, CSV, TSV, DIF, SYLK, HTML, PDF, Folio JSON |
+| Presentation | PPTX, PPSX, POTX, ODP, OTP, FODP, Folio `.slides.md` outlines | PPTX, ODP, FODP, KEY, PDF, HTML, `.slides.md`, TXT, Folio JSON |
 | Native backups | Folio workbook/presentation `.folio.json` and Folio-generated HTML with embedded editable backup data | JSON and HTML preserve the complete Folio model, not omitted original office features |
+| Apple iWork files | ZIP-packaged PAGES, NUMBERS, KEY | Original bytes, or convert an editable copy for export to open formats |
 | PDF/image/design | PDF, PNG, JPG/JPEG, SVG | Original PDF; edited PNG/JPEG; SVG source |
 
-Encrypted/password-protected office documents, legacy binary Word DOC/PowerPoint PPT, Apple Pages/Numbers/Keynote, embedded objects/macros, and full-fidelity office round trips are not supported. Files with misleading extensions or malformed data may be rejected by the relevant parser. No macros or imported formulas execute as JavaScript.
+Encrypted/password-protected office conversions, legacy binary Word DOC/PowerPoint PPT, embedded objects/macros, and full-fidelity office conversions are not supported. Apple files are stored without parsing their contents; ZIP preflight checks package limits, not whether the file opens in an Apple app. Apple directory-based bundles must first be saved as a single file; package uploads are limited to 5 MB. Files with misleading extensions or malformed data may be rejected by the relevant parser. No macros or imported formulas execute as JavaScript.
+
+### Apple conversions
+
+Open an uploaded Apple file and select **Convert to editable copy**. This creates a separate Folio item without changing the original. Open the copy and choose ODT, ODS, or ODP (or another supported export). Conversely, open an editable document, spreadsheet, or presentation and choose Pages, Numbers, or Keynote in **Export format**. The resulting Apple file is a new basic document, not the original. Review every conversion and retain the original.
+
+Pages conversion uses Markdown: basic text, headings and some emphasis survive, while layout, images, typefaces, sizes, underline and other formatting may be lost. Numbers conversion puts each table in a separate worksheet, up to 20 worksheets, 10,000 cells, 2,000 rows and 100 columns per table; sheets without tables are rejected. Formula results become values, dates become ISO text, durations become seconds, and formulas, styles and charts are lost. Formula errors block Numbers export. Keynote conversion retains title, body and notes for each slide, not other text boxes, layouts, images, animations or themes. Folio's editor limits also apply. Modern Snappy-compressed iWork packages are supported; legacy, encrypted, unsupported-compression and malformed files are rejected. Conversion uses `cupertino-files` 0.7.0 (MIT), loaded from jsDelivr; file contents remain in the browser. The converter uses archive and IWA expansion limits but cannot guarantee visual fidelity or recognize every feature.
 
 ### Spreadsheet limits and conversions
 

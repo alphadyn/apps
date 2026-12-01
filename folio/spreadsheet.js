@@ -3,7 +3,7 @@ import { readArchive, parseXML } from "./archive.js";
 import { pdfFromDefinition } from "./document-export.js";
 
 export const SHEET_IMPORTS = ["xlsx", "xls", "xlsb", "xlsm", "xltx", "ods", "ots", "fods", "csv", "tsv", "dif", "sylk", "slk"];
-export const SHEET_EXPORTS = { xlsx: "XLSX (Excel)", ods: "ODS (OpenDocument)", xls: "XLS (values only)", xlsb: "XLSB (values only)", fods: "FODS (flat OpenDocument)", csv: "CSV (current sheet)", tsv: "TSV (current sheet)", dif: "DIF (current sheet)", sylk: "SYLK (current sheet)", html: "HTML (all sheets)", pdf: "PDF (all sheets)", json: "Folio JSON (lossless)" };
+export const SHEET_EXPORTS = { xlsx: "XLSX (Excel)", ods: "ODS (OpenDocument)", numbers: "Numbers (values only)", xls: "XLS (values only)", xlsb: "XLSB (values only)", fods: "FODS (flat OpenDocument)", csv: "CSV (current sheet)", tsv: "TSV (current sheet)", dif: "DIF (current sheet)", sylk: "SYLK (current sheet)", html: "HTML (all sheets)", pdf: "PDF (all sheets)", json: "Folio JSON (lossless)" };
 export const SHEET_WARNING = "Imports retain sheet names, cell values, and formulas where supported. Styling, merged cells, charts, macros, links, validation, and advanced features are not retained. Formula calculation supports common same-sheet functions only; unsupported formulas show errors. XLS/XLSB exports retain calculated values, not formulas. CSV/TSV/DIF/SYLK export only the selected sheet's values; legacy formats may lose Unicode. Keep your original file.";
 export const SHEET_LIMITS = { sheets: 20, rows: 2000, columns: 100, cells: 50000 };
 const scalar = value => value === null || typeof value === "string" || typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value));
@@ -147,6 +147,7 @@ export async function importWorkbook(file) {
 export async function exportWorkbook(workbook, format, activeSheet = 0, title = "Workbook") {
   validateWorkbook(workbook);
   if (!Object.hasOwn(SHEET_EXPORTS, format)) throw new Error("Unsupported spreadsheet export format.");
+  if (format === "numbers") return (await import("./iwork.js")).exportIwork("spreadsheet", workbook);
   if (format === "json") return new Blob([JSON.stringify(workbook, null, 2)], { type: "application/json" });
   const [api, formulaAPI] = await Promise.all([sheetLibrary(), formulaLibrary()]);
   const book = api.utils.book_new();

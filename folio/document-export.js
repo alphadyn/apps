@@ -192,6 +192,7 @@ export async function pdfFromDefinition(definition) {
 }
 
 export async function exportDocument(html, title, format) {
+  if (format === "pages") return (await import("./iwork.js")).exportIwork("document", html);
   if (format === "docx") return exportDOCX(html);
   if (format === "odt") return exportODT(html);
   if (format === "pdf") return exportPDF(html, title);
@@ -215,6 +216,6 @@ export async function exportDocument(html, title, format) {
 }
 
 export function documentFilename(title, format) {
-  if (!["docx", "odt", "fodt", "pdf", "rtf", "html", "md", "txt"].includes(format)) throw new Error("Unsupported document export format.");
-  return `${title.replace(/[/\\:*?"<>|\u0000-\u001f]/g, "_").replace(/\.(?:docx?|dotx|od[ft]|fodt|pdf|rtf|html?|md|markdown|txt)$/i, "").trim() || "Document"}.${format}`;
+  if (!["docx", "odt", "fodt", "pages", "pdf", "rtf", "html", "md", "txt"].includes(format)) throw new Error("Unsupported document export format.");
+  return `${title.replace(/[/\\:*?"<>|\u0000-\u001f]/g, "_").replace(/\.(?:docx?|dotx|od[ft]|fodt|pages|pdf|rtf|html?|md|markdown|txt)$/i, "").trim() || "Document"}.${format}`;
 }

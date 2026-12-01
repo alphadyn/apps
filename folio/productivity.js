@@ -24,6 +24,6 @@ export function importProductivityHTML(content) {
 export function productivityFilename(title, format, kind) {
   const formats = kind === "spreadsheet" ? SHEET_EXPORTS : SLIDE_EXPORTS;
   if (!Object.hasOwn(formats, format)) throw new Error("Unsupported export format.");
-  const base = title.replace(/[/\\:*?"<>|\u0000-\u001f]/g, "_").replace(/(?:\.folio)?\.json$/i, "").replace(/(?:\.slides)?\.(?:xlsx?|xls[mb]|xltx|ods|ots|fods|csv|tsv|dif|sylk|slk|pptx|ppsx|potx|odp|otp|fodp|md|pdf|html?|txt)$/i, "").trim() || (kind === "spreadsheet" ? "Workbook" : "Presentation");
+  const base = title.replace(/[/\\:*?"<>|\u0000-\u001f]/g, "_").replace(/(?:\.folio)?\.json$/i, "").replace(/(?:\.slides)?\.(?:xlsx?|xls[mb]|xltx|ods|ots|fods|csv|tsv|dif|sylk|slk|pptx|ppsx|potx|odp|otp|fodp|numbers|key|md|pdf|html?|txt)$/i, "").trim() || (kind === "spreadsheet" ? "Workbook" : "Presentation");
   return `${base}${format === "json" ? ".folio.json" : kind === "presentation" && format === "md" ? ".slides.md" : `.${format}`}`;
 }

@@ -105,6 +105,12 @@
       <textarea id="textEditor" class="text-editor" aria-label="File content" spellcheck="false"></textarea>
       <section id="spreadsheetEditor" class="productivity-editor" aria-label="Spreadsheet editor" hidden></section>
       <section id="presentationEditor" class="productivity-editor" aria-label="Presentation editor" hidden></section>
+      <section id="iworkStage" class="productivity-editor" aria-label="Apple iWork file" hidden>
+        <h3>Original Apple file</h3>
+        <p>Folio preserves the original file. Convert a copy to edit basic content in Folio and export it as an open format. Layouts, images, charts, and other features can be lost; native content preview and editing are not available.</p>
+        <button id="convertIwork" type="button" class="secondary">Convert to editable copy</button>
+        <p>Changes to the title, description, or status do not change the file itself.</p>
+      </section>
       <div id="imageTools" class="format-toolbar"><button data-image="rotate">Rotate 90°</button><button data-image="flip">Flip horizontally</button><label>Brightness <input id="brightness" type="range" min="40" max="160" value="100"></label></div>
       <div id="imageStage" class="image-stage"><img id="imagePreview" alt="Editable image preview"></div>
       <section id="pdfStage" class="pdf-stage" hidden aria-label="PDF viewer">
@@ -117,7 +123,7 @@
     </section><aside class="inspector"><p class="eyebrow">ITEM DETAILS</p><label>Title<input id="entryTitle" maxlength="160" required></label><label>Publishing status<select id="entryStatus"><option value="draft">Draft</option><option value="review">In review</option><option value="published">Published</option></select></label><label>Description<textarea id="entryDescription" rows="5" maxlength="2000" placeholder="A little context goes a long way…"></textarea></label><dl><dt>Last saved</dt><dd id="entryUpdated"></dd><dt>Revision</dt><dd id="entryRevision"></dd></dl><p class="muted">Everyone in this space can edit. Saves are checked against the latest revision.</p><button id="deleteEntry" class="danger">Delete item</button></aside></div>
   </dialog>
   <dialog id="confirmDialog"><form method="dialog"><h2 id="confirmTitle">Discard unsaved changes?</h2><p id="confirmText" class="muted"></p><div class="confirm-actions"><button value="cancel" class="secondary">Cancel</button><button value="confirm" class="danger">Continue</button></div></form></dialog>
-  <input id="fileInput" type="file" accept=".txt,.md,.markdown,.html,.htm,.docx,.dotx,.rtf,.odt,.ott,.fodt,.xlsx,.xls,.xlsb,.xlsm,.xltx,.ods,.ots,.fods,.csv,.tsv,.dif,.sylk,.slk,.pptx,.ppsx,.potx,.odp,.otp,.fodp,.json,.pdf,.png,.jpg,.jpeg,.svg" multiple hidden>
+  <input id="fileInput" type="file" accept=".txt,.md,.markdown,.html,.htm,.docx,.dotx,.rtf,.odt,.ott,.fodt,.xlsx,.xls,.xlsb,.xlsm,.xltx,.ods,.ots,.fods,.csv,.tsv,.dif,.sylk,.slk,.pptx,.ppsx,.potx,.odp,.otp,.fodp,.pages,.numbers,.key,.json,.pdf,.png,.jpg,.jpeg,.svg" multiple hidden>
   <div id="toast" class="toast" role="status" hidden></div>
 </body>
 </html>

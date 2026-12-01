@@ -3,8 +3,8 @@ import { zipLibrary, readArchive, parseXML, escapeXML as x } from "./archive.js"
 import { pdfFromDefinition } from "./document-export.js";
 
 export const SLIDE_IMPORTS = ["pptx", "ppsx", "potx", "odp", "otp", "fodp"];
-export const SLIDE_EXPORTS = { pptx: "PPTX (PowerPoint)", odp: "ODP (OpenDocument)", fodp: "FODP (flat OpenDocument)", pdf: "PDF (one page per slide)", html: "HTML slide deck", md: "Markdown slide deck", txt: "Plain text outline", json: "Folio JSON (lossless)" };
-export const SLIDE_WARNING = "Slides are converted into editable titles, body text, and speaker notes. Original layouts, images, charts, tables, animations, embedded media, and themes are not preserved. Export creates a new, simple 16:9 deck. Legacy binary PPT and Apple Keynote files are not supported. Keep your original presentation.";
+export const SLIDE_EXPORTS = { pptx: "PPTX (PowerPoint)", odp: "ODP (OpenDocument)", key: "Keynote (basic conversion)", fodp: "FODP (flat OpenDocument)", pdf: "PDF (one page per slide)", html: "HTML slide deck", md: "Markdown slide deck", txt: "Plain text outline", json: "Folio JSON (lossless)" };
+export const SLIDE_WARNING = "Slides are converted into editable titles, body text, and speaker notes. Original layouts, images, charts, tables, animations, embedded media, and themes are not preserved. Export creates a new, simple 16:9 deck. Legacy binary PPT is not supported. Keep your original presentation.";
 const NS = {
   p: "http://schemas.openxmlformats.org/presentationml/2006/main",
   a: "http://schemas.openxmlformats.org/drawingml/2006/main",
@@ -142,6 +142,7 @@ function odfPresentation(value, flat) {
 export async function exportPresentation(value, format, title = "Presentation") {
   validatePresentation(value);
   if (!Object.hasOwn(SLIDE_EXPORTS, format)) throw new Error("Unsupported presentation export format.");
+  if (format === "key") return (await import("./iwork.js")).exportIwork("presentation", value);
   if (format === "json") return new Blob([JSON.stringify(value, null, 2)], { type: "application/json" });
   if (format === "md" || format === "txt") return new Blob([value.slides.map(slide => `${format === "md" ? "# " : ""}${slide.title}\n\n${slide.body}`).join("\n\n---\n\n")], { type: format === "md" ? "text/markdown" : "text/plain" });
   const [background, foreground] = colors[value.theme];

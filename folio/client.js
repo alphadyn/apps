@@ -10,6 +10,7 @@ export const kinds = {
   spreadsheet: "Spreadsheet",
   presentation: "Presentation",
   pdf: "PDF",
+  iwork: "Apple iWork file",
   text: "Text file",
   image: "Image",
   svg: "SVG design"

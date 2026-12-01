@@ -19,7 +19,7 @@ A collaborative content desktop for invitation-only teams. Folio is an independe
 - Create, preview, and edit SVG designs as source. SVGs are rendered only as images, never inserted into the page DOM.
 - Manage Draft, In review, and Published states with descriptions in **Content manager**. These are editorial states, not public access grants or a public website publishing system.
 - Export documents to DOCX, ODT, FODT, RTF, Markdown, HTML, TXT, and PDF; workbooks to Excel/OpenDocument/delimited formats; and slides to PowerPoint/OpenDocument and portable outlines. Legacy binary `.doc` export is not provided: choose **RTF (legacy Word)** instead. Folio never disguises HTML/RTF as `.doc`.
-- Rename items and delete them from their editor. Use the details button on folders to rename or delete empty folders. Folder placement is chosen at creation; moving items is not currently supported.
+- Drag a file or folder onto a folder to move it. Drop onto **All files** or a parent breadcrumb to move it back up; dropping on the workspace background keeps it in the current folder. Moves are immediate, with no confirmation dialog. Folder cycles are rejected. The **File actions** button also offers Rename, Move, Delete (empty folders only), and Duplicate (files only). External files dropped on a folder are uploaded into that folder.
 
 Every member can view, edit, and delete items in their space. Only owners can invite. Removing members, transferring ownership, account deletion, and password recovery currently require Supabase administration; there is no in-app management UI for these operations.
 
@@ -38,7 +38,7 @@ The header brand returns to Folio's entry URL. Leaving with unsaved edits trigge
 
 Content is stored in the `folio_entries` Postgres table, including images and PDFs as data URLs. Uploads are limited to 5 MB per file; this simple architecture suits small editorial teams, not large asset libraries. Database constraints also cap stored content. No Storage bucket or external document service is needed. PDF previews render locally using Mozilla's Apache-2.0-licensed PDF.js (`pdfjs-dist` 6.5.438), loaded on demand from jsDelivr with its worker/font resources. Internet access to that CDN is needed for previews; documents themselves are never sent there. A page is rendered at a time with a four-megapixel canvas limit. Temporary local Blob URLs and PDF worker resources are released when switching items, closing the editor, or logging out.
 
-**Existing installations:** rerun [supabase-schema.sql](supabase-schema.sql) before uploading Apple files or creating/importing spreadsheets or presentations (or PDFs on older installs). It adds the `iwork`, `spreadsheet`, and `presentation` kinds without changing existing records, membership, or revisions. Spreadsheet and slide models are versioned JSON stored in the same table and use the same membership, revision checks, folders, and CMS workflow as documents.
+**Existing installations:** rerun [supabase-schema.sql](supabase-schema.sql) to enable file moves, including destination validation and folder-cycle prevention, and before uploading Apple files or creating/importing spreadsheets or presentations (or PDFs on older installs). It adds the `iwork`, `spreadsheet`, and `presentation` kinds without changing existing records, membership, or revisions. Spreadsheet and slide models are versioned JSON stored in the same table and use the same membership, revision checks, folders, and CMS workflow as documents.
 
 ## Format compatibility
 
@@ -139,5 +139,7 @@ python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
 Open `http://127.0.0.1:8000/folio/`. Run the repository's Python tests with `./run_tests.sh`. The staging regression checks deployed assets and UI element references. In a local browser console, run `import("./tests/workspace.test.js").then(m => m.runWorkspaceTests())` to exercise document/workbook/presentation round trips, ZIP/XML validity, formulas and cycle/unsupported errors, native backups, invalid draft-cell blocking, editor teardown, PDF text/pagination, ODT archive limits, sanitization, image/PDF validation, original PDF bytes/preview cleanup, and conflict/auth/logout handling using a deterministic fetch stub. It does not contact Supabase; format checks load the pinned browser libraries from their CDNs. These tests do not exercise PostgreSQL/RLS; perform the two-account check above before production. The repository retains seven tests total with no Node tests. Tests are excluded from the deployed site.
+
+For focused drag-and-drop checks (no backend or CDN required), run `import("./tests/file-move.test.js").then(m => m.runFileMoveTests())` in the local browser console. These checks also run as part of the workspace suite.
 
 No build, npm installation, Node tests, or application server is required. GitHub Pages serves the frontend. Supabase supplies Auth and Postgres; conversion libraries load on demand. See [deployment guidance](../DEPLOYMENT.md).

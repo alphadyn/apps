@@ -25,8 +25,8 @@
   <meta name="twitter:image:alt" content="Folio, a shared workspace for documents, designs, and published content.">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="styles.css">
-  <script type="module" src="app.js"></script>
+  <link rel="stylesheet" href="styles.css?v=4">
+  <script type="module" src="app.js?v=4"></script>
 </head>
 <body>
   <section id="auth" class="auth-screen">
@@ -166,6 +166,9 @@
     </section><aside class="inspector"><p class="eyebrow">ITEM DETAILS</p><label>Title<input id="entryTitle" maxlength="160" required></label><label>Publishing status<select id="entryStatus"><option value="draft">Draft</option><option value="review">In review</option><option value="published">Published</option></select></label><label>Description<textarea id="entryDescription" rows="5" maxlength="2000" placeholder="A little context goes a long way…"></textarea></label><dl><dt>Last saved</dt><dd id="entryUpdated"></dd><dt>Revision</dt><dd id="entryRevision"></dd></dl><p class="muted">Everyone in this space can edit. Saves are checked against the latest revision.</p><button id="deleteEntry" class="danger">Delete item</button></aside></div>
   </dialog>
   <dialog id="confirmDialog"><form method="dialog"><h2 id="confirmTitle">Discard unsaved changes?</h2><p id="confirmText" class="muted"></p><div class="confirm-actions"><button value="cancel" class="secondary">Cancel</button><button value="confirm" class="danger">Continue</button></div></form></dialog>
+  <dialog id="itemMenuDialog"><div class="dialog-heading"><div><p class="eyebrow">FILE OPERATIONS</p><h2 id="itemMenuTitle">Item actions</h2></div><button type="button" data-close class="icon-button" aria-label="Close">×</button></div><div class="item-menu-actions"><button id="renameItem" class="secondary">Rename</button><button id="duplicateItem" class="secondary">Duplicate</button><button id="moveItem" class="secondary">Move</button><button id="deleteItem" class="danger">Delete</button></div></dialog>
+  <dialog id="moveDialog"><form id="moveForm"><div class="dialog-heading"><h2>Move item</h2><button type="button" data-close class="icon-button" aria-label="Close">×</button></div><label>Destination<select id="moveDestination"><option value="">All files</option></select></label><div class="confirm-actions"><button type="button" data-close class="secondary">Cancel</button><button type="submit" class="primary">Move</button></div></form></dialog>
+  <dialog id="renameDialog"><form id="renameForm"><div class="dialog-heading"><h2>Rename item</h2><button type="button" data-close class="icon-button" aria-label="Close">×</button></div><label>Name<input id="renameName" maxlength="160" required></label><div class="confirm-actions"><button type="button" data-close class="secondary">Cancel</button><button type="submit" class="primary">Rename</button></div></form></dialog>
   <input id="fileInput" type="file" accept=".txt,.md,.markdown,.html,.htm,.docx,.dotx,.rtf,.odt,.ott,.fodt,.xlsx,.xls,.xlsb,.xlsm,.xltx,.ods,.ots,.fods,.csv,.tsv,.dif,.sylk,.slk,.pptx,.ppsx,.potx,.odp,.otp,.fodp,.pages,.numbers,.key,.json,.pdf,.png,.jpg,.jpeg,.svg" multiple hidden>
   <div id="toast" class="toast" role="status" hidden></div>
 </body>

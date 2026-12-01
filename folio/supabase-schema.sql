@@ -98,8 +98,24 @@ as $$
 begin
   if tg_op = 'UPDATE' then
     if new.id is distinct from old.id or new.space_id is distinct from old.space_id
-      or new.parent_id is distinct from old.parent_id or new.kind is distinct from old.kind then
-      raise exception 'Item identity, type, and folder cannot be changed.';
+      or new.kind is distinct from old.kind then
+      raise exception 'Item identity and type cannot be changed.';
+    end if;
+    if new.parent_id is distinct from old.parent_id then
+      -- Serialize moves within a space so concurrent folder moves cannot form a cycle.
+      perform pg_advisory_xact_lock(hashtextextended(new.space_id::text, 0));
+      if new.parent_id is not null and not exists (
+        select 1 from public.folio_entries where id = new.parent_id and space_id = new.space_id and kind = 'folder'
+      ) then raise exception 'The destination folder no longer exists.'; end if;
+      if exists (
+        with recursive ancestors as (
+          select id, parent_id from public.folio_entries where id = new.parent_id and space_id = new.space_id
+          union
+          select entry.id, entry.parent_id from public.folio_entries entry
+            join ancestors on entry.id = ancestors.parent_id where entry.space_id = new.space_id
+        )
+        select 1 from ancestors where id = new.id
+      ) then raise exception 'A folder cannot be moved inside itself or one of its folders.'; end if;
     end if;
     new.revision := old.revision + 1;
   else
@@ -139,7 +155,7 @@ create policy folio_entries_delete on public.folio_entries for delete to authent
 revoke all on public.folio_spaces, public.folio_members, public.folio_invites, public.folio_entries from anon, authenticated;
 grant select on public.folio_spaces, public.folio_members, public.folio_invites, public.folio_entries to authenticated;
 grant insert (id, space_id, parent_id, title, kind, content, description, status) on public.folio_entries to authenticated;
-grant update (title, content, description, status) on public.folio_entries to authenticated;
+grant update (title, content, description, status, parent_id) on public.folio_entries to authenticated;
 grant delete on public.folio_entries to authenticated;
 revoke all on function public.folio_is_member(uuid), public.folio_create_space(text),
   public.folio_invite_member(uuid, text), public.folio_accept_invites(), public.folio_entry_revision() from public, anon;

@@ -18,6 +18,7 @@ import { SpreadsheetEditor, PresentationEditor } from "../productivity-editors.j
 import { readArchive, parseXML } from "../archive.js";
 import { convertIwork, exportIwork, iworkBlob, iworkExtension, pagesPreview, readIwork } from "../iwork.js";
 import { updateDocumentToolbar } from "../document-toolbar.js";
+import { runFileMoveTests } from "./file-move.test.js";
 
 const assert = (condition, message) => {
   if (!condition) throw new Error(message);
@@ -25,6 +26,7 @@ const assert = (condition, message) => {
 
 // Run in a local browser, never against a real backend.
 export async function runWorkspaceTests() {
+  runFileMoveTests();
   const toolbarFixture = document.createElement("div");
   toolbarFixture.innerHTML = '<div contenteditable="true"><p><b><i><u><s>Styled</s></u></i></b> plain</p><ul><li>List</li></ul></div><div>' +
     ["bold", "italic", "underline", "strikeThrough", "insertUnorderedList", "insertOrderedList"].map(command => `<button data-command="${command}" aria-pressed="false"></button>`).join("") + "</div>";

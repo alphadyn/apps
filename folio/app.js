@@ -19,6 +19,7 @@ import { parseProductivity, productivityFilename, importProductivityHTML } from 
 import { SpreadsheetEditor, PresentationEditor } from "./productivity-editors.js";
 import { IWORK_TYPES, convertIwork, exportIwork, iworkBlob, iworkExtension, pagesPreview, readIwork } from "./iwork.js";
 import { updateDocumentToolbar } from "./document-toolbar.js";
+import { FILE_DRAG_TYPE, bindFileDropTarget, validateMove } from "./file-move.js";
 
 const $ = id => document.getElementById(id);
 const client = new Client();
@@ -58,6 +59,7 @@ let productivityEditor = null;
 let editorSelection = null;
 let pagesPreviewURL = null;
 let pagesPreviewGeneration = 0;
+let itemMenuEntry = null;
 const documentFormats = { docx: "Microsoft Word (.docx)", odt: "OpenDocument Text (.odt)", fodt: "Flat OpenDocument Text (.fodt)", pdf: "PDF (.pdf)", rtf: "Microsoft Word-compatible RTF (.rtf)", pages: "Apple Pages (basic conversion)", html: "HTML (.html)", md: "Markdown (.md)", txt: "Plain text (.txt)" };
 
 function notify(message, error = false) {
@@ -157,10 +159,12 @@ function render() {
     else node.removeAttribute("aria-current");
   });
   $("desktopCount").textContent = state.entries.length;
-  $("breadcrumbs").replaceChildren(button("All files", () => {
+  const rootCrumb = button("All files", () => {
     state.folder = null;
     render();
-  }));
+  });
+  bindFolderDropTarget(rootCrumb, null);
+  $("breadcrumbs").replaceChildren(rootCrumb);
   if (state.section === "desktop" && state.folder) {
     const ancestors = [];
     const seen = new Set();
@@ -170,10 +174,14 @@ function render() {
       seen.add(folder.id);
       folder = state.entries.find(entry => entry.id === folder.parent_id);
     }
-    for (const ancestor of ancestors) $("breadcrumbs").append(element("span", "muted", "/"), button(ancestor.title, () => {
-      state.folder = ancestor.id;
-      render();
-    }));
+    for (const ancestor of ancestors) {
+      const crumb = button(ancestor.title, () => {
+        state.folder = ancestor.id;
+        render();
+      });
+      bindFolderDropTarget(crumb, ancestor.id);
+      $("breadcrumbs").append(element("span", "muted", "/"), crumb);
+    }
   }
   const query = $("search").value.trim().toLowerCase();
   const status = $("statusFilter").value;
@@ -198,6 +206,22 @@ function render() {
 
 function card(entry) {
   const article = element("article", "file-card");
+  article.draggable = true;
+  article.addEventListener("dragstart", event => {
+    if (state.busy || !event.dataTransfer) {
+      event.preventDefault();
+      return;
+    }
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData(FILE_DRAG_TYPE, entry.id);
+    event.dataTransfer.setData("text/plain", entry.title);
+    article.classList.add("dragging");
+  });
+  article.addEventListener("dragend", () => {
+    article.classList.remove("dragging");
+    document.querySelectorAll(".drag-target").forEach(node => node.classList.remove("drag-target"));
+  });
+  if (entry.kind === "folder") bindFolderDropTarget(article, entry.id);
   const open = button("", () => {
     if (entry.kind === "folder") {
       state.section = "desktop";
@@ -215,6 +239,7 @@ function card(entry) {
       const image = new Image();
       image.src = imageURL(entry);
       image.alt = "";
+      image.draggable = false;
       image.loading = "lazy";
       image.addEventListener("error", () => {
         preview.textContent = "Preview unavailable";
@@ -259,11 +284,13 @@ function card(entry) {
   info.append(title, meta);
   open.append(preview, info);
   article.append(open);
-  if (entry.kind === "folder") {
-    const details = button("⋯", () => openEditor(entry), "folder-details");
-    details.setAttribute("aria-label", `Edit folder ${entry.title}`);
-    article.append(details);
-  }
+  const details = button("⋯", () => {
+    itemMenuEntry = entry;
+    $("itemMenuTitle").textContent = entry.title;
+    $("itemMenuDialog").showModal();
+  }, entry.kind === "folder" ? "folder-details" : "item-details");
+  details.setAttribute("aria-label", `File actions for ${entry.title}`);
+  article.append(details);
   return article;
 }
 async function refreshEntries() {
@@ -328,7 +355,7 @@ async function createEntry(data) {
     ...data,
     id: crypto.randomUUID(),
     space_id: state.space.id,
-    parent_id: state.section === "desktop" ? state.folder : null
+    parent_id: Object.hasOwn(data, "parent_id") ? data.parent_id : (state.section === "desktop" ? state.folder : null)
   };
   const saved = state.demo ? {
     ...entry,
@@ -546,7 +573,7 @@ async function exportEntry() {
     type: kind === "svg" ? "image/svg+xml" : "text/plain"
   }), `${safeName}${kind === "svg" ? (/\.svg$/i.test(safeName) ? "" : ".svg") : (/\.[a-z0-9]+$/i.test(safeName) ? "" : ".txt")}`);
 }
-async function importFile(file) {
+async function importFile(file, parentId = null) {
   if (file.size > MAX_BYTES) throw new Error(`${file.name}: uploads must be smaller than 5 MB.`);
   const extension = file.name.split(".").pop().toLowerCase();
   let kind, content;
@@ -610,7 +637,8 @@ async function importFile(file) {
     kind,
     content,
     description: "",
-    status: "draft"
+    status: "draft",
+    parent_id: parentId
   });
   return true;
 }
@@ -766,11 +794,11 @@ $("upload").addEventListener("click", () => {
   if (!state.space) $("spaceDialog").showModal();
   else $("fileInput").click();
 });
-async function uploadFiles(files) {
+async function uploadFiles(files, parentId = state.section === "desktop" ? state.folder : null) {
   let count = 0;
   try {
     for (const file of files) {
-      if (!await importFile(file)) {
+      if (!await importFile(file, parentId)) {
         notify(`Import cancelled for ${file.name}. No copy of this file was saved.${count ? ` ${count} earlier file(s) were uploaded successfully.` : ""}`);
         return;
       }
@@ -785,31 +813,26 @@ async function uploadFiles(files) {
 }
 $("fileInput").addEventListener("change", event => run(() => uploadFiles([...event.target.files])));
 
-let dragDepth = 0;
-const workspaceMain = $("workspaceMain");
-workspaceMain.addEventListener("dragenter", event => {
-  event.preventDefault();
-  if (!event.dataTransfer?.types.includes("Files")) return;
-  dragDepth++;
-  workspaceMain.classList.add("drag-over");
-});
-workspaceMain.addEventListener("dragover", event => {
-  event.preventDefault();
-  if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
-});
-workspaceMain.addEventListener("dragleave", event => {
-  event.preventDefault();
-  if (!event.dataTransfer?.types.includes("Files") || --dragDepth > 0) return;
-  workspaceMain.classList.remove("drag-over");
-});
-workspaceMain.addEventListener("drop", event => {
-  event.preventDefault();
-  dragDepth = 0;
-  workspaceMain.classList.remove("drag-over");
-  if (!state.space) { $("spaceDialog").showModal(); return; }
-  const files = [...(event.dataTransfer?.files || [])];
-  if (files.length) run(() => uploadFiles(files));
-});
+function bindFolderDropTarget(target, parentId, className) {
+  bindFileDropTarget(target, {
+    enabled: () => !state.busy && Boolean(state.space),
+    className,
+    onMove: id => run(async () => {
+      const source = state.entries.find(item => item.id === id);
+      if (!source) throw new Error("This item is no longer available. Refresh and try again.");
+      await moveEntryTo(source, typeof parentId === "function" ? parentId() : parentId);
+    }),
+    onUpload: files => run(() => uploadFiles(files, typeof parentId === "function" ? parentId() : parentId)),
+  });
+}
+bindFolderDropTarget($("workspaceMain"), () => state.section === "desktop" ? state.folder : null, "drag-over");
+function clearDragFeedback() {
+  document.querySelectorAll(".dragging, .drag-target, .drag-over").forEach(node => {
+    node.classList.remove("dragging", "drag-target", "drag-over");
+  });
+}
+document.addEventListener("drop", clearDragFeedback, true);
+document.addEventListener("dragend", clearDragFeedback);
 ["search", "statusFilter", "sort"].forEach(id => $(id).addEventListener(id === "search" ? "input" : "change", render));
 ["grid", "list"].forEach(view => $(`${view}View`).addEventListener("click", () => {
   $("fileGrid").classList.toggle("list", view === "list");
@@ -835,6 +858,103 @@ $("refresh").addEventListener("click", () => run(async () => {
   notify(state.demo ? "You're exploring a local demo. Log in for collaboration." : "Your workspace is up to date.");
 }));
 document.querySelectorAll("[data-close]").forEach(node => node.addEventListener("click", () => node.closest("dialog").close()));
+
+async function patchEntry(entry, patch) {
+  const saved = state.demo ? { ...entry, ...patch, revision: entry.revision + 1, updated_at: new Date().toISOString() } : await client.save(entry, patch);
+  state.generation++;
+  state.entries = state.entries.map(item => item.id === saved.id ? saved : item);
+  render();
+  return saved;
+}
+
+async function moveEntryTo(entry, parentId) {
+  if (!validateMove(state.entries, entry, parentId)) {
+    notify("This item is already in that folder.");
+    return;
+  }
+  try {
+    await patchEntry(entry, { parent_id: parentId });
+  } catch (error) {
+    if (error.message !== "CONFLICT") throw error;
+    throw new Error("Move stopped: another session changed or deleted this item. Refresh and try again.");
+  }
+  notify(`Moved ${entry.title}.`);
+}
+
+async function duplicateEntry(entry) {
+  const copy = await createEntry({
+    title: `${entry.title.replace(/( copy)?$/i, "")} (copy)`.slice(0, 160),
+    kind: entry.kind,
+    content: entry.kind === "folder" ? "" : entry.content,
+    description: entry.description,
+    status: entry.status,
+    parent_id: entry.parent_id
+  });
+  return copy;
+}
+
+$("renameItem").addEventListener("click", () => run(async () => {
+  if (!itemMenuEntry) return;
+  $("itemMenuDialog").close();
+  $("renameName").value = itemMenuEntry.title;
+  $("renameDialog").showModal();
+}));
+$("renameForm").addEventListener("submit", event => {
+  event.preventDefault();
+  run(async () => {
+    const name = $("renameName").value.trim();
+    if (!name) throw new Error("Give the item a name.");
+    await patchEntry(itemMenuEntry, { title: name });
+    $("renameDialog").close();
+    notify("Item renamed.");
+  });
+});
+
+$("duplicateItem").addEventListener("click", () => run(async () => {
+  if (!itemMenuEntry) return;
+  if (itemMenuEntry.kind === "folder") throw new Error("Folders cannot be duplicated. Rename or move this folder instead.");
+  $("itemMenuDialog").close();
+  await duplicateEntry(itemMenuEntry);
+  render();
+  notify("Item duplicated.");
+}));
+
+$("moveItem").addEventListener("click", () => run(async () => {
+  if (!itemMenuEntry) return;
+  $("itemMenuDialog").close();
+  const destination = $("moveDestination");
+  destination.replaceChildren(new Option("All files", ""));
+  for (const folder of state.entries.filter(entry => entry.kind === "folder" && entry.id !== itemMenuEntry.id)) {
+    destination.append(new Option(folder.title, folder.id));
+  }
+  destination.value = itemMenuEntry.parent_id || "";
+  $("moveDialog").showModal();
+}));
+$("moveForm").addEventListener("submit", event => {
+  event.preventDefault();
+  run(async () => {
+    const parentId = $("moveDestination").value || null;
+    await moveEntryTo(itemMenuEntry, parentId);
+    $("moveDialog").close();
+  });
+});
+
+$("deleteItem").addEventListener("click", () => run(async () => {
+  if (!itemMenuEntry) return;
+  $("itemMenuDialog").close();
+  if (itemMenuEntry.kind === "folder" && state.entries.some(entry => entry.parent_id === itemMenuEntry.id)) throw new Error("This folder is not empty. Move or delete its items first.");
+  if (!await confirmAction("Delete this item?", "This permanently removes the item from the workspace.")) return;
+  try {
+    if (!state.demo) await client.remove(itemMenuEntry);
+    state.generation++;
+    state.entries = state.entries.filter(entry => entry.id !== itemMenuEntry.id);
+    render();
+    notify("Item deleted.");
+  } catch (error) {
+    if (error.message !== "CONFLICT") throw error;
+    notify("Delete stopped: this item changed. Refresh and try again.", true);
+  }
+}));
 $("closeEditor").addEventListener("click", () => run(closeEditor));
 $("editorDialog").addEventListener("cancel", event => {
   event.preventDefault();

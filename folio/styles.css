@@ -1299,6 +1299,33 @@ dialog .muted {
   font-size: 12px;
 }
 
+.sheet-grid td {
+  position: relative;
+}
+
+.formula-fill-handle {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 7px;
+  height: 7px;
+  min-height: 7px;
+  padding: 0;
+  border: 1px solid white;
+  border-radius: 1px;
+  background: var(--green);
+  cursor: crosshair;
+  touch-action: none;
+  opacity: 0;
+}
+
+.sheet-grid td:focus-within .formula-fill-handle,
+.formula-fill-handle.dragging,
+.formula-fill-handle:hover,
+.formula-fill-handle:focus {
+  opacity: 1;
+}
+
 .sheet-grid input:focus {
   outline: 2px solid var(--green);
   outline-offset: -2px;

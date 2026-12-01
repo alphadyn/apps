@@ -1,4 +1,4 @@
-import { cellInput, inputCell, columnName, workbookCalculator, validateWorkbook, SHEET_LIMITS } from "./spreadsheet.js";
+import { cellInput, inputCell, columnName, expandFormula, SPREADSHEET_FUNCTION_GROUPS, workbookCalculator, validateWorkbook, SHEET_LIMITS } from "./spreadsheet.js";
 import { slideColors, validatePresentation } from "./presentation.js";
 
 function node(tag, text, className) {
@@ -48,6 +48,15 @@ export class SpreadsheetEditor {
     try { callback(); validateWorkbook(this.model); this.invalid.clear(); this.changed(); }
     catch (error) { this.model = previous; this.sheet = previousSheet; this.page = previousPage; this.error(error); }
     this.render();
+  }
+  insertFunction(template) {
+    if (!template) return;
+    this.perform(() => {
+      const sheet = this.model.sheets[this.sheet];
+      while (sheet.rows.length <= this.selectedRow) sheet.rows.push([]);
+      while (sheet.rows[this.selectedRow].length <= this.selectedColumn) sheet.rows[this.selectedRow].push(null);
+      sheet.rows[this.selectedRow][this.selectedColumn] = { formula: template };
+    });
   }
   insertRow(index = this.selectedRow) {
     this.perform(() => {
@@ -115,6 +124,29 @@ export class SpreadsheetEditor {
       this.selectedRow = to; this.page = Math.floor(to / 30);
     });
   }
+  fillFormula(endRow, endColumn) {
+    if (!this.fillSource) return;
+    const { row: sourceRow, column: sourceColumn } = this.fillSource;
+    this.perform(() => {
+      const sheet = this.model.sheets[this.sheet];
+      const top = Math.min(sourceRow, endRow), bottom = Math.max(sourceRow, endRow);
+      const left = Math.min(sourceColumn, endColumn), right = Math.max(sourceColumn, endColumn);
+      if (bottom - top > SHEET_LIMITS.rows || right - left > SHEET_LIMITS.columns) throw new Error("Formula fill exceeds sheet limits.");
+      for (let r = top; r <= bottom; r++) {
+        while (sheet.rows.length <= r) sheet.rows.push([]);
+        for (let c = left; c <= right; c++) {
+          if (r === sourceRow && c === sourceColumn) continue;
+          while (sheet.rows[r].length <= c) sheet.rows[r].push(null);
+          const source = sheet.rows[sourceRow]?.[sourceColumn] ?? null;
+          if (source && typeof source === "object" && typeof source.formula === "string") {
+            sheet.rows[r][c] = { formula: expandFormula(source.formula, r - sourceRow, c - sourceColumn) };
+          } else {
+            sheet.rows[r][c] = structuredClone(source);
+          }
+        }
+      }
+    });
+  }
   moveColumn(direction) {
     this.perform(() => {
       const sheet = this.model.sheets[this.sheet];
@@ -138,6 +170,24 @@ export class SpreadsheetEditor {
     name.input.setAttribute("aria-label", "Worksheet name");
     name.input.maxLength = 31;
     name.input.addEventListener("change", () => this.perform(() => { sheet.name = name.input.value.trim(); }));
+    const functionMenu = node("select"); functionMenu.setAttribute("aria-label", "Insert spreadsheet function");
+    functionMenu.add(new Option("Function…", ""));
+    const functionGroups = SPREADSHEET_FUNCTION_GROUPS;
+    for (const [groupName, functions] of Object.entries(functionGroups)) {
+      const group = document.createElement("optgroup"); group.label = groupName;
+      functions.forEach(([label, template]) => group.append(new Option(label, template)));
+      functionMenu.append(group);
+    }
+    functionMenu.addEventListener("change", () => { this.insertFunction(functionMenu.value); functionMenu.value = ""; });
+
+    const rowMenu = node("select"); rowMenu.setAttribute("aria-label", "Row operations"); rowMenu.add(new Option("Row…", ""));
+    [["Insert row", () => this.insertRow()], ["Delete row", () => this.deleteRow()], ["Duplicate row", () => this.duplicateRow()], ["Move row up", () => this.moveRow(-1)], ["Move row down", () => this.moveRow(1)]].forEach(([label, callback]) => rowMenu.add(new Option(label, label)));
+    rowMenu.addEventListener("change", () => { const callback = [["Insert row", () => this.insertRow()], ["Delete row", () => this.deleteRow()], ["Duplicate row", () => this.duplicateRow()], ["Move row up", () => this.moveRow(-1)], ["Move row down", () => this.moveRow(1)]].find(([label]) => label === rowMenu.value)?.[1]; rowMenu.value = ""; callback?.(); });
+
+    const columnMenu = node("select"); columnMenu.setAttribute("aria-label", "Column operations"); columnMenu.add(new Option("Column…", ""));
+    [["Insert column", () => this.insertColumn()], ["Delete column", () => this.deleteColumn()], ["Duplicate column", () => this.duplicateColumn()], ["Move column left", () => this.moveColumn(-1)], ["Move column right", () => this.moveColumn(1)]].forEach(([label]) => columnMenu.add(new Option(label, label)));
+    columnMenu.addEventListener("change", () => { const callback = [["Insert column", () => this.insertColumn()], ["Delete column", () => this.deleteColumn()], ["Duplicate column", () => this.duplicateColumn()], ["Move column left", () => this.moveColumn(-1)], ["Move column right", () => this.moveColumn(1)]].find(([label]) => label === columnMenu.value)?.[1]; columnMenu.value = ""; callback?.(); });
+
     toolbar.append(select, name.wrapper,
       action("+ Sheet", () => this.perform(() => {
         if (this.model.sheets.length >= SHEET_LIMITS.sheets) throw new Error("A workbook can contain up to 20 sheets.");
@@ -150,18 +200,11 @@ export class SpreadsheetEditor {
         if (!await this.confirm("Delete this worksheet?", "All cells in this worksheet will be removed. The shared copy is unchanged until you save.")) return;
         this.perform(() => { this.model.sheets.splice(this.sheet, 1); this.sheet = Math.max(0, this.sheet - 1); this.page = 0; });
       }),
+      functionMenu,
+      rowMenu,
+      columnMenu,
       action("+ Row", () => this.perform(() => { const rowIndex = sheet.rows.length; if (rowIndex >= SHEET_LIMITS.rows) throw new Error("Each sheet is limited to 2,000 rows."); sheet.rows.push(Array(columns).fill(null)); this.selectedRow = rowIndex; this.page = Math.floor(rowIndex / 30); })),
-      action("Insert row", () => this.insertRow()),
-      action("Delete row", () => this.deleteRow()),
-      action("Duplicate row", () => this.duplicateRow()),
       action("+ Column", () => this.perform(() => { if (columns >= SHEET_LIMITS.columns) throw new Error("Each sheet is limited to 100 columns."); if (!sheet.rows.length) sheet.rows.push([]); sheet.rows.forEach(row => { while (row.length < columns) row.push(null); row.push(null); }); this.selectedColumn = columns; })),
-      action("Insert column", () => this.insertColumn()),
-      action("Delete column", () => this.deleteColumn()),
-      action("Duplicate column", () => this.duplicateColumn()),
-      action("Move row up", () => this.moveRow(-1)),
-      action("Move row down", () => this.moveRow(1)),
-      action("Move column left", () => this.moveColumn(-1)),
-      action("Move column right", () => this.moveColumn(1)),
       action("Clear cell", () => this.clearSelected()),
     );
     const result = node("output", "Select a cell to inspect its calculated value.", "cell-result");
@@ -226,7 +269,37 @@ export class SpreadsheetEditor {
             }
           });
         });
-        td.append(input); tr.append(td);
+        if (raw && typeof raw === "object" && typeof raw.formula === "string") {
+          const handle = node("button", undefined, "formula-fill-handle");
+          handle.type = "button"; handle.title = "Drag to fill formula";
+          handle.setAttribute("aria-label", `Fill formula ${columnName(c)}${r + 1}`);
+          handle.addEventListener("pointerdown", event => {
+            event.preventDefault(); event.stopPropagation();
+            this.fillSource = { row: r, column: c };
+            handle.setPointerCapture?.(event.pointerId);
+            handle.classList.add("dragging");
+          });
+          handle.addEventListener("pointermove", event => {
+            if (!this.fillSource) return;
+            const target = document.elementFromPoint(event.clientX, event.clientY)?.closest("input[aria-label]");
+            if (target?.getAttribute("aria-label")?.match(/^[A-Z]+[0-9]+$/)) {
+              const label = target.getAttribute("aria-label");
+              const match = label.match(/^([A-Z]+)([0-9]+)$/);
+              if (match) {
+                let column = 0; for (const character of match[1]) column = column * 26 + character.charCodeAt(0) - 64;
+                this.fillTarget = { row: Number(match[2]) - 1, column: column - 1 };
+              }
+            }
+          });
+          handle.addEventListener("pointerup", event => {
+            event.preventDefault(); event.stopPropagation();
+            if (this.fillTarget) this.fillFormula(this.fillTarget.row, this.fillTarget.column);
+            this.fillSource = null; this.fillTarget = null; handle.classList.remove("dragging");
+          });
+          handle.addEventListener("pointercancel", () => { this.fillSource = null; this.fillTarget = null; handle.classList.remove("dragging"); });
+          td.append(input, handle);
+        } else td.append(input);
+        tr.append(td);
       }
       body.append(tr);
     }
@@ -236,7 +309,7 @@ export class SpreadsheetEditor {
     const previous = action("Previous rows", () => { this.page--; this.render(); }); previous.disabled = this.page === 0;
     const next = action("Next rows", () => { this.page++; this.render(); }); next.disabled = (this.page + 1) * 30 >= rows;
     footer.append(previous, node("span", `Rows ${this.page * 30 + 1}–${Math.min(rows, (this.page + 1) * 30)} of ${rows} · ${columns} columns`), next);
-    this.container.replaceChildren(toolbar, result, scroll, footer, node("p", "Enter =SUM(A1:A5) or other common same-sheet formulas. Prefix text with ' to avoid number/formula conversion. Cross-sheet, external, array, and unsupported formulas show errors.", "productivity-help"));
+    this.container.replaceChildren(toolbar, result, scroll, footer, node("p", "Enter =SUM(A1:A5) or other common same-sheet formulas. Focus a formula cell and drag its green fill handle to copy and expand relative references. Prefix text with ' to avoid number/formula conversion. Cross-sheet, external, array, and unsupported formulas show errors.", "productivity-help"));
   }
   destroy() { this.container.replaceChildren(); }
 }

@@ -7,7 +7,13 @@ export const SHEET_EXPORTS = { xlsx: "XLSX (Excel)", ods: "ODS (OpenDocument)", 
 export const SHEET_WARNING = "Imports retain sheet names, cell values, and formulas where supported. Styling, merged cells, charts, macros, links, validation, and advanced features are not retained. Formula calculation supports common same-sheet functions only; unsupported formulas show errors. XLS/XLSB exports retain calculated values, not formulas. CSV/TSV/DIF/SYLK export only the selected sheet's values; legacy formats may lose Unicode. Keep your original file.";
 export const SHEET_LIMITS = { sheets: 20, rows: 2000, columns: 100, cells: 50000 };
 const scalar = value => value === null || typeof value === "string" || typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value));
-const formulaFunctions = new Set("SUM AVERAGE MIN MAX COUNT COUNTA AND OR NOT ROUND ROUNDUP ROUNDDOWN ABS INT MOD POWER SQRT CEILING FLOOR LEN LEFT RIGHT MID TRIM LOWER UPPER CONCATENATE VALUE ISNUMBER ISTEXT".split(" "));
+export const SPREADSHEET_FUNCTION_GROUPS = {
+  Math: [["SUM", "SUM(A1:A10)"], ["AVERAGE", "AVERAGE(A1:A10)"], ["MIN", "MIN(A1:A10)"], ["MAX", "MAX(A1:A10)"], ["ROUND", "ROUND(A1,2)"], ["ROUNDUP", "ROUNDUP(A1,2)"], ["ROUNDDOWN", "ROUNDDOWN(A1,2)"], ["ABS", "ABS(A1)"], ["INT", "INT(A1)"], ["MOD", "MOD(A1,B1)"], ["POWER", "POWER(A1,2)"], ["SQRT", "SQRT(A1)"], ["CEILING", "CEILING(A1,1)"], ["FLOOR", "FLOOR(A1,1)"], ["VALUE", "VALUE(A1)"]],
+  Count: [["COUNT", "COUNT(A1:A10)"], ["COUNTA", "COUNTA(A1:A10)"], ["ISNUMBER", "ISNUMBER(A1)"], ["ISTEXT", "ISTEXT(A1)"]],
+  Logic: [["AND", "AND(A1,B1)"], ["OR", "OR(A1,B1)"], ["NOT", "NOT(A1)"]],
+  Text: [["CONCATENATE", "CONCATENATE(A1,B1)"], ["LEN", "LEN(A1)"], ["LEFT", "LEFT(A1,1)"], ["RIGHT", "RIGHT(A1,1)"], ["MID", "MID(A1,1,1)"], ["TRIM", "TRIM(A1)"], ["LOWER", "LOWER(A1)"], ["UPPER", "UPPER(A1)"]],
+};
+const formulaFunctions = new Set(Object.values(SPREADSHEET_FUNCTION_GROUPS).flat().map(([name]) => name));
 
 export function newWorkbook() {
   return { version: 1, kind: "spreadsheet", sheets: [{ name: "Sheet 1", rows: Array.from({ length: 20 }, () => Array(8).fill(null)) }] };
@@ -50,6 +56,29 @@ export function columnName(index) {
   let label = "";
   for (index++; index > 0; index = Math.floor((index - 1) / 26)) label = String.fromCharCode(65 + (index - 1) % 26) + label;
   return label;
+}
+
+export function expandFormula(formula, rowOffset, columnOffset) {
+  if (!rowOffset && !columnOffset) return formula;
+  let result = "", quoted = false;
+  for (let i = 0; i < formula.length;) {
+    if (formula[i] === '"') { quoted = !quoted; result += formula[i++]; continue; }
+    if (!quoted && /[$A-Za-z0-9]/.test(formula[i])) {
+      const match = formula.slice(i).match(/^(([$]?)([A-Za-z]{1,3})([$]?)([0-9]+))/);
+      if (match) {
+        const reference = match[1], columnDollar = match[2] === "$", column = match[3], rowDollar = match[4] === "$", row = Number(match[5]);
+        const shiftedRow = rowDollar ? row : row + rowOffset;
+        const fromColumn = (() => { let value = 0; for (const character of column.toUpperCase()) value = value * 26 + character.charCodeAt(0) - 64; return value - 1; })();
+        const shiftedColumn = columnDollar ? fromColumn : fromColumn + columnOffset;
+        if (shiftedRow < 1 || shiftedColumn < 0) result += "#REF!";
+        else result += `${columnDollar ? "$" : ""}${columnName(shiftedColumn)}${rowDollar ? "$" : ""}${shiftedRow}`;
+        i += reference.length;
+        continue;
+      }
+    }
+    result += formula[i++];
+  }
+  return result;
 }
 
 export function cellInput(value) {

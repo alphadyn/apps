@@ -412,8 +412,9 @@ export async function runWorkspaceTests() {
   assert(grid.value().sheets[0].rows.length === 22 && grid.value().sheets[0].rows[1].every(value => value === null), "Duplicate row must add a copy after the selected row");
   grid.clearSelected();
   assert(grid.value().sheets[0].rows[0][0] === null, "Clear cell must clear the selected cell");
-  assert(editorRoot.querySelectorAll(".productivity-toolbar-group").length === 3, "Spreadsheet toolbar must include font, formula, and worksheet groups");
-  assert(editorRoot.querySelectorAll(".spreadsheet-toolbar .toolbar-icon-button svg").length === 4 && ["B", "I", "U"].every((glyph, index) => editorRoot.querySelectorAll("[data-font-style]")[index].textContent === glyph), "Spreadsheet toolbar actions must use compact icons with accessible font-style controls");
+  assert(editorRoot.querySelectorAll(".productivity-toolbar-group").length === 4, "Spreadsheet toolbar must include font, clipboard, formula, and worksheet groups");
+  assert(editorRoot.querySelectorAll(".spreadsheet-toolbar .toolbar-icon-button svg").length === 8 && ["B", "I", "U"].every((glyph, index) => editorRoot.querySelectorAll("[data-font-style]")[index].textContent === glyph), "Spreadsheet toolbar actions must use mini-icons and accessible font-style controls");
+  assert(["Cut selection", "Copy selection", "Paste from clipboard", "Clear selection", "Delete selection"].every(label => editorRoot.querySelector(`.spreadsheet-toolbar [aria-label="${label}"]`)), "Clipboard, clear, and delete actions must be available from the spreadsheet toolbar");
   grid.selectCell(0, 0);
   const typeface = editorRoot.querySelector('[aria-label="Typeface"]');
   typeface.value = "Georgia"; typeface.dispatchEvent(new Event("change"));
@@ -426,6 +427,133 @@ export async function runWorkspaceTests() {
   formattedCell.value = "42"; formattedCell.dispatchEvent(new Event("input"));
   assert(grid.value().sheets[0].rows[0][0].value === 42 && grid.value().sheets[0].rows[0][0].style.fontName === "Georgia", "Editing a formatted cell must preserve its formatting");
   formattedCell.value = ""; formattedCell.dispatchEvent(new Event("input"));
+  const clipboardEvent = (type, text = "") => {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    const clipboard = new Map([["text/plain", text]]);
+    Object.defineProperty(event, "clipboardData", { value: {
+      getData: format => clipboard.get(format) || "",
+      setData: (format, value) => clipboard.set(format, value),
+    } });
+    return event;
+  };
+  grid.model.sheets[0].rows[0][0] = "copy me";
+  grid.model.sheets[0].rows[0][1] = 3;
+  grid.selectCell(0, 0);
+  grid.selectCell(0, 1, true);
+  const copyEvent = clipboardEvent("copy");
+  editorRoot.querySelector('[aria-label="B1"]').dispatchEvent(copyEvent);
+  assert(copyEvent.defaultPrevented && copyEvent.clipboardData.getData("text/plain") === "copy me\t3", "Copy must place the selected cells on the clipboard as tab-delimited text");
+  const cutEvent = clipboardEvent("cut");
+  editorRoot.querySelector('[aria-label="B1"]').dispatchEvent(cutEvent);
+  assert(cutEvent.clipboardData.getData("text/plain") === "copy me\t3" && grid.value().sheets[0].rows[0][0] === null && grid.value().sheets[0].rows[0][1] === null, "Cut must copy and clear the selected cells");
+  const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  let systemClipboard = "";
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+    writeText: async value => { systemClipboard = value; },
+    readText: async () => systemClipboard,
+  } });
+  try {
+    grid.model.sheets[0].rows[0][0] = "toolbar copy";
+    grid.selectCell(0, 0);
+    editorRoot.querySelector('[aria-label="Copy selection"]').click();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert(systemClipboard === "toolbar copy", "Toolbar copy must write the selected cell to the system clipboard");
+    editorRoot.querySelector('[aria-label="Cut selection"]').click();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert(grid.value().sheets[0].rows[0][0] === null, "Toolbar cut must clear the copied cell only after writing it");
+    grid.selectCell(4, 4);
+    editorRoot.querySelector('[aria-label="Paste from clipboard"]').click();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert(grid.value().sheets[0].rows[4][4] === "toolbar copy", "Toolbar paste must restore a copied cell at the current selection");
+  } finally {
+    if (clipboardDescriptor) Object.defineProperty(navigator, "clipboard", clipboardDescriptor);
+    else delete navigator.clipboard;
+  }
+  const pasteEvent = clipboardEvent("paste", "6\t7\r\n8\t9");
+  editorRoot.querySelector('[aria-label="C3"]').dispatchEvent(pasteEvent);
+  assert(pasteEvent.defaultPrevented && grid.value().sheets[0].rows[2][2] === 6 && grid.value().sheets[0].rows[2][3] === 7 && grid.value().sheets[0].rows[3][2] === 8 && grid.value().sheets[0].rows[3][3] === 9, "Pasting a clipboard range must fill cells from the focused cell");
+  editorRoot.querySelector('[aria-label="E5"]').dispatchEvent(clipboardEvent("paste", "12"));
+  assert(grid.value().sheets[0].rows[4][4] === 12, "Pasting a single value must use spreadsheet cell parsing");
+  const emptyPaste = clipboardEvent("paste");
+  editorRoot.querySelector('[aria-label="E5"]').dispatchEvent(emptyPaste);
+  assert(!emptyPaste.defaultPrevented && grid.value().sheets[0].rows[4][4] === 12, "Pasting an empty clipboard must not clear a cell");
+  grid.model.sheets[0].rows[0][0] = { formula: "B1", style: { bold: true } };
+  grid.selectCell(0, 0);
+  const formulaCopy = clipboardEvent("copy");
+  editorRoot.querySelector('[aria-label="A1"]').dispatchEvent(formulaCopy);
+  const formulaPaste = clipboardEvent("paste");
+  for (const format of ["text/plain", "application/x-folio-spreadsheet"]) formulaPaste.clipboardData.setData(format, formulaCopy.clipboardData.getData(format));
+  editorRoot.querySelector('[aria-label="D3"]').dispatchEvent(formulaPaste);
+  assert(grid.value().sheets[0].rows[2][3].formula === "E3" && grid.value().sheets[0].rows[2][3].style.bold, "Pasting copied spreadsheet cells must shift formulas and preserve formatting");
+  grid.model.sheets[0].rows[0][0] = "row copy";
+  grid.model.sheets[0].rows[0][1] = "row value";
+  grid.selectRow(0);
+  const rowHeaderForClipboard = editorRoot.querySelector('.sheet-grid tbody th[data-row="0"]');
+  const copiedRow = clipboardEvent("copy");
+  rowHeaderForClipboard.dispatchEvent(copiedRow);
+  assert(copiedRow.clipboardData.getData("text/plain").startsWith("row copy\trow value"), "Copying a row header must copy the selected row");
+  rowHeaderForClipboard.dispatchEvent(clipboardEvent("cut"));
+  assert(grid.value().sheets[0].rows[0][0] === null && grid.value().sheets[0].rows[0][1] === null && grid.value().sheets[0].rows.length === 22, "Cutting a row must clear its cells without removing the row");
+  grid.selectRow(2);
+  editorRoot.querySelector('.sheet-grid tbody th[data-row="2"]').dispatchEvent(clipboardEvent("paste", "20\t21"));
+  assert(grid.value().sheets[0].rows[2][0] === 20 && grid.value().sheets[0].rows[2][1] === 21, "Pasting on a selected row must start at its first column");
+  editorRoot.querySelector('[aria-label="E5"]').dispatchEvent(clipboardEvent("paste", "14"));
+  assert(grid.value().sheets[0].rows[4][4] === 14, "Pasting into a focused cell must use that cell even when a row header was last selected");
+  grid.model.sheets[0].rows[0][0] = "column top";
+  grid.model.sheets[0].rows[1][0] = "column next";
+  grid.selectColumn(0);
+  const columnHeaderForClipboard = editorRoot.querySelector('.sheet-grid thead th[data-column="0"]');
+  const copiedColumn = clipboardEvent("copy");
+  columnHeaderForClipboard.dispatchEvent(copiedColumn);
+  assert(copiedColumn.clipboardData.getData("text/plain").startsWith("column top\ncolumn next"), "Copying a column header must copy the selected column");
+  columnHeaderForClipboard.dispatchEvent(clipboardEvent("cut"));
+  assert(grid.value().sheets[0].rows[0][0] === null && grid.value().sheets[0].rows[1][0] === null && grid.value().sheets[0].rows.length === 22, "Cutting a column must clear its cells without removing the column");
+  grid.selectColumn(2);
+  editorRoot.querySelector('.sheet-grid thead th[data-column="2"]').dispatchEvent(clipboardEvent("paste", "31\n32"));
+  assert(grid.value().sheets[0].rows[0][2] === 31 && grid.value().sheets[0].rows[1][2] === 32, "Pasting on a selected column must start at its first row");
+  const dragTransfer = () => ({
+    types: ["application/x-folio-sheet-selection"],
+    effectAllowed: "",
+    dropEffect: "",
+    setData() {},
+  });
+  const dragEvent = (type, dataTransfer) => {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "dataTransfer", { value: dataTransfer });
+    return event;
+  };
+  grid.model.sheets[0].rows[0][0] = { formula: "B1" };
+  grid.render();
+  const cellDragTransfer = dragTransfer();
+  editorRoot.querySelector('[aria-label="Move selected cells from A1"]').dispatchEvent(dragEvent("dragstart", cellDragTransfer));
+  editorRoot.querySelector('[aria-label="D3"]').closest("td").dispatchEvent(dragEvent("drop", cellDragTransfer));
+  assert(grid.value().sheets[0].rows[0][0] === null && grid.value().sheets[0].rows[2][3].formula === "E3", "Dragging cells must move them and adjust relative formula references");
+  grid.model.sheets[0].rows[0][0] = "first row";
+  grid.model.sheets[0].rows[2][0] = "third row";
+  grid.render();
+  const rowDragTransfer = dragTransfer();
+  editorRoot.querySelector('.sheet-grid tbody th[data-row="0"]').dispatchEvent(dragEvent("dragstart", rowDragTransfer));
+  editorRoot.querySelector('.sheet-grid tbody th[data-row="2"]').dispatchEvent(dragEvent("drop", rowDragTransfer));
+  assert(grid.value().sheets[0].rows[1][0] === "first row" && grid.value().sheets[0].rows[0][0] !== "first row", "Dragging a row must move it before the target row");
+  grid.model.sheets[0].rows[0][0] = "group row one";
+  grid.model.sheets[0].rows[1][0] = "group row two";
+  grid.selectRow(0); grid.selectRow(1, true); grid.render();
+  const rowGroupDragTransfer = dragTransfer();
+  editorRoot.querySelector('.sheet-grid tbody th[data-row="1"]').dispatchEvent(dragEvent("dragstart", rowGroupDragTransfer));
+  editorRoot.querySelector('.sheet-grid tbody th[data-row="3"]').dispatchEvent(dragEvent("drop", rowGroupDragTransfer));
+  assert(grid.value().sheets[0].rows[1][0] === "group row one" && grid.value().sheets[0].rows[2][0] === "group row two", "Dragging a selected row range must move the rows together");
+  grid.model.sheets[0].rows.forEach((row, index) => { row[0] = `first column ${index}`; row[1] = `middle column ${index}`; row[2] = `third column ${index}`; });
+  grid.model.sheets[0].columnWidths = { 0: 100, 1: 110, 2: 120 };
+  grid.render();
+  const columnDragTransfer = dragTransfer();
+  editorRoot.querySelector('.sheet-grid thead th[data-column="0"]').dispatchEvent(dragEvent("dragstart", columnDragTransfer));
+  editorRoot.querySelector('.sheet-grid thead th[data-column="2"]').dispatchEvent(dragEvent("drop", columnDragTransfer));
+  assert(grid.value().sheets[0].rows[0][1] === "first column 0" && grid.value().sheets[0].rows[0][0] === "middle column 0", "Dragging a column must move it before the target column");
+  grid.selectColumn(0); grid.selectColumn(1, true); grid.render();
+  const columnGroupDragTransfer = dragTransfer();
+  editorRoot.querySelector('.sheet-grid thead th[data-column="1"]').dispatchEvent(dragEvent("dragstart", columnGroupDragTransfer));
+  editorRoot.querySelector('.sheet-grid thead th[data-column="3"]').dispatchEvent(dragEvent("drop", columnGroupDragTransfer));
+  assert(grid.value().sheets[0].rows[0][1] === "middle column 0" && grid.value().sheets[0].rows[2][2] === "first column 2" && grid.value().sheets[0].columnWidths[1] === 110 && grid.value().sheets[0].columnWidths[2] === 100, "Dragging a selected column range must move its columns and widths together");
   grid.selectCell(0, 0);
   editorRoot.querySelector('[aria-label="A1"]').dispatchEvent(new MouseEvent("click", { bubbles: true }));
   editorRoot.querySelector('[aria-label="B2"]').dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
@@ -470,6 +598,7 @@ export async function runWorkspaceTests() {
   const columnMargin = editorRoot.querySelector(".column-margin-handle");
   const columnMarginHeader = columnMargin.closest("th[scope=col][data-column]");
   assert(columnMarginHeader?.classList.contains("sheet-column-margin"), "The column incrementer must remain in the worksheet's trailing column header");
+  assert(columnMargin.getAttribute("aria-label") === "Add or remove worksheet columns" && columnMargin.title.includes("drag"), "The column incrementer must describe both click and drag actions");
   assert(getComputedStyle(columnMarginHeader).position === "sticky" && getComputedStyle(columnMarginHeader).right === "0px", "The column incrementer must stay pinned at the right edge while scrolling");
   columnMargin.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
   assert(Math.max(...grid.value().sheets[0].rows.map(row => row.length)) === 9, "Extending the column margin must append a column");
@@ -481,6 +610,7 @@ export async function runWorkspaceTests() {
   grid.resizeMargin("column", -1);
   const rowsBeforeMarginResize = grid.value().sheets[0].rows.length;
   const rowMargin = editorRoot.querySelector(".row-margin-handle");
+  assert(rowMargin.getAttribute("aria-label") === "Add or remove worksheet rows" && rowMargin.title.includes("drag"), "The row incrementer must describe both click and drag actions");
   const rowEndHeader = rowMargin.closest(".sheet-grid tfoot th[scope=row][data-row]");
   assert(rowEndHeader, "The row incrementer must be after the last row in a valid row header");
   assert(getComputedStyle(rowEndHeader).position === "sticky" && getComputedStyle(rowEndHeader).bottom === "0px", "The final row header must stay pinned at the bottom while scrolling");
@@ -492,6 +622,24 @@ export async function runWorkspaceTests() {
   editorRoot.querySelector(".row-margin-handle").click();
   assert(grid.value().sheets[0].rows.length === rowsBeforeMarginResize + 1, "Clicking the row margin plus must add a row");
   grid.resizeMargin("row", -1);
+  const rowsBeforeDelete = grid.value().sheets[0].rows.length;
+  grid.model.sheets[0].rows[0][0] = "delete row 1";
+  grid.model.sheets[0].rows[1][0] = "delete row 2";
+  grid.model.sheets[0].rows[2][0] = "keep row";
+  grid.selectRow(0); grid.selectRow(1, true); grid.deleteSelected();
+  assert(grid.value().sheets[0].rows.length === rowsBeforeDelete - 2 && grid.value().sheets[0].rows[0][0] === "keep row", "Deleting selected rows must remove them and shift remaining rows up");
+  const columnsBeforeDelete = Math.max(...grid.value().sheets[0].rows.map(row => row.length));
+  grid.model.sheets[0].rows[0][0] = "delete column 1";
+  grid.model.sheets[0].rows[0][1] = "delete column 2";
+  grid.model.sheets[0].rows[0][2] = "keep column";
+  grid.model.sheets[0].columnWidths = { 0: 100, 1: 110, 2: 120 };
+  grid.selectColumn(0); grid.selectColumn(1, true); grid.deleteSelected();
+  assert(Math.max(...grid.value().sheets[0].rows.map(row => row.length)) === columnsBeforeDelete - 2 && grid.value().sheets[0].rows[0][0] === "keep column" && grid.value().sheets[0].columnWidths[0] === 120, "Deleting selected columns must remove them, shift columns left, and move widths");
+  const columnsBeforeCellDelete = Math.max(...grid.value().sheets[0].rows.map(row => row.length));
+  grid.model.sheets[0].rows[0][0] = "keep cell";
+  grid.model.sheets[0].rows[0][1] = "clear cell";
+  grid.selectCell(0, 1); grid.deleteSelected();
+  assert(grid.value().sheets[0].rows[0][0] === "keep cell" && grid.value().sheets[0].rows[0][1] === null && Math.max(...grid.value().sheets[0].rows.map(row => row.length)) === columnsBeforeCellDelete, "Deleting selected cells must clear contents without shifting cells");
   editorRoot.querySelector('.sheet-grid thead th[data-column="1"]').click();
   document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
   assert(!grid.selectionActive && !editorRoot.querySelector(".sheet-grid .range-selected"), "Clicking outside the spreadsheet must clear the active selection");

@@ -1398,6 +1398,46 @@ dialog .muted {
   background: var(--soft)
 }
 
+.format-toolbar button[aria-pressed="true"] {
+  background: var(--green);
+  color: white
+}
+
+#formatToolbar {
+  align-items: stretch;
+  gap: 5px;
+  padding: 8px
+}
+
+.format-group {
+  min-width: 0;
+  padding: 3px 8px;
+  border-right: 1px solid var(--line)
+}
+
+.format-group:last-child {
+  border-right: 0
+}
+
+.format-group-title {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600
+}
+
+.format-group-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px
+}
+
+#formatToolbar .format-group label {
+  padding: 0
+}
+
 .format-toolbar label {
   flex-direction: row;
   align-items: center;

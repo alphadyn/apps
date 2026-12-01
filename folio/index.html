@@ -95,11 +95,49 @@
     <div class="editor-layout"><section class="editor-main">
       <p id="documentNotice" class="document-notice" hidden>Basic document conversion only. Advanced formatting, page layout, tables, images, comments, and tracked changes may be lost or simplified. Keep your original file. RTF is the legacy Word-compatible option; binary DOC is not supported. PDF uses bundled fonts; some scripts or symbols may not render.</p>
       <div id="formatToolbar" class="format-toolbar" role="toolbar" aria-label="Document formatting">
-        <label class="font-picker">Typeface <input id="fontName" list="fontChoices" maxlength="120" placeholder="Choose or enter a font" aria-label="Typeface"></label>
         <datalist id="fontChoices"><option value="Arial"><option value="Arial Black"><option value="Avenir"><option value="Baskerville"><option value="Bodoni MT"><option value="Book Antiqua"><option value="Calibri"><option value="Cambria"><option value="Candara"><option value="Century Gothic"><option value="Comic Sans MS"><option value="Consolas"><option value="Courier New"><option value="Didot"><option value="Franklin Gothic Medium"><option value="Futura"><option value="Garamond"><option value="Geneva"><option value="Georgia"><option value="Gill Sans"><option value="Helvetica"><option value="Impact"><option value="Lucida Console"><option value="Lucida Grande"><option value="Optima"><option value="Palatino"><option value="Rockwell"><option value="Tahoma"><option value="Times New Roman"><option value="Trebuchet MS"><option value="Verdana"></datalist>
-        <button id="applyFont" type="button">Apply font</button>
-        <label class="font-size-picker">Size <select id="fontSize" aria-label="Text size"><option value="">Size</option><option value="1">8 pt</option><option value="2">10 pt</option><option value="3">12 pt</option><option value="4">14 pt</option><option value="5">18 pt</option><option value="6">24 pt</option><option value="7">36 pt</option></select></label>
-        <button data-command="bold" aria-label="Bold"><b>B</b></button><button data-command="italic" aria-label="Italic"><i>I</i></button><button data-command="underline" aria-label="Underline"><u>U</u></button><button data-command="strikeThrough" aria-label="Strikethrough"><s>S</s></button><button data-command="formatBlock" data-value="h1">Heading 1</button><button data-command="formatBlock" data-value="h2">Heading 2</button><button data-command="formatBlock" data-value="h3">Heading 3</button><button data-command="formatBlock" data-value="p">Paragraph</button><button data-command="insertUnorderedList" aria-label="Bullet list">• List</button><button data-command="insertOrderedList" aria-label="Numbered list">1. List</button><button data-command="undo">Undo</button><button data-command="redo">Redo</button>
+        <div class="format-group" role="group" aria-label="Typeface and size">
+          <span class="format-group-title" aria-hidden="true">Typeface &amp; size</span>
+          <div class="format-group-controls">
+            <label class="font-picker"><input id="fontName" list="fontChoices" maxlength="120" placeholder="Choose or enter a font" aria-label="Typeface"></label>
+            <button id="applyFont" type="button">Apply font</button>
+            <label class="font-size-picker"><select id="fontSize" aria-label="Text size"><option value="">Size</option><option value="1">8 pt</option><option value="2">10 pt</option><option value="3">12 pt</option><option value="4">14 pt</option><option value="5">18 pt</option><option value="6">24 pt</option><option value="7">36 pt</option></select></label>
+          </div>
+        </div>
+        <div class="format-group" role="group" aria-label="Text style">
+          <span class="format-group-title" aria-hidden="true">Text style</span>
+          <div class="format-group-controls">
+            <button data-command="bold" aria-label="Bold" aria-pressed="false"><b>B</b></button>
+            <button data-command="italic" aria-label="Italic" aria-pressed="false"><i>I</i></button>
+            <button data-command="underline" aria-label="Underline" aria-pressed="false"><u>U</u></button>
+            <button data-command="strikeThrough" aria-label="Strikethrough" aria-pressed="false"><s>S</s></button>
+          </div>
+        </div>
+        <div class="format-group" role="group" aria-label="Paragraph style">
+          <span class="format-group-title" aria-hidden="true">Paragraph style</span>
+          <div class="format-group-controls">
+            <button data-command="formatBlock" data-value="h1">Heading 1</button>
+            <button data-command="formatBlock" data-value="h2">Heading 2</button>
+            <button data-command="formatBlock" data-value="h3">Heading 3</button>
+            <button data-command="formatBlock" data-value="p">Paragraph</button>
+          </div>
+        </div>
+        <div class="format-group" role="group" aria-label="Lists and indentation">
+          <span class="format-group-title" aria-hidden="true">Lists &amp; indentation</span>
+          <div class="format-group-controls">
+            <button data-command="insertUnorderedList" aria-label="Bullet list" aria-pressed="false">• List</button>
+            <button data-command="insertOrderedList" aria-label="Numbered list" aria-pressed="false">1. List</button>
+            <button data-command="outdent" aria-label="Decrease indentation">← Indent</button>
+            <button data-command="indent" aria-label="Increase indentation">Indent →</button>
+          </div>
+        </div>
+        <div class="format-group" role="group" aria-label="Edit history">
+          <span class="format-group-title" aria-hidden="true">History</span>
+          <div class="format-group-controls">
+            <button data-command="undo">Undo</button>
+            <button data-command="redo">Redo</button>
+          </div>
+        </div>
       </div>
       <div id="richEditor" class="rich-editor" contenteditable="true" role="textbox" aria-label="Document content" aria-multiline="true"></div>
       <textarea id="textEditor" class="text-editor" aria-label="File content" spellcheck="false"></textarea>

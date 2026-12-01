@@ -17,6 +17,7 @@ import { parseProductivity, productivityFilename, importProductivityHTML } from 
 import { SpreadsheetEditor, PresentationEditor } from "../productivity-editors.js";
 import { readArchive, parseXML } from "../archive.js";
 import { convertIwork, exportIwork, iworkBlob, iworkExtension, readIwork } from "../iwork.js";
+import { updateDocumentToolbar } from "../document-toolbar.js";
 
 const assert = (condition, message) => {
   if (!condition) throw new Error(message);
@@ -24,6 +25,50 @@ const assert = (condition, message) => {
 
 // Run in a local browser, never against a real backend.
 export async function runWorkspaceTests() {
+  const toolbarFixture = document.createElement("div");
+  toolbarFixture.innerHTML = '<div contenteditable="true"><p><b><i><u><s>Styled</s></u></i></b> plain</p><ul><li>List</li></ul></div><div>' +
+    ["bold", "italic", "underline", "strikeThrough", "insertUnorderedList", "insertOrderedList"].map(command => `<button data-command="${command}" aria-pressed="false"></button>`).join("") + "</div>";
+  document.body.append(toolbarFixture);
+  const [fixtureEditor, fixtureToolbar] = toolbarFixture.children;
+  const placeCaret = node => {
+    fixtureEditor.focus();
+    const range = document.createRange();
+    range.setStart(node, 2);
+    range.collapse(true);
+    const selection = document.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    updateDocumentToolbar(fixtureEditor, fixtureToolbar);
+  };
+  const pressed = command => fixtureToolbar.querySelector(`[data-command="${command}"]`).getAttribute("aria-pressed") === "true";
+  try {
+    placeCaret(fixtureEditor.querySelector("s").firstChild);
+    assert(["bold", "italic", "underline", "strikeThrough"].every(pressed), "Toolbar must reflect combined text styles");
+    placeCaret(fixtureEditor.querySelector("p").lastChild);
+    assert(!["bold", "italic", "underline", "strikeThrough"].some(pressed), "Toolbar must clear styles in plain text");
+    assert(document.execCommand("bold"), "Bold command must be supported by the test browser");
+    updateDocumentToolbar(fixtureEditor, fixtureToolbar);
+    assert(pressed("bold"), "Toolbar must reflect a collapsed-caret formatting toggle");
+    placeCaret(fixtureEditor.querySelector("li").firstChild);
+    assert(pressed("insertUnorderedList") && !pressed("insertOrderedList"), "Toolbar must reflect the current list type");
+    placeCaret(fixtureEditor.querySelector("p").lastChild);
+    assert(document.execCommand("indent") && document.execCommand("indent"), "Paragraph indentation commands must succeed");
+    fixtureEditor.innerHTML = sanitizeHTML(fixtureEditor.innerHTML);
+    assert(fixtureEditor.querySelector("blockquote blockquote p"), "Paragraph indentation must survive sanitization");
+    placeCaret(fixtureEditor.querySelector("p").lastChild);
+    assert(document.execCommand("outdent") && !fixtureEditor.querySelector("blockquote blockquote"), "Paragraph outdent must decrease the saved indentation");
+    assert(document.execCommand("outdent") && !fixtureEditor.querySelector("blockquote"), "Paragraph outdent must restore the original level");
+    placeCaret(fixtureEditor.querySelector("li").firstChild);
+    assert(document.execCommand("indent") && fixtureEditor.querySelector("ul ul li"), "List indentation must create a nested list");
+    fixtureEditor.innerHTML = sanitizeHTML(fixtureEditor.innerHTML);
+    placeCaret(fixtureEditor.querySelector("ul ul li").firstChild);
+    assert(document.execCommand("outdent") && !fixtureEditor.querySelector("ul ul"), "List outdent must decrease the saved nesting");
+    document.getSelection().removeAllRanges();
+    updateDocumentToolbar(fixtureEditor, fixtureToolbar);
+    assert(!["bold", "italic", "underline", "strikeThrough", "insertUnorderedList", "insertOrderedList"].some(pressed), "Toolbar must reset without an editor selection");
+  } finally {
+    toolbarFixture.remove();
+  }
   const clean = sanitizeHTML('<h2 onclick="alert(1)">Hello</h2><script>bad()</script><img src=x onerror=bad()><p style="color:red">World <b>bold</b></p><svg><script>bad()</script></svg>');
   assert(clean === "<h2>Hello</h2><p>World <b>bold</b></p>", "Rich text sanitization failed");
   assert(sanitizeHTML(clean) === clean, "Sanitization must be stable");

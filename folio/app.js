@@ -18,6 +18,7 @@ import { newPresentation, importPresentation, exportPresentation, SLIDE_IMPORTS,
 import { parseProductivity, productivityFilename, importProductivityHTML } from "./productivity.js";
 import { SpreadsheetEditor, PresentationEditor } from "./productivity-editors.js";
 import { IWORK_TYPES, convertIwork, exportIwork, iworkBlob, iworkExtension, readIwork } from "./iwork.js";
+import { updateDocumentToolbar } from "./document-toolbar.js";
 
 const $ = id => document.getElementById(id);
 const client = new Client();
@@ -382,6 +383,7 @@ async function openEditor(entry) {
   if (entry.kind === "presentation") productivityEditor = new PresentationEditor($("presentationEditor"), model, markDirty, report, confirmAction);
   $("richEditor").innerHTML = entry.kind === "document" ? sanitizeHTML(entry.content) : "";
   editorSelection = null;
+  updateDocumentToolbar($("richEditor"), $("formatToolbar"));
   $("fontName").value = "";
   $("fontSize").value = "";
   $("textEditor").value = ["text", "svg"].includes(entry.kind) ? entry.content : "";
@@ -398,6 +400,7 @@ async function closeEditor() {
   state.editor = null;
   state.dirty = false;
   $("richEditor").replaceChildren();
+  updateDocumentToolbar($("richEditor"), $("formatToolbar"));
   $("textEditor").value = "";
   $("imagePreview").removeAttribute("src");
   pdfPreview.clear();
@@ -807,10 +810,15 @@ $("richEditor").addEventListener("paste", event => {
   markDirty();
 });
 $("richEditor").addEventListener("drop", event => event.preventDefault());
+$("richEditor").addEventListener("keyup", () => updateDocumentToolbar($("richEditor"), $("formatToolbar")));
+$("richEditor").addEventListener("input", () => updateDocumentToolbar($("richEditor"), $("formatToolbar")));
 document.addEventListener("selectionchange", () => {
   const selection = document.getSelection();
   if (selection?.rangeCount && $("richEditor").contains(selection.anchorNode) && $("richEditor").contains(selection.focusNode)) {
     editorSelection = selection.getRangeAt(0).cloneRange();
+    updateDocumentToolbar($("richEditor"), $("formatToolbar"));
+  } else if (!$("formatToolbar").contains(document.activeElement)) {
+    updateDocumentToolbar($("richEditor"), $("formatToolbar"));
   }
 });
 function formatDocument(command, value = null) {
@@ -825,6 +833,7 @@ function formatDocument(command, value = null) {
     notify("Your browser could not apply this formatting.", true);
     return;
   }
+  updateDocumentToolbar(editor, $("formatToolbar"));
   markDirty();
 }
 document.querySelectorAll("[data-command]").forEach(node => {

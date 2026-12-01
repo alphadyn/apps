@@ -48,7 +48,7 @@ Projects are listed alphabetically, matching the catalog on the landing page. Se
 
 ## Quick start
 
-Most projects are static sites and can be opened directly in a browser. To preview the catalog and its apps locally, start a server from the repository root:
+Most projects are static sites. To preview the catalog and open its project links locally, start a server from the repository root:
 
 ```bash
 python3 -m http.server 8000
@@ -142,4 +142,4 @@ Third-party dependencies, services, and assets remain subject to their own licen
 
 ## Generation scripts
 
-Most project folders include a lightweight `generate_report.py` or similar script that produces demo artifacts such as `generated_report.html` when run with Python 3.
+Some projects include scripts for generating reports or data snapshots. Check the individual project README for the required commands, inputs, and generated files.

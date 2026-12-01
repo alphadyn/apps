@@ -13,10 +13,10 @@ import {
 import { PDFPreview, pdfBlob, readPDF } from "./pdf.js";
 import { documentFilename, exportDocument } from "./document-export.js";
 import { DOCUMENT_IMPORTS, DOCUMENT_WARNING, importDocument } from "./document-import.js";
-import { newWorkbook, importWorkbook, exportWorkbook, formulaLibrary, SHEET_IMPORTS, SHEET_EXPORTS, SHEET_WARNING } from "./spreadsheet.js";
+import { newWorkbook, importWorkbook, exportWorkbook, formulaLibrary, SHEET_IMPORTS, SHEET_EXPORTS, SHEET_WARNING } from "./spreadsheet.js?v=5";
 import { newPresentation, importPresentation, exportPresentation, SLIDE_IMPORTS, SLIDE_EXPORTS, SLIDE_WARNING } from "./presentation.js";
 import { parseProductivity, productivityFilename, importProductivityHTML } from "./productivity.js";
-import { SpreadsheetEditor, PresentationEditor } from "./productivity-editors.js";
+import { SpreadsheetEditor, PresentationEditor } from "./productivity-editors.js?v=5";
 import { IWORK_TYPES, convertIwork, exportIwork, iworkBlob, iworkExtension, pagesPreview, readIwork } from "./iwork.js";
 import { updateDocumentToolbar } from "./document-toolbar.js";
 import { FILE_DRAG_TYPE, bindFileDropTarget, validateMove } from "./file-move.js";

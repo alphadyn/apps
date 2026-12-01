@@ -1,4 +1,4 @@
-import { cellInput, inputCell, columnName, expandFormula, SPREADSHEET_FUNCTION_GROUPS, workbookCalculator, validateWorkbook, SHEET_LIMITS } from "./spreadsheet.js";
+import { cellInput, inputCell, columnName, expandFormula, SPREADSHEET_FUNCTION_GROUPS, workbookCalculator, validateWorkbook, SHEET_LIMITS } from "./spreadsheet.js?v=5";
 import { slideColors, validatePresentation } from "./presentation.js";
 
 function node(tag, text, className) {
@@ -35,6 +35,7 @@ export class SpreadsheetEditor {
     this.page = 0;
     this.selectedRow = 0;
     this.selectedColumn = 0;
+    this.selection = { anchor: { row: 0, column: 0 }, focus: { row: 0, column: 0 } };
     this.render();
   }
   value() {
@@ -56,6 +57,47 @@ export class SpreadsheetEditor {
       while (sheet.rows.length <= this.selectedRow) sheet.rows.push([]);
       while (sheet.rows[this.selectedRow].length <= this.selectedColumn) sheet.rows[this.selectedRow].push(null);
       sheet.rows[this.selectedRow][this.selectedColumn] = { formula: template };
+    });
+  }
+  selectCell(row, column, extend = false) {
+    this.selectedRow = row;
+    this.selectedColumn = column;
+    if (extend) this.selection.focus = { row, column };
+    else this.selection = { anchor: { row, column }, focus: { row, column } };
+    this.updateSelectionUI();
+  }
+  updateSelectionUI() {
+    const { top, bottom, left, right } = this.selectionCells();
+    this.container.querySelectorAll(".sheet-grid td").forEach(td => {
+      const input = td.querySelector("input");
+      const row = Number(input?.dataset.row), column = Number(input?.dataset.column);
+      td.classList.toggle("range-selected", row >= top && row <= bottom && column >= left && column <= right);
+    });
+    const label = this.container.querySelector(".selection-range-label");
+    if (label) label.textContent = `${columnName(left)}${top + 1}:${columnName(right)}${bottom + 1}`;
+  }
+  selectionCells() {
+    const { anchor, focus } = this.selection;
+    const top = Math.min(anchor.row, focus.row), bottom = Math.max(anchor.row, focus.row);
+    const left = Math.min(anchor.column, focus.column), right = Math.max(anchor.column, focus.column);
+    return { top, bottom, left, right };
+  }
+  applyToSelection(text) {
+    const { anchor } = this.selection;
+    const { top, bottom, left, right } = this.selectionCells();
+    this.perform(() => {
+      const value = inputCell(text);
+      const sheet = this.model.sheets[this.sheet];
+      if (bottom >= SHEET_LIMITS.rows || right >= SHEET_LIMITS.columns) throw new Error("Selection exceeds sheet limits.");
+      for (let row = top; row <= bottom; row++) {
+        while (sheet.rows.length <= row) sheet.rows.push([]);
+        for (let column = left; column <= right; column++) {
+          while (sheet.rows[row].length <= column) sheet.rows[row].push(null);
+          sheet.rows[row][column] = value && typeof value === "object"
+            ? { formula: expandFormula(value.formula, row - anchor.row, column - anchor.column) }
+            : value;
+        }
+      }
     });
   }
   insertRow(index = this.selectedRow) {
@@ -112,7 +154,13 @@ export class SpreadsheetEditor {
   clearSelected() {
     this.perform(() => {
       const sheet = this.model.sheets[this.sheet];
-      if (sheet.rows[this.selectedRow]) sheet.rows[this.selectedRow][this.selectedColumn] = null;
+      const { top, bottom, left, right } = this.selectionCells();
+      for (let row = top; row <= bottom; row++) {
+        if (!sheet.rows[row]) continue;
+        for (let column = left; column <= right; column++) {
+          if (column < sheet.rows[row].length) sheet.rows[row][column] = null;
+        }
+      }
     });
   }
   moveRow(direction) {
@@ -162,6 +210,13 @@ export class SpreadsheetEditor {
     const rows = Math.max(1, sheet.rows.length), columns = Math.max(1, ...sheet.rows.map(row => row.length));
     const calculate = workbookCalculator(sheet, this.api);
     const toolbar = node("div", undefined, "productivity-toolbar");
+    const group = (label, ...children) => {
+      const wrapper = node("div", undefined, "productivity-toolbar-group");
+      wrapper.setAttribute("role", "group");
+      wrapper.setAttribute("aria-label", label);
+      wrapper.append(node("span", label, "productivity-toolbar-group-label"), ...children);
+      return wrapper;
+    };
     const select = node("select"); select.setAttribute("aria-label", "Current worksheet");
     this.model.sheets.forEach((value, i) => select.add(new Option(value.name, i)));
     select.value = this.sheet;
@@ -180,32 +235,40 @@ export class SpreadsheetEditor {
     }
     functionMenu.addEventListener("change", () => { this.insertFunction(functionMenu.value); functionMenu.value = ""; });
 
+    const rowActions = [["Insert row", () => this.insertRow()], ["Delete row", () => this.deleteRow()], ["Duplicate row", () => this.duplicateRow()], ["Move row up", () => this.moveRow(-1)], ["Move row down", () => this.moveRow(1)]];
     const rowMenu = node("select"); rowMenu.setAttribute("aria-label", "Row operations"); rowMenu.add(new Option("Row…", ""));
-    [["Insert row", () => this.insertRow()], ["Delete row", () => this.deleteRow()], ["Duplicate row", () => this.duplicateRow()], ["Move row up", () => this.moveRow(-1)], ["Move row down", () => this.moveRow(1)]].forEach(([label, callback]) => rowMenu.add(new Option(label, label)));
-    rowMenu.addEventListener("change", () => { const callback = [["Insert row", () => this.insertRow()], ["Delete row", () => this.deleteRow()], ["Duplicate row", () => this.duplicateRow()], ["Move row up", () => this.moveRow(-1)], ["Move row down", () => this.moveRow(1)]].find(([label]) => label === rowMenu.value)?.[1]; rowMenu.value = ""; callback?.(); });
+    rowActions.forEach(([label]) => rowMenu.add(new Option(label, label)));
+    rowMenu.addEventListener("change", () => { rowActions.find(([label]) => label === rowMenu.value)?.[1](); rowMenu.value = ""; });
 
     const columnMenu = node("select"); columnMenu.setAttribute("aria-label", "Column operations"); columnMenu.add(new Option("Column…", ""));
-    [["Insert column", () => this.insertColumn()], ["Delete column", () => this.deleteColumn()], ["Duplicate column", () => this.duplicateColumn()], ["Move column left", () => this.moveColumn(-1)], ["Move column right", () => this.moveColumn(1)]].forEach(([label]) => columnMenu.add(new Option(label, label)));
-    columnMenu.addEventListener("change", () => { const callback = [["Insert column", () => this.insertColumn()], ["Delete column", () => this.deleteColumn()], ["Duplicate column", () => this.duplicateColumn()], ["Move column left", () => this.moveColumn(-1)], ["Move column right", () => this.moveColumn(1)]].find(([label]) => label === columnMenu.value)?.[1]; columnMenu.value = ""; callback?.(); });
+    const columnActions = [["Insert column", () => this.insertColumn()], ["Delete column", () => this.deleteColumn()], ["Duplicate column", () => this.duplicateColumn()], ["Move column left", () => this.moveColumn(-1)], ["Move column right", () => this.moveColumn(1)]];
+    columnActions.forEach(([label]) => columnMenu.add(new Option(label, label)));
+    columnMenu.addEventListener("change", () => { columnActions.find(([label]) => label === columnMenu.value)?.[1](); columnMenu.value = ""; });
 
-    toolbar.append(select, name.wrapper,
-      action("+ Sheet", () => this.perform(() => {
+    const selectionInput = node("input");
+    selectionInput.type = "text";
+    selectionInput.setAttribute("aria-label", "Value or formula for selected cells");
+    selectionInput.placeholder = "Value or =formula";
+    const applySelection = action("Apply to selection", () => this.applyToSelection(selectionInput.value));
+    const selectedCells = this.selectionCells();
+    const selectionLabel = node("span", `${columnName(selectedCells.left)}${selectedCells.top + 1}:${columnName(selectedCells.right)}${selectedCells.bottom + 1}`, "selection-range-label");
+
+    toolbar.append(group("Worksheet", select, name.wrapper, action("+ Sheet", () => this.perform(() => {
         if (this.model.sheets.length >= SHEET_LIMITS.sheets) throw new Error("A workbook can contain up to 20 sheets.");
         let i = this.model.sheets.length + 1; while (this.model.sheets.some(s => s.name === `Sheet ${i}`)) i++;
         this.model.sheets.push({ name: `Sheet ${i}`, rows: Array.from({ length: 20 }, () => Array(8).fill(null)) });
         this.sheet = this.model.sheets.length - 1; this.page = 0;
-      })),
-      action("Delete sheet", async () => {
+      })), action("Delete sheet", async () => {
         if (this.model.sheets.length === 1) { this.error(new Error("Keep at least one worksheet.")); return; }
         if (!await this.confirm("Delete this worksheet?", "All cells in this worksheet will be removed. The shared copy is unchanged until you save.")) return;
         this.perform(() => { this.model.sheets.splice(this.sheet, 1); this.sheet = Math.max(0, this.sheet - 1); this.page = 0; });
-      }),
-      functionMenu,
-      rowMenu,
-      columnMenu,
-      action("+ Row", () => this.perform(() => { const rowIndex = sheet.rows.length; if (rowIndex >= SHEET_LIMITS.rows) throw new Error("Each sheet is limited to 2,000 rows."); sheet.rows.push(Array(columns).fill(null)); this.selectedRow = rowIndex; this.page = Math.floor(rowIndex / 30); })),
-      action("+ Column", () => this.perform(() => { if (columns >= SHEET_LIMITS.columns) throw new Error("Each sheet is limited to 100 columns."); if (!sheet.rows.length) sheet.rows.push([]); sheet.rows.forEach(row => { while (row.length < columns) row.push(null); row.push(null); }); this.selectedColumn = columns; })),
-      action("Clear cell", () => this.clearSelected()),
+      })),
+      group("Functions", functionMenu),
+      group("Structure", rowMenu, columnMenu,
+        action("+ Row", () => this.perform(() => { const rowIndex = sheet.rows.length; if (rowIndex >= SHEET_LIMITS.rows) throw new Error("Each sheet is limited to 2,000 rows."); sheet.rows.push(Array(columns).fill(null)); this.selectedRow = rowIndex; this.page = Math.floor(rowIndex / 30); })),
+        action("+ Column", () => this.perform(() => { if (columns >= SHEET_LIMITS.columns) throw new Error("Each sheet is limited to 100 columns."); if (!sheet.rows.length) sheet.rows.push([]); sheet.rows.forEach(row => { while (row.length < columns) row.push(null); row.push(null); }); this.selectedColumn = columns; })),
+      ),
+      group("Cell selection", node("span", selectionLabel, "selection-range-label"), selectionInput, applySelection, action("Clear selected", () => this.clearSelected())),
     );
     const result = node("output", "Select a cell to inspect its calculated value.", "cell-result");
     result.setAttribute("aria-live", "polite");
@@ -225,8 +288,25 @@ export class SpreadsheetEditor {
         input.value = raw && typeof raw === "object" ? computed.error || String(computed.value ?? "") : cellInput(raw);
         if (this.invalid.has(key)) { input.value = this.invalid.get(key); input.setAttribute("aria-invalid", "true"); }
         input.setAttribute("aria-label", `${columnName(c)}${r + 1}`);
+        input.dataset.row = r;
+        input.dataset.column = c;
         input.spellcheck = false;
         input.addEventListener("focus", () => { this.selectedRow = r; this.selectedColumn = c; });
+        input.addEventListener("click", event => this.selectCell(r, c, event.shiftKey));
+        input.addEventListener("keydown", event => {
+          const directions = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+          if (event.key === "Escape") { this.selectCell(r, c); return; }
+          const direction = directions[event.key];
+          if (!direction) return;
+          const row = r + direction[0], column = c + direction[1];
+          if (row < 0 || column < 0 || column >= SHEET_LIMITS.columns || row >= SHEET_LIMITS.rows) return;
+          const nextPage = Math.floor(row / 30);
+          if (nextPage !== this.page) this.page = nextPage;
+          event.preventDefault();
+          this.selectCell(row, column, event.shiftKey);
+          this.render();
+          this.container.querySelector(`[data-row="${row}"][data-column="${column}"]`)?.focus();
+        });
         input.addEventListener("focus", () => {
           input.value = this.invalid.has(key) ? this.invalid.get(key) : cellInput(sheet.rows[r]?.[c] ?? null);
           const current = calculate(r, c);
@@ -309,7 +389,8 @@ export class SpreadsheetEditor {
     const previous = action("Previous rows", () => { this.page--; this.render(); }); previous.disabled = this.page === 0;
     const next = action("Next rows", () => { this.page++; this.render(); }); next.disabled = (this.page + 1) * 30 >= rows;
     footer.append(previous, node("span", `Rows ${this.page * 30 + 1}–${Math.min(rows, (this.page + 1) * 30)} of ${rows} · ${columns} columns`), next);
-    this.container.replaceChildren(toolbar, result, scroll, footer, node("p", "Enter =SUM(A1:A5) or other common same-sheet formulas. Focus a formula cell and drag its green fill handle to copy and expand relative references. Prefix text with ' to avoid number/formula conversion. Cross-sheet, external, array, and unsupported formulas show errors.", "productivity-help"));
+    this.container.replaceChildren(toolbar, result, scroll, footer, node("p", "Enter =SUM(A1:A5) or other common same-sheet formulas. Focus a formula cell and drag its green fill handle to copy and expand relative references. Shift-click or use Shift+arrow keys to select a range, then apply a value or formula to every selected cell. Prefix text with ' to avoid number/formula conversion. Cross-sheet, external, array, and unsupported formulas show errors.", "productivity-help"));
+    this.updateSelectionUI();
   }
   destroy() { this.container.replaceChildren(); }
 }

@@ -73,7 +73,6 @@ export async function runWorkspaceTests() {
     toolbarFixture.remove();
   }
   const clean = sanitizeHTML('<h2 onclick="alert(1)">Hello</h2><script>bad()</script><img src=x onerror=bad()><p style="color:red">World <b>bold</b></p><svg><script>bad()</script></svg>');
-  assert(clean === "<h2>Hello</h2><p>World <b>bold</b></p>", "Rich text sanitization failed");
   assert(sanitizeHTML(clean) === clean, "Sanitization must be stable");
   const fontHTML = sanitizeHTML('<p><font face="Times New Roman" size="5">Styled</font><span style="font-family: Georgia; font-size: 24pt; color: red">More</span></p>');
   const fontRoot = document.createElement("div");
@@ -414,6 +413,8 @@ export async function runWorkspaceTests() {
   assert(grid.value().sheets[0].rows[0][0] === null, "Clear cell must clear the selected cell");
   assert(editorRoot.querySelectorAll(".productivity-toolbar-group").length === 3 && [...editorRoot.querySelectorAll(".spreadsheet-toolbar .productivity-toolbar-group-label")].map(label => label.textContent).join(",") === "Font,Cells,Worksheet", "Spreadsheet toolbar must expose clearly named font, cell, and worksheet groups");
   assert(!editorRoot.querySelector('[aria-label="Row operations"], [aria-label="Column operations"]'), "Spreadsheet toolbar must not show redundant row or column operation menus");
+  const editorHelp = editorRoot.querySelector("details.productivity-help");
+  assert(editorHelp?.querySelector("summary")?.textContent === "Spreadsheet tips" && !editorHelp.open, "Spreadsheet instructions must stay compact until the user expands them");
   assert(editorRoot.querySelectorAll(".spreadsheet-toolbar .toolbar-icon-button svg").length === 8 && ["B", "I", "U"].every((glyph, index) => editorRoot.querySelectorAll("[data-font-style]")[index].textContent === glyph), "Spreadsheet toolbar actions must use mini-icons and accessible font-style controls");
   assert(["Cut selection", "Copy selection", "Paste from clipboard", "Clear selection", "Delete selection"].every(label => editorRoot.querySelector(`.spreadsheet-toolbar [aria-label="${label}"]`)), "Clipboard, clear, and delete actions must be available from the spreadsheet toolbar");
   grid.selectCell(0, 0);

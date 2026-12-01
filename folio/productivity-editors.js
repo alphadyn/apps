@@ -7,6 +7,11 @@ function node(tag, text, className) {
   if (className) element.className = className;
   return element;
 }
+function helpDetails(label, text) {
+  const details = node("details", undefined, "productivity-help");
+  details.append(node("summary", label), node("p", text));
+  return details;
+}
 function action(label, callback) {
   const button = node("button", label, "secondary");
   button.type = "button";
@@ -1086,7 +1091,7 @@ export class SpreadsheetEditor {
     const previous = action("Previous rows", () => { this.page--; this.render(); }); previous.disabled = this.page === 0;
     const next = action("Next rows", () => { this.page++; this.render(); }); next.disabled = (this.page + 1) * 30 >= rows;
     footer.append(previous, node("span", `Rows ${this.page * 30 + 1}–${Math.min(rows, (this.page + 1) * 30)} of ${rows} · ${columns} columns`), next);
-    this.container.replaceChildren(toolbar, result, scroll, footer, node("p", "Use the + controls pinned after the final row in the row-header gutter and at the right end of the column headers to append one; drag them to add or remove trailing rows or columns. The row control is available on the last page and stays visible while scrolling. Contracting removes trailing contents. Drag row or column header edges to resize; click a header to select the entire row or column. Clicking outside the spreadsheet clears its selection. Choose a typeface, size, or text style to format the selected cells. Font formatting is saved in Folio JSON; other export formats may not preserve it. Enter =SUM(A1:A5) or other common same-sheet formulas. Focus a formula cell and drag its green fill handle to copy and expand relative references. Shift-click or use Shift+arrow keys to select a range, then apply a value or formula to every selected cell. Prefix text with ' to avoid number/formula conversion. Cross-sheet, external, array, and unsupported formulas show errors.", "productivity-help"));
+    this.container.replaceChildren(toolbar, result, scroll, footer, helpDetails("Spreadsheet tips", "Use the + controls to add rows or columns; drag them to change trailing counts. Drag row or column edges to resize. Select headers for whole rows or columns, or Shift-click / Shift+arrow to select a range. Use the toolbar to format, clear, delete, or apply values and formulas. Prefix text with ' to keep it literal. Formula fill adjusts relative references; only common same-sheet formulas are calculated, and unsupported formulas show errors."));
     this.updateSelectionUI();
   }
   clearSelection() {
@@ -1149,7 +1154,7 @@ export class PresentationEditor {
     notes.input.maxLength = 20000; notes.input.rows = 3;
     const fields = node("div", undefined, "slide-fields"); fields.append(title.wrapper, content.wrapper, notes.wrapper);
     const workspace = node("div", undefined, "slide-workspace"); workspace.append(navigation, preview);
-    this.container.replaceChildren(toolbar, node("p", `Slide ${this.current + 1} of ${this.model.slides.length} · Simple 16:9 text layout; preview scrolls long content.`, "productivity-help"), workspace, fields);
+    this.container.replaceChildren(toolbar, helpDetails("Slide tips", `Slide ${this.current + 1} of ${this.model.slides.length} · Simple 16:9 text layout; preview scrolls long content.`), workspace, fields);
   }
   move(direction) {
     const next = this.current + direction;

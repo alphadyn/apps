@@ -25,8 +25,8 @@
   <meta name="twitter:image:alt" content="Folio, a shared workspace for documents, designs, and published content.">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="styles.css?v=28">
-  <script type="module" src="app.js?v=33"></script>
+  <link rel="stylesheet" href="styles.css?v=30">
+  <script type="module" src="app.js?v=35"></script>
 </head>
 <body>
   <section id="auth" class="auth-screen">
@@ -93,7 +93,10 @@
   <dialog id="editorDialog" class="editor-dialog"><div class="editor-header"><div><span id="editorKind" class="eyebrow">DOCUMENT</span><h2 id="editorHeading">Untitled</h2></div><div class="editor-actions"><label id="exportFormatLabel" hidden><span class="export-caption">Export format</span><select id="exportFormat" aria-label="Export format"></select></label><button id="download" class="secondary">Export</button><button id="save" class="primary">Save changes</button><button id="closeEditor" class="icon-button" aria-label="Close editor">×</button></div></div>
     <div id="conflict" class="conflict" role="alert" hidden><strong>This item changed in another session.</strong><span>Your edits have not been overwritten. Export your work before loading the latest version.</span><button id="reloadEntry" class="secondary">Load latest</button></div>
     <div class="editor-layout"><section class="editor-main">
-      <p id="documentNotice" class="document-notice" hidden>Basic document conversion only. Advanced formatting, page layout, tables, images, comments, and tracked changes may be lost or simplified. Keep your original file. RTF is the legacy Word-compatible option; binary DOC is not supported. PDF uses bundled fonts; some scripts or symbols may not render.</p>
+      <details id="documentNotice" class="document-notice" hidden>
+        <summary>Format &amp; compatibility notes</summary>
+        <p class="document-notice-content"></p>
+      </details>
       <div id="formatToolbar" class="format-toolbar" role="toolbar" aria-label="Document formatting">
         <datalist id="fontChoices"><option value="Arial"><option value="Arial Black"><option value="Avenir"><option value="Baskerville"><option value="Bodoni MT"><option value="Book Antiqua"><option value="Calibri"><option value="Cambria"><option value="Candara"><option value="Century Gothic"><option value="Comic Sans MS"><option value="Consolas"><option value="Courier New"><option value="Didot"><option value="Franklin Gothic Medium"><option value="Futura"><option value="Garamond"><option value="Geneva"><option value="Georgia"><option value="Gill Sans"><option value="Helvetica"><option value="Impact"><option value="Lucida Console"><option value="Lucida Grande"><option value="Optima"><option value="Palatino"><option value="Rockwell"><option value="Tahoma"><option value="Times New Roman"><option value="Trebuchet MS"><option value="Verdana"></datalist>
         <div class="format-group" role="group" aria-label="Typeface and size">

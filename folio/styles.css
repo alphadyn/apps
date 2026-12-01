@@ -1389,11 +1389,31 @@ dialog .muted {
 }
 
 .productivity-toolbar span,
-.productivity-help,
 .cell-result {
   font-size: 11px;
   line-height: 1.6;
   overflow-wrap: anywhere;
+}
+
+.productivity-help {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fbfcf8;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.productivity-help summary {
+  color: var(--ink);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.productivity-help p {
+  margin: 8px 0 2px;
 }
 
 .cell-result {
@@ -2036,12 +2056,24 @@ dialog .muted {
 }
 
 .document-notice {
-  padding: 10px 12px;
+  margin: 0 0 10px;
+  padding: 8px 11px;
   background: #fff3dd;
   border: 1px solid #e8d8b8;
   border-radius: 6px;
   font-size: 11px;
   color: #806935;
+}
+
+.document-notice summary {
+  color: #705b2a;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.document-notice-content {
+  margin: 7px 0 1px;
+  line-height: 1.5;
 }
 
 .export-caption {

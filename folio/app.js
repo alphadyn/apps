@@ -16,7 +16,7 @@ import { DOCUMENT_IMPORTS, DOCUMENT_WARNING, importDocument } from "./document-i
 import { newWorkbook, importWorkbook, exportWorkbook, formulaLibrary, SHEET_IMPORTS, SHEET_EXPORTS, SHEET_WARNING } from "./spreadsheet.js?v=9";
 import { newPresentation, importPresentation, exportPresentation, SLIDE_IMPORTS, SLIDE_EXPORTS, SLIDE_WARNING } from "./presentation.js";
 import { parseProductivity, productivityFilename, importProductivityHTML } from "./productivity.js?v=5";
-import { SpreadsheetEditor, PresentationEditor } from "./productivity-editors.js?v=34";
+import { SpreadsheetEditor, PresentationEditor } from "./productivity-editors.js?v=36";
 import { IWORK_TYPES, convertIwork, exportIwork, iworkBlob, iworkExtension, pagesPreview, readIwork } from "./iwork.js?v=5";
 import { updateDocumentToolbar } from "./document-toolbar.js";
 import { FILE_DRAG_TYPE, bindFileDropTarget, validateMove } from "./file-move.js";
@@ -425,8 +425,10 @@ async function openEditor(entry) {
   $("exportFormat").replaceChildren(...Object.entries(formats).map(([value, name]) => new Option(name, value)));
   if (Object.hasOwn(formats, previousFormat)) $("exportFormat").value = previousFormat;
   $("exportFormatLabel").hidden = !["document", "spreadsheet", "presentation"].includes(entry.kind);
-  $("documentNotice").hidden = !["document", "spreadsheet", "presentation"].includes(entry.kind);
-  $("documentNotice").textContent = entry.kind === "spreadsheet" ? SHEET_WARNING : entry.kind === "presentation" ? SLIDE_WARNING : `${DOCUMENT_WARNING} Microsoft Office exports use DOCX and RTF. Open formats use ODT or flat FODT. PDF preserves a print-friendly layout. Typeface and size are preserved in Folio and HTML exports, but other formats may lose them. Fonts must be available on the viewing device. PDF uses bundled fonts; some scripts or symbols may not render.`;
+  const notice = $("documentNotice");
+  notice.hidden = !["document", "spreadsheet", "presentation"].includes(entry.kind);
+  notice.open = false;
+  notice.querySelector(".document-notice-content").textContent = entry.kind === "spreadsheet" ? SHEET_WARNING : entry.kind === "presentation" ? SLIDE_WARNING : `${DOCUMENT_WARNING} Microsoft Office exports use DOCX and RTF. Open formats use ODT or flat FODT. PDF preserves a print-friendly layout. Typeface and size are preserved in Folio and HTML exports, but other formats may lose them. Fonts must be available on the viewing device. PDF uses bundled fonts; some scripts or symbols may not render.`;
   $("editorKind").textContent = kinds[entry.kind];
   $("entryTitle").value = entry.title;
   $("entryDescription").value = entry.description;

@@ -422,6 +422,10 @@ export async function runWorkspaceTests() {
   assert(formattedBlank.style.fontName === "Georgia" && formattedBlank.style.bold === true, "Font toolbar styles must apply to blank cells and persist in the workbook");
   assert(parseProductivity(JSON.stringify(grid.value()), "spreadsheet").sheets[0].rows[0][0].style.fontName === "Georgia", "Font formatting must survive a Folio JSON save and reopen");
   assert(editorRoot.querySelector('[aria-label="A1"]').style.fontFamily.includes("Georgia") && editorRoot.querySelector('[data-font-style="bold"]').getAttribute("aria-pressed") === "true", "Formatted cells and toolbar state must update together");
+  const formattedCell = editorRoot.querySelector('[aria-label="A1"]');
+  formattedCell.value = "42"; formattedCell.dispatchEvent(new Event("input"));
+  assert(grid.value().sheets[0].rows[0][0].value === 42 && grid.value().sheets[0].rows[0][0].style.fontName === "Georgia", "Editing a formatted cell must preserve its formatting");
+  formattedCell.value = ""; formattedCell.dispatchEvent(new Event("input"));
   grid.selectCell(0, 0);
   editorRoot.querySelector('[aria-label="A1"]').dispatchEvent(new MouseEvent("click", { bubbles: true }));
   editorRoot.querySelector('[aria-label="B2"]').dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
@@ -464,7 +468,9 @@ export async function runWorkspaceTests() {
   try { validateWorkbook({ ...grid.value(), sheets: [{ ...grid.value().sheets[0], columnWidths: { 1: 20 } }] }); } catch { invalidDimensionsRejected = true; }
   assert(invalidDimensionsRejected, "Invalid worksheet dimensions must be rejected");
   const columnMargin = editorRoot.querySelector(".column-margin-handle");
-  assert(columnMargin.closest("th[scope=col][data-column]"), "The column incrementer must remain associated with a valid column header");
+  const columnMarginHeader = columnMargin.closest("th[scope=col][data-column]");
+  assert(columnMarginHeader?.classList.contains("sheet-column-margin"), "The column incrementer must remain in the worksheet's trailing column header");
+  assert(getComputedStyle(columnMarginHeader).position === "sticky" && getComputedStyle(columnMarginHeader).right === "0px", "The column incrementer must stay pinned at the right edge while scrolling");
   columnMargin.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
   assert(Math.max(...grid.value().sheets[0].rows.map(row => row.length)) === 9, "Extending the column margin must append a column");
   grid.model.sheets[0].rows[0][8] = "remove me";

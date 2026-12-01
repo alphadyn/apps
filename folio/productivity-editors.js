@@ -45,6 +45,21 @@ function field(label, value, callback, multiline = false) {
   return { wrapper, input };
 }
 
+function columnCount(sheet) {
+  return Math.max(1, ...sheet.rows.map(row => row.length));
+}
+
+function ensureCell(sheet, row, column) {
+  while (sheet.rows.length <= row) sheet.rows.push([]);
+  while (sheet.rows[row].length <= column) sheet.rows[row].push(null);
+  return sheet.rows[row][column];
+}
+
+function cellContent(value) {
+  if (!value || typeof value !== "object") return { value };
+  return Object.fromEntries(["formula", "value"].filter(key => Object.hasOwn(value, key)).map(key => [key, value[key]]));
+}
+
 export class SpreadsheetEditor {
   constructor(container, value, api, onChange, onError, onConfirm) {
     this.container = container;
@@ -91,8 +106,7 @@ export class SpreadsheetEditor {
     if (!template) return;
     this.perform(() => {
       const sheet = this.model.sheets[this.sheet];
-      while (sheet.rows.length <= this.selectedRow) sheet.rows.push([]);
-      while (sheet.rows[this.selectedRow].length <= this.selectedColumn) sheet.rows[this.selectedRow].push(null);
+      ensureCell(sheet, this.selectedRow, this.selectedColumn);
       this.setCellValue(sheet, this.selectedRow, this.selectedColumn, { formula: template });
     });
   }
@@ -106,7 +120,7 @@ export class SpreadsheetEditor {
     this.updateSelectionUI();
   }
   selectRow(row) {
-    const columns = Math.max(1, ...this.model.sheets[this.sheet].rows.map(values => values.length));
+    const columns = columnCount(this.model.sheets[this.sheet]);
     this.selectedRow = row;
     this.selectedColumn = 0;
     this.selectionActive = true;
@@ -183,7 +197,7 @@ export class SpreadsheetEditor {
   resizeMargin(kind, delta) {
     if (!delta) return;
     const sheet = this.model.sheets[this.sheet];
-    const current = kind === "column" ? Math.max(1, ...sheet.rows.map(row => row.length)) : sheet.rows.length;
+    const current = kind === "column" ? columnCount(sheet) : sheet.rows.length;
     const limit = SHEET_DIMENSIONS[kind].limit;
     const next = Math.max(1, Math.min(limit, current + delta));
     if (next === current) return;
@@ -201,7 +215,7 @@ export class SpreadsheetEditor {
         this.selectedColumn = Math.min(this.selectedColumn, next - 1);
       } else {
         if (next > current) {
-          const columns = Math.max(1, ...sheet.rows.map(row => row.length));
+          const columns = columnCount(sheet);
           for (let row = current; row < next; row++) sheet.rows.push(Array(columns).fill(null));
         } else if (next < current) {
           sheet.rows.splice(next);
@@ -303,7 +317,7 @@ export class SpreadsheetEditor {
       const row = Number(input?.dataset.row), column = Number(input?.dataset.column);
       td.classList.toggle("range-selected", Boolean(range && row >= range.top && row <= range.bottom && column >= range.left && column <= range.right));
     });
-    this.container.querySelectorAll(".sheet-grid thead th[data-column], .sheet-grid tbody th[data-row]").forEach(header => {
+    this.container.querySelectorAll(".sheet-grid thead th[data-column]:not(.sheet-column-margin), .sheet-grid tbody th[data-row]").forEach(header => {
       const column = Number(header.dataset.column), row = Number(header.dataset.row);
       header.classList.toggle("range-selected", Boolean(range && (this.selectionType === "column" && header.hasAttribute("data-column") && column >= range.left && column <= range.right || this.selectionType === "row" && header.hasAttribute("data-row") && row >= range.top && row <= range.bottom)));
     });
@@ -324,10 +338,7 @@ export class SpreadsheetEditor {
     const previous = sheet.rows[row]?.[column] ?? null;
     const style = previous && typeof previous === "object" ? previous.style : null;
     if (style && Object.keys(style).length) {
-      const content = value && typeof value === "object"
-        ? Object.fromEntries(["formula", "value"].filter(key => Object.hasOwn(value, key)).map(key => [key, value[key]]))
-        : { value };
-      sheet.rows[row][column] = { ...content, style: structuredClone(style) };
+      sheet.rows[row][column] = { ...cellContent(value), style: structuredClone(style) };
     } else sheet.rows[row][column] = value;
   }
   applyFontProperty(property, value) {
@@ -336,13 +347,9 @@ export class SpreadsheetEditor {
     this.perform(() => {
       const sheet = this.model.sheets[this.sheet];
       for (let row = top; row <= bottom; row++) {
-        while (sheet.rows.length <= row) sheet.rows.push([]);
         for (let column = left; column <= right; column++) {
-          while (sheet.rows[row].length <= column) sheet.rows[row].push(null);
-          const previous = sheet.rows[row][column];
-          const content = previous && typeof previous === "object"
-            ? Object.fromEntries(["formula", "value"].filter(key => Object.hasOwn(previous, key)).map(key => [key, previous[key]]))
-            : { value: previous };
+          const previous = ensureCell(sheet, row, column);
+          const content = cellContent(previous);
           const style = { ...(previous && typeof previous === "object" ? previous.style : {}) };
           if (value === null || value === "") delete style[property];
           else style[property] = value;
@@ -366,9 +373,8 @@ export class SpreadsheetEditor {
       const sheet = this.model.sheets[this.sheet];
       if (bottom >= SHEET_LIMITS.rows || right >= SHEET_LIMITS.columns) throw new Error("Selection exceeds sheet limits.");
       for (let row = top; row <= bottom; row++) {
-        while (sheet.rows.length <= row) sheet.rows.push([]);
         for (let column = left; column <= right; column++) {
-          while (sheet.rows[row].length <= column) sheet.rows[row].push(null);
+          ensureCell(sheet, row, column);
           const next = value && typeof value === "object"
             ? { formula: expandFormula(value.formula, row - anchor.row, column - anchor.column) }
             : value;
@@ -379,7 +385,7 @@ export class SpreadsheetEditor {
   }
   insertRow(index = this.selectedRow) {
     this.perform(() => {
-      const sheet = this.model.sheets[this.sheet], columns = Math.max(1, ...sheet.rows.map(row => row.length));
+      const sheet = this.model.sheets[this.sheet], columns = columnCount(sheet);
       if (sheet.rows.length >= SHEET_LIMITS.rows) throw new Error("Each sheet is limited to 2,000 rows.");
       const rowIndex = Math.max(0, Math.min(index, sheet.rows.length));
       sheet.rows.splice(rowIndex, 0, Array(columns).fill(null));
@@ -401,7 +407,7 @@ export class SpreadsheetEditor {
   }
   insertColumn() {
     this.perform(() => {
-      const sheet = this.model.sheets[this.sheet], columns = Math.max(1, ...sheet.rows.map(row => row.length));
+      const sheet = this.model.sheets[this.sheet], columns = columnCount(sheet);
       if (columns >= SHEET_LIMITS.columns) throw new Error("Each sheet is limited to 100 columns.");
       if (!sheet.rows.length) sheet.rows.push([]);
       sheet.rows.forEach(row => { while (row.length < columns) row.push(null); row.splice(Math.min(this.selectedColumn, row.length), 0, null); });
@@ -410,7 +416,7 @@ export class SpreadsheetEditor {
   }
   deleteColumn() {
     this.perform(() => {
-      const sheet = this.model.sheets[this.sheet], columns = Math.max(1, ...sheet.rows.map(row => row.length));
+      const sheet = this.model.sheets[this.sheet], columns = columnCount(sheet);
       if (columns <= 1) throw new Error("Keep at least one column.");
       sheet.rows.forEach(row => row.splice(Math.min(this.selectedColumn, columns - 1), 1));
       this.shiftDimension(sheet, "column", Math.min(this.selectedColumn, columns - 1), -1);
@@ -431,7 +437,7 @@ export class SpreadsheetEditor {
   }
   duplicateColumn() {
     this.perform(() => {
-      const sheet = this.model.sheets[this.sheet], columns = Math.max(1, ...sheet.rows.map(row => row.length));
+      const sheet = this.model.sheets[this.sheet], columns = columnCount(sheet);
       if (columns >= SHEET_LIMITS.columns) throw new Error("Each sheet is limited to 100 columns.");
       sheet.rows.forEach(row => { while (row.length < columns) row.push(null); row.splice(Math.min(this.selectedColumn + 1, row.length), 0, structuredClone(row[Math.min(this.selectedColumn, row.length - 1)])); });
       const index = this.selectedColumn + 1;
@@ -472,10 +478,9 @@ export class SpreadsheetEditor {
       const left = Math.min(sourceColumn, endColumn), right = Math.max(sourceColumn, endColumn);
       if (bottom - top > SHEET_LIMITS.rows || right - left > SHEET_LIMITS.columns) throw new Error("Formula fill exceeds sheet limits.");
       for (let r = top; r <= bottom; r++) {
-        while (sheet.rows.length <= r) sheet.rows.push([]);
         for (let c = left; c <= right; c++) {
           if (r === sourceRow && c === sourceColumn) continue;
-          while (sheet.rows[r].length <= c) sheet.rows[r].push(null);
+          ensureCell(sheet, r, c);
           const source = sheet.rows[sourceRow]?.[sourceColumn] ?? null;
           if (source && typeof source === "object" && typeof source.formula === "string") {
             sheet.rows[r][c] = { formula: expandFormula(source.formula, r - sourceRow, c - sourceColumn), ...(source.style ? { style: structuredClone(source.style) } : {}) };
@@ -489,7 +494,7 @@ export class SpreadsheetEditor {
   moveColumn(direction) {
     this.perform(() => {
       const sheet = this.model.sheets[this.sheet];
-      const columns = Math.max(1, ...sheet.rows.map(row => row.length));
+      const columns = columnCount(sheet);
       const to = this.selectedColumn + direction;
       if (to < 0 || to >= columns) throw new Error(direction < 0 ? "This column is already first." : "This column is already last.");
       sheet.rows.forEach(row => { while (row.length < columns) row.push(null); [row[this.selectedColumn], row[to]] = [row[to], row[this.selectedColumn]]; });
@@ -499,7 +504,7 @@ export class SpreadsheetEditor {
   }
   render() {
     const sheet = this.model.sheets[this.sheet];
-    const rows = Math.max(1, sheet.rows.length), columns = Math.max(1, ...sheet.rows.map(row => row.length));
+    const rows = Math.max(1, sheet.rows.length), columns = columnCount(sheet);
     const calculate = workbookCalculator(sheet, this.api);
     const toolbar = node("div", undefined, "productivity-toolbar spreadsheet-toolbar");
     const group = (label, ...children) => {
@@ -632,7 +637,10 @@ export class SpreadsheetEditor {
     }
     const columnMargin = node("th");
     columnMargin.className = "sheet-column-margin";
-    columnMargin.setAttribute("aria-hidden", "true");
+    columnMargin.scope = "col";
+    columnMargin.dataset.column = columns - 1;
+    columnMargin.setAttribute("aria-label", `${columnName(columns - 1)} (column controls)`);
+    columnMargin.append(this.marginHandle("column", sheet.columnWidths?.[columns - 1] ?? SHEET_DIMENSIONS.column.default));
     headings.append(columnMargin);
     head.append(headings); table.append(head);
     const body = node("tbody");
@@ -690,8 +698,7 @@ export class SpreadsheetEditor {
           try {
             const value = inputCell(input.value);
             const previous = sheet.rows[r]?.[c] ?? null;
-            while (sheet.rows.length <= r) sheet.rows.push([]);
-            while (sheet.rows[r].length <= c) sheet.rows[r].push(null);
+            ensureCell(sheet, r, c);
             this.setCellValue(sheet, r, c, value);
             try { validateWorkbook(this.model); } catch (error) { sheet.rows[r][c] = previous; throw error; }
             this.invalid.delete(key);
@@ -715,9 +722,8 @@ export class SpreadsheetEditor {
             const pasted = text.replace(/\r\n/g, "\n").replace(/\n$/, "").split("\n").map(row => row.split("\t"));
             if (r + pasted.length > SHEET_LIMITS.rows || pasted.some(row => c + row.length > SHEET_LIMITS.columns)) throw new Error("Pasted cells exceed sheet limits.");
             for (let i = 0; i < pasted.length; i++) {
-              while (sheet.rows.length <= r + i) sheet.rows.push([]);
               for (let j = 0; j < pasted[i].length; j++) {
-                while (sheet.rows[r + i].length <= c + j) sheet.rows[r + i].push(null);
+                ensureCell(sheet, r + i, c + j);
                 this.setCellValue(sheet, r + i, c + j, inputCell(pasted[i][j]));
               }
             }
@@ -774,17 +780,7 @@ export class SpreadsheetEditor {
       table.append(foot);
     }
     const scroll = node("div", undefined, "sheet-scroll");
-    const columnDock = node("div", undefined, "sheet-column-dock");
-    const columnDockTable = node("table", undefined, "sheet-margin-dock-grid sheet-column-dock-grid");
-    const columnDockHead = node("thead"), columnDockRow = node("tr"), columnDockHeader = node("th");
-    columnDockHeader.scope = "col";
-    columnDockHeader.dataset.column = columns - 1;
-    columnDockHeader.append(this.marginHandle("column", sheet.columnWidths?.[columns - 1] ?? SHEET_DIMENSIONS.column.default));
-    columnDockRow.append(columnDockHeader);
-    columnDockHead.append(columnDockRow);
-    columnDockTable.append(columnDockHead);
-    columnDock.append(columnDockTable);
-    scroll.append(columnDock, table);
+    scroll.append(table);
     const footer = node("div", undefined, "productivity-toolbar");
     const previous = action("Previous rows", () => { this.page--; this.render(); }); previous.disabled = this.page === 0;
     const next = action("Next rows", () => { this.page++; this.render(); }); next.disabled = (this.page + 1) * 30 >= rows;

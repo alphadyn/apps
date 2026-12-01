@@ -1439,7 +1439,9 @@ dialog .muted {
 }
 
 .sheet-grid .sheet-column-margin {
-  position: relative;
+  position: sticky;
+  right: 0;
+  z-index: 3;
   width: 16px;
   min-width: 16px;
   padding: 0;
@@ -1452,49 +1454,6 @@ dialog .muted {
   padding: 0;
   border-right: 0;
   background: #f8faf5;
-}
-
-.sheet-column-dock {
-  position: sticky;
-  left: 0;
-  z-index: 5;
-  height: 0;
-  pointer-events: none;
-}
-
-.sheet-column-dock {
-  top: 0;
-  width: 100%;
-}
-
-.sheet-margin-dock-grid {
-  position: absolute;
-  border-collapse: separate;
-  border-spacing: 0;
-  table-layout: fixed;
-  pointer-events: none;
-}
-
-.sheet-margin-dock-grid th {
-  box-sizing: border-box;
-  position: relative;
-  min-width: 0;
-  padding: 0;
-  border-right: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  background: #e8eee1;
-}
-
-.sheet-column-dock-grid {
-  top: 0;
-  right: 0;
-  width: 16px;
-  height: 30px;
-}
-
-.sheet-column-dock-grid th {
-  width: 16px;
-  height: 30px;
 }
 
 .sheet-grid tfoot th {

@@ -12,6 +12,8 @@ The preview-page generation steps use public app configuration and do not need d
 
 After the builds, [stage_pages.py](scripts/stage_pages.py) stages the site in an empty directory outside the source tree. Generated data, histories, and share pages are included. Hidden files (including `.env`), Git metadata, editor settings, caches, dependencies, tests, Python/shell source, serverless API source, private key files, and SQLite databases and sidecars are excluded. Symlinks are not published. Staging is regression-tested and refuses to overwrite an existing artifact. This does not remove files from Git history or previous deployments.
 
+Shared portfolio logos and social artwork are served from [assets/brand/](assets/brand/); app-specific artwork stays within each app. Both Pages staging and Vercel include this directory without extra build configuration. When changing shared image paths, update the catalog, share-preview page, generation script, and Nexus API fallback together. Deploy the Pages assets before deploying an API fallback that references a new Pages URL.
+
 ## Folio collaborative workspace
 
 [Folio](folio/README.md) is deployed at `/apps/folio/` with the same static Pages artifact; no additional Node build, application server, or Vercel project is needed. Apply its additive [Supabase schema](folio/supabase-schema.sql), enable confirmed-email authentication, configure SMTP and redirect URLs, and set only the public URL/key in [supabase-config.js](folio/supabase-config.js). The configuration ships empty, so authentication/shared saves require this administrator setup. The clearly labeled in-memory demo works without it.

@@ -6,7 +6,8 @@ import resvg_py
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "social-preview.png"
+BRAND = ROOT / "assets" / "brand"
+OUT = BRAND / "social-preview.png"
 W, H = 1200, 630
 
 
@@ -63,11 +64,11 @@ for y in range(18, H, 48):
 rounded(draw, (18, 18, W - 18, H - 18), 28, None, (141, 177, 201, 35), 1)
 
 # Brand lockup.
-mark = brand_image(ROOT / "alphadyn-signika-mark.svg", 64, 64)
+mark = brand_image(BRAND / "alphadyn-signika-mark.svg", 64, 64)
 image.paste(mark, (66, 41), mark)
-wordmark = brand_image(ROOT / "alphadyn-signika-wordmark.svg", 160, 48, transparent_background=True)
+wordmark = brand_image(BRAND / "alphadyn-signika-wordmark.svg", 160, 48, transparent_background=True)
 image.paste(wordmark, (140, 42), wordmark)
-apps_wordmark = brand_image(ROOT / "scripts" / "social-preview-apps.svg", 76, 48)
+apps_wordmark = brand_image(BRAND / "social-preview-apps.svg", 76, 48)
 image.paste(apps_wordmark, (300, 42), apps_wordmark)
 draw.text((148, 85), "APPLIED INTELLIGENCE", font=font(9, True), fill=(148, 169, 192, 255))
 draw.line((66, 119, 1134, 119), fill=(136, 164, 194, 55), width=1)

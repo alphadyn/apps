@@ -6,7 +6,7 @@ from scripts.stage_pages import stage
 
 def test_staging_excludes_runtime_files_and_keeps_app_assets(tmp_path):
     source, output = tmp_path / "source", tmp_path / "public"
-    expected = {"index.html", "folio/index.html", "folio/app.js", "folio/styles.css", "folio/supabase-schema.sql"}
+    expected = {"index.html", "assets/brand/alphadyn-signika-mark.svg", "assets/brand/social-preview.png", "folio/index.html", "folio/app.js", "folio/styles.css", "folio/supabase-schema.sql"}
     excluded = {
         ".env", ".env.production", ".git/config", ".vscode/tasks.json",
         "nexus/cms_database.db", "nexus/cms_database.db-wal", "nexus/cms_database.db-shm",
@@ -43,3 +43,11 @@ def test_staging_excludes_runtime_files_and_keeps_app_assets(tmp_path):
     assert set(re.findall(r'\$\("([^"]+)"\)', js)) <= set(ids)
     for asset in re.findall(r'(?:src|href)="([^"]+\.(?:js|css|svg))"', html):
         assert (root / "folio" / asset).is_file()
+
+    for page in ["index.html", "share-preview.html"]:
+        content = (root / page).read_text()
+        for asset in re.findall(r'(?:src|href|content)="((?:https://alphadyn.github.io/apps/)?assets/brand/[^"]+)"', content):
+            relative = asset.removeprefix("https://alphadyn.github.io/apps/").split("?", 1)[0]
+            assert (root / relative).is_file(), f"{page} references missing brand asset: {relative}"
+    assert not list(root.glob("alphadyn-signika-*")), "Shared branding belongs in assets/brand"
+    assert not (root / "social-preview.png").exists(), "Portfolio preview belongs in assets/brand"

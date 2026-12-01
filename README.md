@@ -6,7 +6,9 @@ This repository is a portfolio-style collection of **20 active, independent proj
 
 The [landing page](index.html) is the visual launch point for the portfolio. It highlights four featured projects and provides an alphabetical catalog of all 20 apps and experiments, each with a short summary, category, icon, and launch link. Project pages link back to this repository and its catalog documentation.
 
-Its social link-preview image is generated from the Signika logo SVGs with `python3 -m scripts.generate_social_preview` (requires Pillow and resvg-py, installable with `python3 -m pip install Pillow resvg-py`). After changing the image, update the version in the landing page's Open Graph and Twitter image URLs to encourage cache refreshes; preview caching is controlled by each sharing platform.
+Shared portfolio brand assets live in [assets/brand/](assets/brand/): Signika marks and wordmarks (SVG/PNG), the Apps wordmark SVG, and the portfolio social-preview PNG. App-specific icons and artwork stay with their respective projects.
+
+The social link-preview image is generated from those SVGs with `python3 -m scripts.generate_social_preview` (requires Pillow and resvg-py, installable with `python3 -m pip install Pillow resvg-py`). The generator writes `assets/brand/social-preview.png`. After changing the image, update the version in the landing page's Open Graph and Twitter image URLs, [share preview](share-preview.html), and [Nexus share fallback](api/nexus-share.js) to encourage cache refreshes; preview caching is controlled by each sharing platform.
 
 App header brand and icon controls are app-specific: some reload or return to an entry page, some reset a view, and some are decorative. Each application README documents its behavior.
 

@@ -58,7 +58,7 @@ let productivityEditor = null;
 let editorSelection = null;
 let pagesPreviewURL = null;
 let pagesPreviewGeneration = 0;
-const documentFormats = { html: "HTML", docx: "DOCX (Word)", odt: "ODF Text (.odt)", fodt: "FODT (flat OpenDocument)", pages: "Pages (basic conversion)", pdf: "PDF", rtf: "RTF (legacy Word)", md: "Markdown", txt: "Plain text" };
+const documentFormats = { docx: "Microsoft Word (.docx)", odt: "OpenDocument Text (.odt)", fodt: "Flat OpenDocument Text (.fodt)", pdf: "PDF (.pdf)", rtf: "Microsoft Word-compatible RTF (.rtf)", pages: "Apple Pages (basic conversion)", html: "HTML (.html)", md: "Markdown (.md)", txt: "Plain text (.txt)" };
 
 function notify(message, error = false) {
   clearTimeout(toastTimer);
@@ -399,7 +399,7 @@ async function openEditor(entry) {
   if (Object.hasOwn(formats, previousFormat)) $("exportFormat").value = previousFormat;
   $("exportFormatLabel").hidden = !["document", "spreadsheet", "presentation"].includes(entry.kind);
   $("documentNotice").hidden = !["document", "spreadsheet", "presentation"].includes(entry.kind);
-  $("documentNotice").textContent = entry.kind === "spreadsheet" ? SHEET_WARNING : entry.kind === "presentation" ? SLIDE_WARNING : `${DOCUMENT_WARNING} Typeface and size are preserved in Folio and HTML exports, but other formats may lose them. Fonts must be available on the viewing device. RTF is the legacy Word-compatible option; binary DOC is not supported. PDF uses bundled fonts; some scripts or symbols may not render.`;
+  $("documentNotice").textContent = entry.kind === "spreadsheet" ? SHEET_WARNING : entry.kind === "presentation" ? SLIDE_WARNING : `${DOCUMENT_WARNING} Microsoft Office exports use DOCX and RTF. Open formats use ODT or flat FODT. PDF preserves a print-friendly layout. Typeface and size are preserved in Folio and HTML exports, but other formats may lose them. Fonts must be available on the viewing device. PDF uses bundled fonts; some scripts or symbols may not render.`;
   $("editorKind").textContent = kinds[entry.kind];
   $("entryTitle").value = entry.title;
   $("entryDescription").value = entry.description;
@@ -766,8 +766,7 @@ $("upload").addEventListener("click", () => {
   if (!state.space) $("spaceDialog").showModal();
   else $("fileInput").click();
 });
-$("fileInput").addEventListener("change", event => run(async () => {
-  const files = [...event.target.files];
+async function uploadFiles(files) {
   let count = 0;
   try {
     for (const file of files) {
@@ -781,9 +780,36 @@ $("fileInput").addEventListener("change", event => run(async () => {
   } catch (error) {
     throw new Error(`${error.message}${count ? ` ${count} earlier file(s) were uploaded successfully.` : ""}`);
   } finally {
-    event.target.value = "";
+    $("fileInput").value = "";
   }
-}));
+}
+$("fileInput").addEventListener("change", event => run(() => uploadFiles([...event.target.files])));
+
+let dragDepth = 0;
+const workspaceMain = $("workspaceMain");
+workspaceMain.addEventListener("dragenter", event => {
+  event.preventDefault();
+  if (!event.dataTransfer?.types.includes("Files")) return;
+  dragDepth++;
+  workspaceMain.classList.add("drag-over");
+});
+workspaceMain.addEventListener("dragover", event => {
+  event.preventDefault();
+  if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+});
+workspaceMain.addEventListener("dragleave", event => {
+  event.preventDefault();
+  if (!event.dataTransfer?.types.includes("Files") || --dragDepth > 0) return;
+  workspaceMain.classList.remove("drag-over");
+});
+workspaceMain.addEventListener("drop", event => {
+  event.preventDefault();
+  dragDepth = 0;
+  workspaceMain.classList.remove("drag-over");
+  if (!state.space) { $("spaceDialog").showModal(); return; }
+  const files = [...(event.dataTransfer?.files || [])];
+  if (files.length) run(() => uploadFiles(files));
+});
 ["search", "statusFilter", "sort"].forEach(id => $(id).addEventListener(id === "search" ? "input" : "change", render));
 ["grid", "list"].forEach(view => $(`${view}View`).addEventListener("click", () => {
   $("fileGrid").classList.toggle("list", view === "list");

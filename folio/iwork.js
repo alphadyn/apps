@@ -132,6 +132,35 @@ function pagesFont(format) {
   return face ? { name: face[0], weight: face[1] } : { name: format.fontName };
 }
 
+function pagesImageHTML(pages) {
+  const figures = [];
+  for (const image of pages.images()) {
+    const bytes = image.data?.();
+    if (!bytes?.length) continue;
+    let mime = "image/png";
+    if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) mime = "image/jpeg";
+    else if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) mime = "image/gif";
+    else if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) mime = "image/webp";
+    let binary = "";
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+    const figure = document.createElement("figure");
+    const img = document.createElement("img");
+    img.src = `data:${mime};base64,${btoa(binary)}`;
+    img.alt = image.accessibilityDescription || image.fileName || "Embedded Pages image";
+    const geometry = image.geometry?.();
+    if (geometry) {
+      if (Number.isFinite(geometry.width) && geometry.width > 1) figure.style.width = `${geometry.width}pt`;
+      if (Number.isFinite(geometry.height) && geometry.height > 1) img.style.height = `${geometry.height}pt`;
+      if (Number.isFinite(geometry.x)) figure.style.marginLeft = `${geometry.x}pt`;
+      if (Number.isFinite(geometry.y)) figure.style.marginTop = `${geometry.y}pt`;
+    }
+    figure.append(img);
+    figures.push(figure);
+  }
+  return figures;
+}
+
 function pagesColor(color) {
   if (!color) return "";
   if (![color.r, color.g, color.b].every(value => Number.isFinite(value) && value >= 0 && value <= 1) ||
@@ -146,7 +175,7 @@ function pagesColor(color) {
 function literalPagesHTML(pages, api, allowDrawables = false) {
   const storage = pages.bodyOrUndefined;
   if (!storage || storage.attachments().length || storage.footnotes().length || storage.comments().length ||
-      pages.tables().length || pages.images().length || (!allowDrawables && pages.drawables().length) ||
+      pages.tables().length || (!allowDrawables && pages.drawables().length) ||
       pages.textStorages(api.STORAGE_KIND.HEADER).some(item => item.text.trim()) ||
       pages.textStorages(api.STORAGE_KIND.TEXTBOX).some(item => item.text.trim())) {
     throw new Error("Pages text cannot be converted without alteration. This document contains additional content that cannot safely use the text-preserving fallback. Export it from Pages instead; the original is unchanged.");
@@ -229,6 +258,7 @@ function literalPagesHTML(pages, api, allowDrawables = false) {
     if (!block.hasChildNodes()) block.append(document.createElement("br"));
     (list || root).append(block);
   }
+  for (const figure of pagesImageHTML(pages)) root.append(figure);
   return root.hasAttribute("data-folio-page") ? root.outerHTML : root.innerHTML;
 }
 

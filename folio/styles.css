@@ -1040,6 +1040,13 @@ main {
   font-size: 12px
 }
 
+.workspace-main.drag-over,
+#workspaceMain.drag-over {
+outline: 3px dashed #276452;
+outline-offset: -12px;
+background: #f3f6ed
+}
+
 .demo-banner {
   padding: 10px 14px;
   background: #edf3e6;

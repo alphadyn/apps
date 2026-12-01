@@ -22,7 +22,7 @@ export function validFontName(value) {
 
 export function sanitizeHTML(source) {
   const parsed = new DOMParser().parseFromString(source, "text/html");
-  const allowed = new Set(["P", "BR", "B", "STRONG", "I", "EM", "U", "S", "H1", "H2", "H3", "UL", "OL", "LI", "BLOCKQUOTE", "PRE", "CODE", "DIV"]);
+  const allowed = new Set(["P", "BR", "B", "STRONG", "I", "EM", "U", "S", "H1", "H2", "H3", "UL", "OL", "LI", "BLOCKQUOTE", "PRE", "CODE", "DIV", "FIGURE", "IMG"]);
   const clean = document.createElement("div");
 
   function copy(parent, target) {
@@ -46,6 +46,22 @@ export function sanitizeHTML(source) {
           element = document.createElement("s");
         } else {
           element = allowed.has(tag) ? document.createElement(tag.toLowerCase()) : document.createDocumentFragment();
+        }
+        if (tag === "IMG" && element instanceof HTMLImageElement) {
+          const src = node.getAttribute("src") || "";
+          if (/^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=\r\n]+$/.test(src)) element.setAttribute("src", src);
+          const alt = node.getAttribute("alt") || "";
+          element.setAttribute("alt", alt.slice(0, 500));
+          const width = /^(-?\d+(?:\.\d+)?)pt$/.exec(node.style.width);
+          const height = /^(-?\d+(?:\.\d+)?)pt$/.exec(node.style.height);
+          if (width && Number(width[1]) >= 1 && Number(width[1]) <= 1440) element.style.width = node.style.width;
+          if (height && Number(height[1]) >= 1 && Number(height[1]) <= 1440) element.style.height = node.style.height;
+        }
+        if (tag === "FIGURE" && element instanceof HTMLElement) {
+          const margin = /^(-?\d+(?:\.\d+)?)pt$/.exec(node.style.marginLeft);
+          if (margin && Number(margin[1]) >= -144 && Number(margin[1]) <= 1440) element.style.marginLeft = node.style.marginLeft;
+          const top = /^(-?\d+(?:\.\d+)?)pt$/.exec(node.style.marginTop);
+          if (top && Number(top[1]) >= -144 && Number(top[1]) <= 1440) element.style.marginTop = node.style.marginTop;
         }
         if (element instanceof HTMLElement) {
           const color = /^rgb\(\s*(\d{1,3}),\s*(\d{1,3}),\s*(\d{1,3})\s*\)$/.exec(node.style.color);

@@ -40,6 +40,15 @@ export function iworkExtension(content) {
   return Object.keys(IWORK_TYPES).find(extension => IWORK_TYPES[extension] === type);
 }
 
+export async function pagesPreview(content) {
+  if (iworkExtension(content) !== "pages") throw new Error("A Pages file is required for this preview.");
+  const parts = await readArchive(iworkBlob(content), name => name === "preview.jpg");
+  const bytes = parts["preview.jpg"];
+  if (!bytes) return null;
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) throw new Error("The embedded Pages preview is not a valid JPEG.");
+  return new Blob([bytes], { type: "image/jpeg" });
+}
+
 const conversionLimit = 10000;
 let library;
 function iworkLibrary() {
@@ -111,10 +120,33 @@ function pagesTextBoxesPreserved(pages, api, html) {
   );
 }
 
-function literalPagesHTML(pages, api) {
+function pagesFont(format) {
+  const faces = {
+    "AvenirNext-Regular": ["Avenir Next", 400],
+    "AvenirNext-Medium": ["Avenir Next", 500],
+    "AvenirNext-DemiBold": ["Avenir Next", 600],
+    "AvenirNext-Bold": ["Avenir Next", 700],
+    "AvenirNext-UltraLight": ["Avenir Next", 100],
+  };
+  const face = faces[format.fontName];
+  return face ? { name: face[0], weight: face[1] } : { name: format.fontName };
+}
+
+function pagesColor(color) {
+  if (!color) return "";
+  if (![color.r, color.g, color.b].every(value => Number.isFinite(value) && value >= 0 && value <= 1) ||
+      (color.a !== undefined && (!Number.isFinite(color.a) || color.a < 0 || color.a > 1))) throw new Error("Pages text contains an unsupported color. Open the original in Pages instead.");
+  const alpha = color.a === undefined || color.a === 1 ? "" : ` / ${color.a}`;
+  if (color.space === "p3") return `color(display-p3 ${color.r} ${color.g} ${color.b}${alpha})`;
+  if (color.space && color.space !== "srgb") throw new Error("Pages text contains an unsupported color space. Open the original in Pages instead.");
+  const rgb = [color.r, color.g, color.b].map(value => Math.round(value * 255));
+  return color.a === undefined || color.a === 1 ? `rgb(${rgb.join(", ")})` : `rgba(${rgb.join(", ")}, ${color.a})`;
+}
+
+function literalPagesHTML(pages, api, allowDrawables = false) {
   const storage = pages.bodyOrUndefined;
   if (!storage || storage.attachments().length || storage.footnotes().length || storage.comments().length ||
-      pages.tables().length || pages.drawables().length ||
+      pages.tables().length || pages.images().length || (!allowDrawables && pages.drawables().length) ||
       pages.textStorages(api.STORAGE_KIND.HEADER).some(item => item.text.trim()) ||
       pages.textStorages(api.STORAGE_KIND.TEXTBOX).some(item => item.text.trim())) {
     throw new Error("Pages text cannot be converted without alteration. This document contains additional content that cannot safely use the text-preserving fallback. Export it from Pages instead; the original is unchanged.");
@@ -123,6 +155,14 @@ function literalPagesHTML(pages, api) {
   const runs = storage.characterStyleRuns();
   if (paragraphs.length > 30000 || runs.length > 30000 || paragraphs.length * Math.max(1, runs.length) > 1000000) throw new Error("This Pages document is too complex to convert safely.");
   const root = document.createElement("div");
+  const setup = pages.pageSetup();
+  const geometry = [setup.pageWidth, setup.leftMargin, setup.rightMargin, setup.topMargin, setup.bottomMargin];
+  if (geometry.every(Number.isFinite) && setup.pageWidth >= 200 && setup.pageWidth <= 1440 &&
+      geometry.slice(1).every(value => value >= 0 && value <= 288) && setup.leftMargin + setup.rightMargin < setup.pageWidth) {
+    root.dataset.folioPage = "true";
+    root.style.maxWidth = `${setup.pageWidth}pt`;
+    root.style.padding = `${setup.topMargin}pt ${setup.rightMargin}pt ${setup.bottomMargin}pt ${setup.leftMargin}pt`;
+  }
   let list = null, listTag = "";
   for (const paragraph of paragraphs) {
     const style = paragraph.styleName || "";
@@ -136,6 +176,21 @@ function literalPagesHTML(pages, api) {
       listTag = tag;
     }
     const block = document.createElement(tag ? "li" : level ? `h${level}` : "p");
+    const styleId = storage.paragraph(paragraph.index).styleId;
+    const resolved = styleId === undefined ? undefined : pages.stylesheet.style(styleId)?.resolved();
+    const paragraphFormat = resolved?.paragraph || {};
+    const base = resolved?.character || {};
+    for (const [source, property] of [["spaceBefore", "marginTop"], ["spaceAfter", "marginBottom"], ["leftIndent", "marginLeft"], ["rightIndent", "marginRight"], ["firstLineIndent", "textIndent"]]) {
+      const value = paragraphFormat[source];
+      if (Number.isFinite(value) && value >= (source === "firstLineIndent" ? -144 : 0) && value <= 288) block.style[property] = `${value}pt`;
+    }
+    if (Number.isFinite(base.fontSize) && base.fontSize >= 6 && base.fontSize <= 144) block.style.fontSize = `${base.fontSize}pt`;
+    block.style.fontWeight = "normal";
+    if (Number.isFinite(paragraphFormat.lineSpacing) && paragraphFormat.lineSpacing >= .6 && paragraphFormat.lineSpacing <= 4) block.style.lineHeight = String(Math.round(paragraphFormat.lineSpacing * 1000) / 1000);
+    else block.style.lineHeight = "1.2";
+    const alignment = { 0: "left", 1: "right", 2: "center", 3: "justify", 4: "start" }[paragraphFormat.alignment];
+    if (alignment) block.style.textAlign = alignment;
+    block.style.whiteSpace = "pre-wrap";
     const boundaries = [paragraph.start, paragraph.end];
     for (const run of runs) {
       if (run.start > paragraph.start && run.start < paragraph.end) boundaries.push(run.start);
@@ -146,22 +201,35 @@ function literalPagesHTML(pages, api) {
       const start = boundaries[i], end = boundaries[i + 1];
       if (end <= start) continue;
       const format = storage.characterFormattingAt(start);
-      let node = document.createTextNode(storage.text.slice(start, end));
-      for (const [enabled, name] of [[format.bold, "b"], [format.italic, "i"], [format.underline, "u"], [format.strikethru, "s"]]) {
-        if (enabled) { const wrapper = document.createElement(name); wrapper.append(node); node = wrapper; }
-      }
-      if ((format.fontName && validFontName(format.fontName)) || (format.fontSize >= 6 && format.fontSize <= 144)) {
+      const font = pagesFont(format);
+      const bold = Boolean(format.bold || font.weight === 700);
+      const fragment = document.createDocumentFragment();
+      const pieces = storage.text.slice(start, end).split(/\r\n|[\n\r\u000b\u2028\u2029]/);
+      pieces.forEach((piece, index) => {
+        if (index) fragment.append(document.createElement("br"));
+        fragment.append(document.createTextNode(piece));
+      });
+      let node = fragment;
+      if ((format.fontName && validFontName(format.fontName)) || (format.fontSize >= 6 && format.fontSize <= 144) || format.fontColor || format.capitalization) {
         const span = document.createElement("span");
-        if (format.fontName && validFontName(format.fontName)) span.style.fontFamily = `"${format.fontName}"`;
+        if (font.name && validFontName(font.name)) span.style.fontFamily = `"${font.name}"`;
+        if (font.weight && !bold) span.style.fontWeight = String(font.weight);
         if (format.fontSize >= 6 && format.fontSize <= 144) span.style.fontSize = `${format.fontSize}pt`;
+        const color = pagesColor(format.fontColor);
+        if (color) span.style.color = color;
+        if (format.capitalization === 1) span.style.textTransform = "uppercase";
         span.append(node);
         node = span;
       }
+      for (const [enabled, name] of [[bold, "b"], [format.italic, "i"], [format.underline, "u"], [format.strikethru, "s"]]) {
+        if (enabled) { const wrapper = document.createElement(name); wrapper.append(node); node = wrapper; }
+      }
       block.append(node);
     }
+    if (!block.hasChildNodes()) block.append(document.createElement("br"));
     (list || root).append(block);
   }
-  return root.innerHTML;
+  return root.hasAttribute("data-folio-page") ? root.outerHTML : root.innerHTML;
 }
 
 export async function convertIwork(content) {
@@ -175,6 +243,17 @@ export async function convertIwork(content) {
   if (document.compatibility().probe.opaqueComponents.length) throw new Error("This Apple file contains components that cannot be converted safely.");
   if (extension === "pages") {
     const pages = api.PagesDocument.load(bytes);
+    const body = pages.bodyOrUndefined;
+    const simpleText = body && !body.attachments().length && !body.footnotes().length && !body.comments().length &&
+      !pages.tables().length && !pages.images().length &&
+      !pages.textStorages(api.STORAGE_KIND.HEADER).some(item => item.text.trim()) &&
+      !pages.textStorages(api.STORAGE_KIND.TEXTBOX).some(item => item.text.trim()) &&
+      pages.paragraphs().every(paragraph => !body.paragraph(paragraph.index).listStyleName || /^none$/i.test(body.paragraph(paragraph.index).listStyleName));
+    if (simpleText) {
+      const content = literalPagesHTML(pages, api, true);
+      if (new Blob([content]).size > 2 * 1024 * 1024) throw new Error("Converted document exceeds 2 MB.");
+      return { kind: "document", content };
+    }
     const text = pages.toMarkdown();
     if (new Blob([text]).size > 2 * 1024 * 1024) throw new Error("Converted document exceeds 2 MB.");
     const html = await markdownToHTML(text);

@@ -41,11 +41,41 @@ export function sanitizeHTML(source) {
           const span = document.createElement("span");
           if (family && validFontName(family)) span.style.fontFamily = `"${family}"`;
           if (sizeMatch && Number(sizeMatch[1]) >= 6 && Number(sizeMatch[1]) <= 144) span.style.fontSize = size;
-          element = span.hasAttribute("style") ? span : document.createDocumentFragment();
+          element = span;
         } else if (tag === "STRIKE") {
           element = document.createElement("s");
         } else {
           element = allowed.has(tag) ? document.createElement(tag.toLowerCase()) : document.createDocumentFragment();
+        }
+        if (element instanceof HTMLElement) {
+          const color = /^rgb\(\s*(\d{1,3}),\s*(\d{1,3}),\s*(\d{1,3})\s*\)$/.exec(node.style.color);
+          const wideColor = /^color\(display-p3\s+(0(?:\.\d+)?|1(?:\.0+)?)\s+(0(?:\.\d+)?|1(?:\.0+)?)\s+(0(?:\.\d+)?|1(?:\.0+)?)(?:\s*\/\s*(0(?:\.\d+)?|1(?:\.0+)?))?\)$/.exec(node.style.color);
+          const alphaColor = /^rgba\(\s*(\d{1,3}),\s*(\d{1,3}),\s*(\d{1,3}),\s*(0(?:\.\d+)?|1(?:\.0+)?)\s*\)$/.exec(node.style.color);
+          if (color && color.slice(1).every(value => Number(value) <= 255)) element.style.color = node.style.color;
+          if (wideColor || (alphaColor && alphaColor.slice(1, 4).every(value => Number(value) <= 255))) element.style.color = node.style.color;
+          if (["uppercase", "lowercase", "capitalize"].includes(node.style.textTransform)) element.style.textTransform = node.style.textTransform;
+          if (["SPAN", "FONT"].includes(tag) && /^(?:normal|bold|[1-9]00)$/.test(node.style.fontWeight)) element.style.fontWeight = node.style.fontWeight;
+          if (["P", "H1", "H2", "H3", "LI", "DIV"].includes(tag)) {
+            for (const property of ["fontSize", "marginTop", "marginBottom", "marginLeft", "marginRight", "textIndent"]) {
+              const match = /^(-?\d+(?:\.\d+)?)(pt|px)$/.exec(node.style[property]);
+              if (match && Number(match[1]) >= (property === "textIndent" ? -144 : 0) && Number(match[1]) <= 288 && (property !== "fontSize" || Number(match[1]) >= 6)) element.style[property] = node.style[property];
+            }
+            const lineHeight = Number(node.style.lineHeight);
+            if (node.style.lineHeight && Number.isFinite(lineHeight) && lineHeight >= .6 && lineHeight <= 4) element.style.lineHeight = node.style.lineHeight;
+            if (["normal", "bold"].includes(node.style.fontWeight)) element.style.fontWeight = node.style.fontWeight;
+            if (["left", "right", "center", "justify", "start"].includes(node.style.textAlign)) element.style.textAlign = node.style.textAlign;
+            if (node.style.whiteSpace === "pre-wrap") element.style.whiteSpace = "pre-wrap";
+          }
+          if (tag === "DIV" && node.getAttribute("data-folio-page") === "true") {
+            const width = /^(\d+(?:\.\d+)?)pt$/.exec(node.style.maxWidth);
+            const padding = ["paddingTop", "paddingRight", "paddingBottom", "paddingLeft"].map(property => /^(\d+(?:\.\d+)?)pt$/.exec(node.style[property]));
+            if (width && Number(width[1]) >= 200 && Number(width[1]) <= 1440 && padding.every(value => value && Number(value[1]) <= 288)) {
+              element.dataset.folioPage = "true";
+              element.style.maxWidth = node.style.maxWidth;
+              for (const property of ["paddingTop", "paddingRight", "paddingBottom", "paddingLeft"]) element.style[property] = node.style[property];
+            }
+          }
+          if (["SPAN", "FONT"].includes(tag) && !element.hasAttribute("style")) element = document.createDocumentFragment();
         }
         copy(node, element);
         target.append(element);

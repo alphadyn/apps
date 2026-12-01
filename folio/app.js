@@ -17,7 +17,7 @@ import { newWorkbook, importWorkbook, exportWorkbook, formulaLibrary, SHEET_IMPO
 import { newPresentation, importPresentation, exportPresentation, SLIDE_IMPORTS, SLIDE_EXPORTS, SLIDE_WARNING } from "./presentation.js";
 import { parseProductivity, productivityFilename, importProductivityHTML } from "./productivity.js";
 import { SpreadsheetEditor, PresentationEditor } from "./productivity-editors.js";
-import { IWORK_TYPES, convertIwork, exportIwork, iworkBlob, iworkExtension, readIwork } from "./iwork.js";
+import { IWORK_TYPES, convertIwork, exportIwork, iworkBlob, iworkExtension, pagesPreview, readIwork } from "./iwork.js";
 import { updateDocumentToolbar } from "./document-toolbar.js";
 
 const $ = id => document.getElementById(id);
@@ -56,6 +56,8 @@ let flipped = false;
 let brightness = 100;
 let productivityEditor = null;
 let editorSelection = null;
+let pagesPreviewURL = null;
+let pagesPreviewGeneration = 0;
 const documentFormats = { html: "HTML", docx: "DOCX (Word)", odt: "ODF Text (.odt)", fodt: "FODT (flat OpenDocument)", pages: "Pages (basic conversion)", pdf: "PDF", rtf: "RTF (legacy Word)", md: "Markdown", txt: "Plain text" };
 
 function notify(message, error = false) {
@@ -339,6 +341,38 @@ async function createEntry(data) {
   return saved;
 }
 
+function clearPagesPreview() {
+  pagesPreviewGeneration++;
+  if (pagesPreviewURL) URL.revokeObjectURL(pagesPreviewURL);
+  pagesPreviewURL = null;
+  $("pagesPreview").removeAttribute("src");
+  $("pagesPreview").hidden = true;
+  $("pagesPreviewStage").hidden = true;
+  $("pagesPreviewStatus").textContent = "";
+}
+
+async function showPagesPreview(content) {
+  const generation = pagesPreviewGeneration;
+  $("pagesPreviewStage").hidden = false;
+  $("pagesPreviewStatus").textContent = "Loading embedded preview...";
+  try {
+    const blob = await pagesPreview(content);
+    if (generation !== pagesPreviewGeneration) return;
+    if (!blob) {
+      $("pagesPreviewStatus").textContent = "This file has no embedded Pages preview. Convert an editable copy to view its supported text.";
+      return;
+    }
+    pagesPreviewURL = URL.createObjectURL(blob);
+    $("pagesPreview").src = pagesPreviewURL;
+    $("pagesPreview").hidden = false;
+    $("pagesPreviewStatus").textContent = "";
+  } catch (error) {
+    if (generation !== pagesPreviewGeneration) return;
+    $("pagesPreviewStatus").textContent = `Embedded preview unavailable: ${error.message}`;
+    console.error("Pages preview failed:", error);
+  }
+}
+
 async function openEditor(entry) {
   let model, formulaAPI;
   if (["spreadsheet", "presentation"].includes(entry.kind)) {
@@ -347,6 +381,7 @@ async function openEditor(entry) {
   }
   productivityEditor?.destroy();
   productivityEditor = null;
+  clearPagesPreview();
   if (entry.kind === "pdf") pdfPreview.show(entry.content);
   else pdfPreview.clear();
   state.editor = structuredClone(entry);
@@ -393,10 +428,12 @@ async function openEditor(entry) {
   $("editorFootnote").textContent = entry.kind === "iwork" ? "Export the original file to edit it in an Apple app." : entry.kind === "pdf" ? "PDF preview is read-only. Save updates the title, description, and publishing status without changing the original PDF." : entry.kind === "folder" ? "Edit folder details in the panel. Only empty folders can be deleted." : entry.kind === "svg" ? "Edit SVG source above the preview. Preview updates when the SVG is valid." : "All changes stay in this editor until you save. Ctrl / ⌘ + S";
   $("conflict").hidden = true;
   if (!$("editorDialog").open) $("editorDialog").showModal();
+  if (entry.kind === "iwork" && iworkExtension(entry.content) === "pages") await showPagesPreview(entry.content);
 }
 async function closeEditor() {
   if (!await discard()) return;
   $("editorDialog").close();
+  clearPagesPreview();
   state.editor = null;
   state.dirty = false;
   $("richEditor").replaceChildren();
@@ -640,6 +677,7 @@ $("logout").addEventListener("click", () => run(async () => {
   $("imagePreview").removeAttribute("src");
   rasterSource = "";
   pdfPreview.clear();
+  clearPagesPreview();
   productivityEditor?.destroy();
   productivityEditor = null;
   $("fileGrid").replaceChildren();
@@ -783,12 +821,18 @@ $("save").addEventListener("click", () => run(save));
 $("download").addEventListener("click", () => run(exportEntry));
 $("convertIwork").addEventListener("click", () => run(async () => {
   if (!await confirmAction("Convert an editable copy?", "This conversion is lossy. Pages preserves basic text; Numbers imports cached cell values, not formulas, and converts each table to a separate worksheet; Keynote imports slide titles, body text, other text boxes, and notes. Layout, images, charts, tables, styling, and other features may be omitted. The original remains unchanged.")) return;
+  if (state.dirty && !await discard()) return;
   const converted = await convertIwork(state.editor.content);
   const base = state.editor.title.replace(/\.(?:pages|numbers|key)$/i, "");
   const suffix = { document: "document", spreadsheet: "spreadsheet", presentation: "presentation" }[converted.kind];
-  await createEntry({ title: `${base.slice(0, 130)} (${suffix} copy)`, kind: converted.kind, content: converted.content, description: "Converted from an Apple file; review for missing content.", status: "draft" });
+  const entry = await createEntry({ title: `${base.slice(0, 130)} (${suffix} copy)`, kind: converted.kind, content: converted.content, description: "Converted from an Apple file; review for missing content.", status: "draft" });
+  await openEditor(entry);
   notify("Editable copy created. Review it for missing content before exporting.");
 }));
+$("pagesPreview").addEventListener("error", () => {
+  $("pagesPreview").hidden = true;
+  $("pagesPreviewStatus").textContent = "The embedded Pages preview could not be displayed. Convert an editable copy to view supported text.";
+});
 ["entryTitle", "entryDescription", "entryStatus", "richEditor", "textEditor"].forEach(id => $(id).addEventListener("input", () => {
   markDirty();
   if (id === "entryTitle") $("editorHeading").textContent = $("entryTitle").value || "Untitled";

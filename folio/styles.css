@@ -1477,9 +1477,42 @@ dialog .muted {
   line-height: 1.9
 }
 
+#pagesPreview {
+  display: block;
+  max-width: 100%;
+  max-height: 700px;
+  width: auto;
+  height: auto;
+  margin: 12px auto;
+  box-shadow: 0 3px 12px #20352b20
+}
+
+#pagesPreview[hidden] {
+  display: none
+}
+
 .rich-editor h2 {
   font-family: Georgia, serif;
   font-size: 26px
+}
+
+.rich-editor:has(> [data-folio-page="true"]) {
+  max-width: 960px;
+  padding: 0
+}
+
+[data-folio-page="true"] {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 100%;
+  margin: 0 auto
+}
+
+@media (max-width: 700px) {
+  .rich-editor [data-folio-page="true"] {
+    padding-left: 8% !important;
+    padding-right: 8% !important
+  }
 }
 
 .text-editor {

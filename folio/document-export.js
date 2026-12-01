@@ -261,7 +261,7 @@ export async function exportDocument(html, title, format) {
     const flat = strFromU8(parts["content.xml"]).replace(/office:document-content/g, "office:document").replace('office:version="1.2"', `office:version="1.2" office:mimetype="application/vnd.oasis.opendocument.text"`);
     return new Blob([flat], { type: "application/vnd.oasis.opendocument.text-flat-xml" });
   }
-  if (format === "html") return new Blob([`<!doctype html><html lang="en"><meta charset="utf-8"><title>${xml(title)}</title><body>${sanitizeHTML(html)}</body></html>`], { type: "text/html" });
+  if (format === "html") return new Blob([`<!doctype html><html lang="en"><meta charset="utf-8"><title>${xml(title)}</title><style>[data-folio-page="true"]{box-sizing:border-box;width:100%;margin:0 auto}</style><body>${sanitizeHTML(html)}</body></html>`], { type: "text/html" });
   throw new Error(`Unsupported document export format: ${format}`);
 }
 

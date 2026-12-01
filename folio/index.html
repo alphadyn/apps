@@ -145,7 +145,12 @@
       <section id="presentationEditor" class="productivity-editor" aria-label="Presentation editor" hidden></section>
       <section id="iworkStage" class="productivity-editor" aria-label="Apple iWork file" hidden>
         <h3>Original Apple file</h3>
-        <p>Folio preserves the original file. Convert a copy to edit basic content in Folio and export it as an open format. Layouts, images, charts, and other features can be lost; native content preview and editing are not available.</p>
+        <p>Folio preserves the original file. Convert a separate copy to edit its basic content. Layout, shapes, images, charts and other features may be lost; native editing is not available.</p>
+        <section id="pagesPreviewStage" hidden aria-label="Pages embedded preview">
+          <p>Original embedded preview (typically the first page; it may be out of date). This is not an editable or complete rendering.</p>
+          <p id="pagesPreviewStatus" role="status"></p>
+          <img id="pagesPreview" alt="Embedded preview of the original Pages document" hidden>
+        </section>
         <button id="convertIwork" type="button" class="secondary">Convert to editable copy</button>
         <p>Changes to the title, description, or status do not change the file itself.</p>
       </section>

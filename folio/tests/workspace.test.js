@@ -16,7 +16,7 @@ import { newPresentation, validatePresentation, exportPresentation, importPresen
 import { parseProductivity, productivityFilename, importProductivityHTML } from "../productivity.js";
 import { SpreadsheetEditor, PresentationEditor } from "../productivity-editors.js";
 import { readArchive, parseXML } from "../archive.js";
-import { convertIwork, exportIwork, iworkBlob, iworkExtension, readIwork } from "../iwork.js";
+import { convertIwork, exportIwork, iworkBlob, iworkExtension, pagesPreview, readIwork } from "../iwork.js";
 import { updateDocumentToolbar } from "../document-toolbar.js";
 
 const assert = (condition, message) => {
@@ -81,6 +81,8 @@ export async function runWorkspaceTests() {
   assert(sanitizeHTML("<strike>Removed</strike>") === "<s>Removed</s>", "Browser strikethrough must be preserved");
   const unsafeFont = sanitizeHTML('<font face="bad; color:red" size="100" onclick="bad()">Text</font><span style="font-family: url(https://example.com/font); font-size: 9999px">More</span>');
   assert(unsafeFont === "TextMore", "Unsafe font attributes must be discarded");
+  const unsafePage = sanitizeHTML('<div data-folio-page="true" style="max-width:99999pt;padding:9999pt"><p style="line-height:999; margin-left:9999pt; color:red">Text</p></div>');
+  assert(!unsafePage.includes("data-folio-page") && !unsafePage.includes("style="), "Unsafe page layout properties must be discarded");
   assert(svgURL('<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10"/></svg>').startsWith("data:image/svg+xml;"), "SVG must use an isolated image URL");
   for (const invalid of ["<svg>", "<p>Not an SVG</p>", '<svg xmlns="https://invalid.example"/>']) {
     let failed = false;
@@ -124,6 +126,16 @@ export async function runWorkspaceTests() {
   let badApple = false;
   try { await readIwork(new File(["not a package"], "bad.pages"), "pages"); } catch { badApple = true; }
   assert(badApple, "Invalid Apple package was accepted");
+  const previewJPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+  const previewPackage = zipSync({ "Index/Document.iwa": strToU8("test content"), "preview.jpg": previewJPEG });
+  const previewStored = await readIwork(new File([previewPackage], "preview.pages"), "pages");
+  const embeddedPreview = await pagesPreview(previewStored);
+  assert(embeddedPreview?.type === "image/jpeg" && [...new Uint8Array(await embeddedPreview.arrayBuffer())].join() === [...previewJPEG].join(), "Pages embedded preview must retain its original bytes");
+  assert(await pagesPreview(await readIwork(new File([appleBytes], "no-preview.pages"), "pages")) === null, "Missing Pages previews must be explicit");
+  const invalidPreview = zipSync({ "Index/Document.iwa": strToU8("test content"), "preview.jpg": strToU8("<html>") });
+  let invalidPreviewRejected = false;
+  try { await pagesPreview(await readIwork(new File([invalidPreview], "invalid.pages"), "pages")); } catch (error) { invalidPreviewRejected = error.message.includes("JPEG"); }
+  assert(invalidPreviewRejected, "Invalid embedded Pages previews must be rejected");
   const appleCases = [
     { kind: "document", extension: "pages", format: "odt", value: "<h1>Apple proof</h1><p>Unicode café <b>bold</b></p>" },
     { kind: "spreadsheet", extension: "numbers", format: "ods", value: { version: 1, kind: "spreadsheet", sheets: [{ name: "First", rows: [[3, { formula: "A1*2" }], ["hello", true]] }, { name: "Second", rows: [["separate"]] }] } },
@@ -190,6 +202,44 @@ export async function runWorkspaceTests() {
   assert(literalParagraphs[0].textContent === literalText && literalParagraphs[1].textContent === "# This is not a heading" && literalParagraphs[2].textContent === "1. This is not a list", "Pages import reinterpreted literal Markdown or HTML");
   assert(literalParagraphs[0].querySelector("b u, u b"), "Pages fallback lost basic character formatting");
   assert(!literalRoot.querySelector("script, h1, ol"), "Pages text must not be interpreted as markup");
+  const styledPages = appleLibrary.PagesDocument.blank();
+  styledPages.appendParagraph("Styled paragraph");
+  styledPages.appendParagraph("Plain paragraph");
+  styledPages.setPageSetup({ pageWidth: 612, leftMargin: 110, rightMargin: 90, topMargin: 100, bottomMargin: 90 });
+  styledPages.body.paragraph(0).format({ spaceAfter: 10, lineSpacing: 1.2, alignment: "center" });
+  styledPages.applyCharacterFormatting(0, 6, { fontName: "Georgia", fontSize: 24, italic: true, fontColor: { r: .5, g: .5, b: .5, space: "srgb" }, capitalization: 1 });
+  const styledPagesHTML = (await convertIwork(await readIwork(new File([styledPages.save()], "styled.pages"), "pages"))).content;
+  const styledPagesRoot = document.createElement("div");
+  styledPagesRoot.innerHTML = sanitizeHTML(styledPagesHTML);
+  const styledSpan = [...styledPagesRoot.querySelectorAll("span")].find(span => span.textContent === "Styled");
+  assert(styledSpan?.style.fontFamily.includes("Georgia") && styledSpan.style.fontSize === "24pt" && styledSpan.closest("i"), "Pages import must retain supported character fonts, sizes and emphasis");
+  const styledPage = styledPagesRoot.querySelector('[data-folio-page="true"]');
+  const styledParagraph = styledPage?.querySelector("p");
+  assert(styledPage?.style.maxWidth === "612pt" && styledPage.style.paddingLeft === "110pt" && styledParagraph?.style.marginBottom === "10pt" && styledParagraph.style.textAlign === "center", "Pages import must retain safe page and paragraph layout after sanitization");
+  assert(styledSpan.style.color === "rgb(128, 128, 128)" && styledSpan.style.textTransform === "uppercase", "Pages import must retain supported text color and capitalization");
+  assert(sanitizeHTML(styledPagesRoot.innerHTML) === styledPagesRoot.innerHTML, "Imported Pages formatting must survive repeated saves");
+  const styledHTMLExport = await (await exportDocument(styledPagesHTML, "Styled", "html")).text();
+  assert(styledHTMLExport.includes('data-folio-page="true"') && styledHTMLExport.includes("text-transform: uppercase"), "HTML export must retain Pages layout and styling");
+  const facePages = appleLibrary.PagesDocument.blank();
+  facePages.appendParagraph("Medium Bold Color");
+  facePages.setParagraphStyle(0, "Heading 2");
+  facePages.applyCharacterFormatting(0, 6, { fontName: "AvenirNext-Medium", bold: false, fontColor: { r: .4, g: .2, b: .1, space: "p3" } });
+  facePages.applyCharacterFormatting(7, 11, { fontName: "AvenirNext-Bold", bold: true, fontColor: { r: .2, g: .3, b: .4, a: .5, space: "srgb" } });
+  const faceHTML = (await convertIwork(await readIwork(new File([facePages.save()], "faces.pages"), "pages"))).content;
+  const faceRoot = document.createElement("div");
+  faceRoot.innerHTML = sanitizeHTML(faceHTML);
+  const faceSpans = [...faceRoot.querySelectorAll("span")];
+  const medium = faceSpans.find(span => span.textContent === "Medium");
+  const bold = faceSpans.find(span => span.textContent === "Bold");
+  assert(medium?.style.fontFamily === '"Avenir Next"' && medium.style.fontWeight === "500" && medium.style.color.startsWith("color(display-p3"), "Pages import must preserve Avenir Next medium and Display P3 color");
+  assert(bold?.style.fontFamily === '"Avenir Next"' && !bold.style.fontWeight && bold.closest("b") && bold.style.color.startsWith("rgba("), "Pages import must preserve the bold face and transparent color without blocking bold editing");
+  faceRoot.className = "rich-editor";
+  faceRoot.style.position = "fixed";
+  faceRoot.style.left = "-10000px";
+  document.body.append(faceRoot);
+  assert(getComputedStyle(bold).fontWeight === "700", "Pages bold text must not be made heavier by its paragraph style");
+  faceRoot.remove();
+  assert(sanitizeHTML(faceRoot.innerHTML) === faceRoot.innerHTML, "Imported face weights and wide-gamut colors must survive saving");
   literalPages.body.addComment(0, 7, "A comment");
   const complexStored = await readIwork(new File([literalPages.save()], "complex.pages"), "pages");
   let complexRejected = false;

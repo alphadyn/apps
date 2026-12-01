@@ -15,6 +15,10 @@ export const kinds = {
   svg: "SVG design"
 };
 
+export function validFontName(value) {
+  return value.length > 0 && value.length <= 120 && /^[\p{L}\p{N} ._+()&'-]+$/u.test(value);
+}
+
 export function sanitizeHTML(source) {
   const parsed = new DOMParser().parseFromString(source, "text/html");
   const allowed = new Set(["P", "BR", "B", "STRONG", "I", "EM", "U", "S", "H1", "H2", "H3", "UL", "OL", "LI", "BLOCKQUOTE", "PRE", "CODE", "DIV"]);
@@ -26,7 +30,22 @@ export function sanitizeHTML(source) {
       else if (node.nodeType === Node.ELEMENT_NODE) {
         const tag = node.tagName.toUpperCase();
         if (["SCRIPT", "STYLE", "IFRAME", "OBJECT", "TEMPLATE", "SVG", "MATH"].includes(tag)) continue;
-        const element = allowed.has(tag) ? document.createElement(tag.toLowerCase()) : document.createDocumentFragment();
+        let element;
+        if (tag === "SPAN" || tag === "FONT") {
+          let family = (tag === "FONT" ? node.getAttribute("face") : node.style.fontFamily)?.trim();
+          if (tag === "SPAN" && family && ['"', "'"].includes(family[0]) && family.endsWith(family[0])) family = family.slice(1, -1);
+          const legacySizes = { 1: "8pt", 2: "10pt", 3: "12pt", 4: "14pt", 5: "18pt", 6: "24pt", 7: "36pt" };
+          const size = tag === "FONT" ? legacySizes[node.getAttribute("size")] : node.style.fontSize;
+          const sizeMatch = /^(\d+(?:\.\d+)?)(px|pt)$/.exec(size || "");
+          const span = document.createElement("span");
+          if (family && validFontName(family)) span.style.fontFamily = `"${family}"`;
+          if (sizeMatch && Number(sizeMatch[1]) >= 6 && Number(sizeMatch[1]) <= 144) span.style.fontSize = size;
+          element = span.hasAttribute("style") ? span : document.createDocumentFragment();
+        } else if (tag === "STRIKE") {
+          element = document.createElement("s");
+        } else {
+          element = allowed.has(tag) ? document.createElement(tag.toLowerCase()) : document.createDocumentFragment();
+        }
         copy(node, element);
         target.append(element);
       }

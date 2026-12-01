@@ -9,7 +9,7 @@ A collaborative content desktop for invitation-only teams. Folio is an independe
 - Sign up, confirm your email, log in, and log out using Supabase Auth.
 - Create private spaces and invite collaborators by verified email. Owners add invitations under **Members & invites**, then share the app URL themselves. Folio does not send invitation emails. Invitees sign in (or select Refresh if already signed in) to accept their invitations.
 - Organize files in nested folders; search titles and descriptions; switch between grid and list views.
-- Write plain text, or rich-text documents with headings, emphasis, lists, and undo/redo. Import Word, OpenDocument, RTF, Markdown, and HTML into the document editor.
+- Write plain text, or rich-text documents with headings, emphasis, lists, typefaces, sizes, and undo/redo. Select text, choose or enter a typeface and select **Apply font**, or choose a size; with a caret, formatting applies to subsequent text. The suggested fonts are not bundled: any entered font must be installed on the viewing device, otherwise the browser substitutes another. Import Word, OpenDocument, RTF, Markdown, and HTML into the document editor.
 - Edit spreadsheets in a dedicated paginated cell grid with multiple sheets, common same-sheet formulas, rectangular clipboard paste, and editable sheet names.
 - Build presentations in a dedicated slide editor with titles, body text, speaker notes, three themes, slide ordering, duplication, and a responsive preview.
 - Convert documents, spreadsheets, and presentations entirely in the browser. Choose an export format for the current editor; review the [compatibility matrix](#format-compatibility) before converting. Imports require confirmation when conversion is lossy; keep original files.
@@ -107,6 +107,8 @@ Open a rich-text document, choose its **Export format**, and select **Export**. 
 - **ODF Text (.odt)** remains the basic OpenDocument Text package described above, not an `.odf` formula file.
 
 Conversion is limited to the content and formatting supported by Folio's editor; tables, images, comments, tracked changes, original page layout, and advanced office features are not supported. DOCX/PDF/RTF conversion accepts up to 2 MB of rich text with bounded nesting/complexity. CDN failures are surfaced explicitly; no alternative format is silently downloaded. No conversion backend or npm installation is required; the allowed-kind schema update is required for spreadsheet/presentation storage.
+
+Typeface and text size are retained in Folio documents and HTML exports. Other document formats can lose these attributes during import or export; PDF uses its bundled Roboto font. Font availability varies between devices, so a saved font name does not guarantee the same appearance for collaborators.
 
 The workspace checks for changes every 12 seconds while visible and supports manual refresh. Open editors are never silently replaced. Saves and deletes compare the revision originally opened with the server revision; a database trigger increments revisions atomically. If someone else saves first, the later save is rejected. Export your edits, then **Load latest** and reconcile them manually. This is shared, conflict-safe editing, **not** simultaneous character-by-character co-authoring, CRDT merging, presence, or edit history.
 

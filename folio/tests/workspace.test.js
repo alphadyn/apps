@@ -26,6 +26,15 @@ export async function runWorkspaceTests() {
   const clean = sanitizeHTML('<h2 onclick="alert(1)">Hello</h2><script>bad()</script><img src=x onerror=bad()><p style="color:red">World <b>bold</b></p><svg><script>bad()</script></svg>');
   assert(clean === "<h2>Hello</h2><p>World <b>bold</b></p>", "Rich text sanitization failed");
   assert(sanitizeHTML(clean) === clean, "Sanitization must be stable");
+  const fontHTML = sanitizeHTML('<p><font face="Times New Roman" size="5">Styled</font><span style="font-family: Georgia; font-size: 24pt; color: red">More</span></p>');
+  const fontRoot = document.createElement("div");
+  fontRoot.innerHTML = fontHTML;
+  assert(fontRoot.querySelector("span")?.style.fontFamily.includes("Times New Roman") && fontRoot.querySelector("span")?.style.fontSize === "18pt", "Legacy font formatting was lost");
+  assert(fontRoot.querySelectorAll("span")[1]?.style.fontSize === "24pt" && !fontHTML.includes("color"), "Font styles were not safely retained");
+  assert(sanitizeHTML(fontHTML) === fontHTML, "Font sanitization must be stable");
+  assert(sanitizeHTML("<strike>Removed</strike>") === "<s>Removed</s>", "Browser strikethrough must be preserved");
+  const unsafeFont = sanitizeHTML('<font face="bad; color:red" size="100" onclick="bad()">Text</font><span style="font-family: url(https://example.com/font); font-size: 9999px">More</span>');
+  assert(unsafeFont === "TextMore", "Unsafe font attributes must be discarded");
   assert(svgURL('<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10"/></svg>').startsWith("data:image/svg+xml;"), "SVG must use an isolated image URL");
   for (const invalid of ["<svg>", "<p>Not an SVG</p>", '<svg xmlns="https://invalid.example"/>']) {
     let failed = false;

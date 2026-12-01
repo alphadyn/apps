@@ -3,6 +3,7 @@ import {
   MAX_BYTES,
   kinds,
   sanitizeHTML,
+  validFontName,
   svgURL,
   imageURL
 } from "./client.js";
@@ -52,6 +53,7 @@ let rotation = 0;
 let flipped = false;
 let brightness = 100;
 let productivityEditor = null;
+let editorSelection = null;
 const documentFormats = { html: "HTML", docx: "DOCX (Word)", odt: "ODF Text (.odt)", fodt: "FODT (flat OpenDocument)", pdf: "PDF", rtf: "RTF (legacy Word)", md: "Markdown", txt: "Plain text" };
 
 function notify(message, error = false) {
@@ -359,7 +361,7 @@ async function openEditor(entry) {
   if (Object.hasOwn(formats, previousFormat)) $("exportFormat").value = previousFormat;
   $("exportFormatLabel").hidden = !["document", "spreadsheet", "presentation"].includes(entry.kind);
   $("documentNotice").hidden = !["document", "spreadsheet", "presentation"].includes(entry.kind);
-  $("documentNotice").textContent = entry.kind === "spreadsheet" ? SHEET_WARNING : entry.kind === "presentation" ? SLIDE_WARNING : `${DOCUMENT_WARNING} RTF is the legacy Word-compatible option; binary DOC is not supported. PDF uses bundled fonts; some scripts or symbols may not render.`;
+  $("documentNotice").textContent = entry.kind === "spreadsheet" ? SHEET_WARNING : entry.kind === "presentation" ? SLIDE_WARNING : `${DOCUMENT_WARNING} Typeface and size are preserved in Folio and HTML exports, but other formats may lose them. Fonts must be available on the viewing device. RTF is the legacy Word-compatible option; binary DOC is not supported. PDF uses bundled fonts; some scripts or symbols may not render.`;
   $("editorKind").textContent = kinds[entry.kind];
   $("entryTitle").value = entry.title;
   $("entryDescription").value = entry.description;
@@ -376,6 +378,9 @@ async function openEditor(entry) {
   if (entry.kind === "spreadsheet") productivityEditor = new SpreadsheetEditor($("spreadsheetEditor"), model, formulaAPI, markDirty, report, confirmAction);
   if (entry.kind === "presentation") productivityEditor = new PresentationEditor($("presentationEditor"), model, markDirty, report, confirmAction);
   $("richEditor").innerHTML = entry.kind === "document" ? sanitizeHTML(entry.content) : "";
+  editorSelection = null;
+  $("fontName").value = "";
+  $("fontSize").value = "";
   $("textEditor").value = ["text", "svg"].includes(entry.kind) ? entry.content : "";
   if (["image", "svg"].includes(entry.kind)) $("imagePreview").src = imageURL(entry);
   $("imagePreview").style.transform = "";
@@ -776,13 +781,41 @@ $("richEditor").addEventListener("paste", event => {
   markDirty();
 });
 $("richEditor").addEventListener("drop", event => event.preventDefault());
+document.addEventListener("selectionchange", () => {
+  const selection = document.getSelection();
+  if (selection?.rangeCount && $("richEditor").contains(selection.anchorNode) && $("richEditor").contains(selection.focusNode)) {
+    editorSelection = selection.getRangeAt(0).cloneRange();
+  }
+});
+function formatDocument(command, value = null) {
+  const editor = $("richEditor");
+  editor.focus();
+  if (editorSelection && editor.contains(editorSelection.commonAncestorContainer)) {
+    const selection = document.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(editorSelection);
+  }
+  if (!document.execCommand(command, false, value)) {
+    notify("Your browser could not apply this formatting.", true);
+    return;
+  }
+  markDirty();
+}
 document.querySelectorAll("[data-command]").forEach(node => {
   node.addEventListener("mousedown", event => event.preventDefault());
-  node.addEventListener("click", () => {
-    $("richEditor").focus();
-    document.execCommand(node.dataset.command, false, node.dataset.value || null);
-    markDirty();
-  });
+  node.addEventListener("click", () => formatDocument(node.dataset.command, node.dataset.value || null));
+});
+$("applyFont").addEventListener("click", () => {
+  const font = $("fontName").value.trim();
+  if (!validFontName(font)) {
+    notify("Enter a font name using letters, numbers, spaces, or . _ + ( ) & ' -.", true);
+    return;
+  }
+  formatDocument("fontName", font);
+});
+$("fontSize").addEventListener("change", event => {
+  if (event.target.value) formatDocument("fontSize", event.target.value);
+  event.target.value = "";
 });
 
 function previewTransform() {

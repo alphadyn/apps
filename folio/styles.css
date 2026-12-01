@@ -1409,6 +1409,21 @@ dialog .muted {
   width: 85px
 }
 
+.format-toolbar .font-picker input {
+  width: 190px
+}
+
+.format-toolbar .font-size-picker select {
+  width: auto
+}
+
+.format-toolbar .font-picker input,
+.format-toolbar .font-size-picker select {
+  min-height: 34px;
+  padding: 5px 8px;
+  font-size: 11px
+}
+
 .rich-editor {
   font-family: Georgia, serif;
   background: white;

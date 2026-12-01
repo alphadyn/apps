@@ -779,10 +779,14 @@ export class SpreadsheetEditor {
     const rows = Math.max(1, sheet.rows.length), columns = columnCount(sheet);
     const calculate = workbookCalculator(sheet, this.api);
     const toolbar = node("div", undefined, "productivity-toolbar spreadsheet-toolbar");
-    const group = (label, ...children) => {
+    const group = (key, label, ...children) => {
       const wrapper = node("div", undefined, "productivity-toolbar-group");
       wrapper.setAttribute("role", "group");
       wrapper.setAttribute("aria-label", label);
+      wrapper.dataset.toolbarGroup = key;
+      const heading = node("span", label, "productivity-toolbar-group-label");
+      heading.setAttribute("aria-hidden", "true");
+      wrapper.append(heading);
       wrapper.append(...children);
       return wrapper;
     };
@@ -804,16 +808,6 @@ export class SpreadsheetEditor {
       functionMenu.append(group);
     }
     functionMenu.addEventListener("change", () => { this.insertFunction(functionMenu.value); functionMenu.value = ""; });
-
-    const rowActions = [["Insert row", () => this.insertRow()], ["Delete selected rows", () => this.deleteRow()], ["Duplicate row", () => this.duplicateRow()], ["Move row up", () => this.moveRow(-1)], ["Move row down", () => this.moveRow(1)]];
-    const rowMenu = node("select"); rowMenu.setAttribute("aria-label", "Row operations"); rowMenu.title = "Row operations"; rowMenu.add(new Option("↕ Row…", ""));
-    rowActions.forEach(([label]) => rowMenu.add(new Option(label, label)));
-    rowMenu.addEventListener("change", () => { rowActions.find(([label]) => label === rowMenu.value)?.[1](); rowMenu.value = ""; });
-
-    const columnMenu = node("select"); columnMenu.setAttribute("aria-label", "Column operations"); columnMenu.title = "Column operations"; columnMenu.add(new Option("↔ Column…", ""));
-    const columnActions = [["Insert column", () => this.insertColumn()], ["Delete selected columns", () => this.deleteColumn()], ["Duplicate column", () => this.duplicateColumn()], ["Move column left", () => this.moveColumn(-1)], ["Move column right", () => this.moveColumn(1)]];
-    columnActions.forEach(([label]) => columnMenu.add(new Option(label, label)));
-    columnMenu.addEventListener("change", () => { columnActions.find(([label]) => label === columnMenu.value)?.[1](); columnMenu.value = ""; });
 
     const fontName = node("input");
     fontName.setAttribute("aria-label", "Typeface");
@@ -858,14 +852,19 @@ export class SpreadsheetEditor {
     const selectionLabel = node("span", `${columnName(selectedCells.left)}${selectedCells.top + 1}:${columnName(selectedCells.right)}${selectedCells.bottom + 1}`, "selection-range-label");
 
     toolbar.append(
-      group("Font", fontName, fontSize, ...fontStyles),
-      group("Clipboard",
+      group("format", "Font", fontName, fontSize, ...fontStyles),
+      group("cells", "Cells",
         iconAction("Cut selection", "cut", () => this.writeSelectionClipboard(true)),
         iconAction("Copy selection", "copy", () => this.writeSelectionClipboard()),
-        iconAction("Paste from clipboard", "paste", () => this.pasteFromClipboard())
+        iconAction("Paste from clipboard", "paste", () => this.pasteFromClipboard()),
+        node("span", selectionLabel, "selection-range-label"),
+        selectionInput,
+        iconAction("Apply to selection", "apply", () => this.applyToSelection(selectionInput.value)),
+        iconAction("Clear selection", "clear", () => this.clearSelected()),
+        iconAction("Delete selection", "deleteCells", () => this.deleteSelected()),
+        functionMenu
       ),
-      group("Formula", node("span", selectionLabel, "selection-range-label"), selectionInput, iconAction("Apply to selection", "apply", () => this.applyToSelection(selectionInput.value)), iconAction("Clear selection", "clear", () => this.clearSelected()), iconAction("Delete selection", "deleteCells", () => this.deleteSelected()), functionMenu),
-      group("Worksheet", select, name.input,
+      group("worksheet", "Worksheet", select, name.input,
         iconAction("Add worksheet", "sheet", () => this.perform(() => {
           if (this.model.sheets.length >= SHEET_LIMITS.sheets) throw new Error("A workbook can contain up to 20 sheets.");
           let i = this.model.sheets.length + 1; while (this.model.sheets.some(s => s.name === `Sheet ${i}`)) i++;
@@ -876,9 +875,7 @@ export class SpreadsheetEditor {
           if (this.model.sheets.length === 1) { this.error(new Error("Keep at least one worksheet.")); return; }
           if (!await this.confirm("Delete this worksheet?", "All cells in this worksheet will be removed. The shared copy is unchanged until you save.")) return;
           this.perform(() => { this.model.sheets.splice(this.sheet, 1); this.sheet = Math.max(0, this.sheet - 1); this.page = 0; });
-        }),
-        rowMenu,
-        columnMenu
+        })
       )
     );
     const result = node("output", "Select a cell to inspect its calculated value.", "cell-result");

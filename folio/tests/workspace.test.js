@@ -412,7 +412,8 @@ export async function runWorkspaceTests() {
   assert(grid.value().sheets[0].rows.length === 22 && grid.value().sheets[0].rows[1].every(value => value === null), "Duplicate row must add a copy after the selected row");
   grid.clearSelected();
   assert(grid.value().sheets[0].rows[0][0] === null, "Clear cell must clear the selected cell");
-  assert(editorRoot.querySelectorAll(".productivity-toolbar-group").length === 4, "Spreadsheet toolbar must include font, clipboard, formula, and worksheet groups");
+  assert(editorRoot.querySelectorAll(".productivity-toolbar-group").length === 3 && [...editorRoot.querySelectorAll(".spreadsheet-toolbar .productivity-toolbar-group-label")].map(label => label.textContent).join(",") === "Font,Cells,Worksheet", "Spreadsheet toolbar must expose clearly named font, cell, and worksheet groups");
+  assert(!editorRoot.querySelector('[aria-label="Row operations"], [aria-label="Column operations"]'), "Spreadsheet toolbar must not show redundant row or column operation menus");
   assert(editorRoot.querySelectorAll(".spreadsheet-toolbar .toolbar-icon-button svg").length === 8 && ["B", "I", "U"].every((glyph, index) => editorRoot.querySelectorAll("[data-font-style]")[index].textContent === glyph), "Spreadsheet toolbar actions must use mini-icons and accessible font-style controls");
   assert(["Cut selection", "Copy selection", "Paste from clipboard", "Clear selection", "Delete selection"].every(label => editorRoot.querySelector(`.spreadsheet-toolbar [aria-label="${label}"]`)), "Clipboard, clear, and delete actions must be available from the spreadsheet toolbar");
   grid.selectCell(0, 0);

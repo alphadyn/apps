@@ -1,4 +1,4 @@
-import { cellInput, inputCell, columnName, expandFormula, SPREADSHEET_FUNCTION_GROUPS, workbookCalculator, validateWorkbook, SHEET_LIMITS } from "./spreadsheet.js?v=5";
+import { cellInput, inputCell, columnName, expandFormula, SPREADSHEET_FUNCTION_GROUPS, workbookCalculator, validateWorkbook, SHEET_LIMITS } from "./spreadsheet.js?v=6";
 import { slideColors, validatePresentation } from "./presentation.js";
 
 function node(tag, text, className) {
@@ -10,6 +10,29 @@ function node(tag, text, className) {
 function action(label, callback) {
   const button = node("button", label, "secondary");
   button.type = "button";
+  button.addEventListener("click", callback);
+  return button;
+}
+function iconAction(label, iconName, callback) {
+  const paths = {
+    apply: ["M5 12l4 4L19 6"],
+    clear: ["M4 7h16", "M10 11v6", "M14 11v6", "M6 7l1 14h10l1-14", "M9 7V4h6v3"],
+    sheet: ["M5 3h10l4 4v14H5z", "M15 3v5h5", "M12 11v6", "M9 14h6"],
+    delete: ["M4 7h16", "M10 11v6", "M14 11v6", "M6 7l1 14h10l1-14", "M9 7V4h6v3"],
+  };
+  const button = node("button", undefined, "secondary toolbar-icon-button");
+  button.type = "button";
+  button.setAttribute("aria-label", label);
+  button.title = label;
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  for (const data of paths[iconName]) {
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", data);
+    svg.append(path);
+  }
+  button.append(svg);
   button.addEventListener("click", callback);
   return button;
 }
@@ -56,7 +79,7 @@ export class SpreadsheetEditor {
       const sheet = this.model.sheets[this.sheet];
       while (sheet.rows.length <= this.selectedRow) sheet.rows.push([]);
       while (sheet.rows[this.selectedRow].length <= this.selectedColumn) sheet.rows[this.selectedRow].push(null);
-      sheet.rows[this.selectedRow][this.selectedColumn] = { formula: template };
+      this.setCellValue(sheet, this.selectedRow, this.selectedColumn, { formula: template });
     });
   }
   selectCell(row, column, extend = false) {
@@ -75,6 +98,46 @@ export class SpreadsheetEditor {
     });
     const label = this.container.querySelector(".selection-range-label");
     if (label) label.textContent = `${columnName(left)}${top + 1}:${columnName(right)}${bottom + 1}`;
+    const raw = this.model.sheets[this.sheet].rows[this.selectedRow]?.[this.selectedColumn];
+    const style = raw && typeof raw === "object" ? raw.style || {} : {};
+    const fontName = this.container.querySelector('[aria-label="Typeface"]');
+    const fontSize = this.container.querySelector('[aria-label="Font size"]');
+    if (fontName) fontName.value = style.fontName || "";
+    if (fontSize) fontSize.value = style.fontSize ? String(style.fontSize) : "";
+    for (const property of ["bold", "italic", "underline"]) {
+      const button = this.container.querySelector(`[data-font-style="${property}"]`);
+      if (button) button.setAttribute("aria-pressed", String(style[property] === true));
+    }
+  }
+  setCellValue(sheet, row, column, value) {
+    const previous = sheet.rows[row]?.[column] ?? null;
+    const style = previous && typeof previous === "object" ? previous.style : null;
+    if (style && Object.keys(style).length) {
+      const content = value && typeof value === "object"
+        ? Object.fromEntries(["formula", "value"].filter(key => Object.hasOwn(value, key)).map(key => [key, value[key]]))
+        : { value };
+      sheet.rows[row][column] = { ...content, style: structuredClone(style) };
+    } else sheet.rows[row][column] = value;
+  }
+  applyFontProperty(property, value) {
+    const { top, bottom, left, right } = this.selectionCells();
+    this.perform(() => {
+      const sheet = this.model.sheets[this.sheet];
+      for (let row = top; row <= bottom; row++) {
+        while (sheet.rows.length <= row) sheet.rows.push([]);
+        for (let column = left; column <= right; column++) {
+          while (sheet.rows[row].length <= column) sheet.rows[row].push(null);
+          const previous = sheet.rows[row][column];
+          const content = previous && typeof previous === "object"
+            ? Object.fromEntries(["formula", "value"].filter(key => Object.hasOwn(previous, key)).map(key => [key, previous[key]]))
+            : { value: previous };
+          const style = { ...(previous && typeof previous === "object" ? previous.style : {}) };
+          if (value === null || value === "") delete style[property];
+          else style[property] = value;
+          sheet.rows[row][column] = Object.keys(style).length ? { ...content, style } : content.formula !== undefined ? content : content.value;
+        }
+      }
+    });
   }
   selectionCells() {
     const { anchor, focus } = this.selection;
@@ -93,9 +156,10 @@ export class SpreadsheetEditor {
         while (sheet.rows.length <= row) sheet.rows.push([]);
         for (let column = left; column <= right; column++) {
           while (sheet.rows[row].length <= column) sheet.rows[row].push(null);
-          sheet.rows[row][column] = value && typeof value === "object"
+          const next = value && typeof value === "object"
             ? { formula: expandFormula(value.formula, row - anchor.row, column - anchor.column) }
             : value;
+          this.setCellValue(sheet, row, column, next);
         }
       }
     });
@@ -187,7 +251,7 @@ export class SpreadsheetEditor {
           while (sheet.rows[r].length <= c) sheet.rows[r].push(null);
           const source = sheet.rows[sourceRow]?.[sourceColumn] ?? null;
           if (source && typeof source === "object" && typeof source.formula === "string") {
-            sheet.rows[r][c] = { formula: expandFormula(source.formula, r - sourceRow, c - sourceColumn) };
+            sheet.rows[r][c] = { formula: expandFormula(source.formula, r - sourceRow, c - sourceColumn), ...(source.style ? { style: structuredClone(source.style) } : {}) };
           } else {
             sheet.rows[r][c] = structuredClone(source);
           }
@@ -214,7 +278,7 @@ export class SpreadsheetEditor {
       const wrapper = node("div", undefined, "productivity-toolbar-group");
       wrapper.setAttribute("role", "group");
       wrapper.setAttribute("aria-label", label);
-      wrapper.append(node("span", label, "productivity-toolbar-group-label"), ...children);
+      wrapper.append(...children);
       return wrapper;
     };
     const select = node("select"); select.setAttribute("aria-label", "Current worksheet");
@@ -223,10 +287,11 @@ export class SpreadsheetEditor {
     select.addEventListener("change", () => { this.sheet = Number(select.value); this.page = 0; this.render(); });
     const name = field("Sheet name", sheet.name, () => {});
     name.input.setAttribute("aria-label", "Worksheet name");
+    name.input.placeholder = "Sheet name";
     name.input.maxLength = 31;
     name.input.addEventListener("change", () => this.perform(() => { sheet.name = name.input.value.trim(); }));
-    const functionMenu = node("select"); functionMenu.setAttribute("aria-label", "Insert spreadsheet function");
-    functionMenu.add(new Option("Function…", ""));
+    const functionMenu = node("select"); functionMenu.setAttribute("aria-label", "Insert spreadsheet function"); functionMenu.title = "Insert spreadsheet function";
+    functionMenu.add(new Option("ƒx", ""));
     const functionGroups = SPREADSHEET_FUNCTION_GROUPS;
     for (const [groupName, functions] of Object.entries(functionGroups)) {
       const group = document.createElement("optgroup"); group.label = groupName;
@@ -236,33 +301,68 @@ export class SpreadsheetEditor {
     functionMenu.addEventListener("change", () => { this.insertFunction(functionMenu.value); functionMenu.value = ""; });
 
     const rowActions = [["Insert row", () => this.insertRow()], ["Delete row", () => this.deleteRow()], ["Duplicate row", () => this.duplicateRow()], ["Move row up", () => this.moveRow(-1)], ["Move row down", () => this.moveRow(1)]];
-    const rowMenu = node("select"); rowMenu.setAttribute("aria-label", "Row operations"); rowMenu.add(new Option("Row…", ""));
+    const rowMenu = node("select"); rowMenu.setAttribute("aria-label", "Row operations"); rowMenu.title = "Row operations"; rowMenu.add(new Option("↕ Row…", ""));
     rowActions.forEach(([label]) => rowMenu.add(new Option(label, label)));
     rowMenu.addEventListener("change", () => { rowActions.find(([label]) => label === rowMenu.value)?.[1](); rowMenu.value = ""; });
 
-    const columnMenu = node("select"); columnMenu.setAttribute("aria-label", "Column operations"); columnMenu.add(new Option("Column…", ""));
+    const columnMenu = node("select"); columnMenu.setAttribute("aria-label", "Column operations"); columnMenu.title = "Column operations"; columnMenu.add(new Option("↔ Column…", ""));
     const columnActions = [["Insert column", () => this.insertColumn()], ["Delete column", () => this.deleteColumn()], ["Duplicate column", () => this.duplicateColumn()], ["Move column left", () => this.moveColumn(-1)], ["Move column right", () => this.moveColumn(1)]];
     columnActions.forEach(([label]) => columnMenu.add(new Option(label, label)));
     columnMenu.addEventListener("change", () => { columnActions.find(([label]) => label === columnMenu.value)?.[1](); columnMenu.value = ""; });
+
+    const fontName = node("input");
+    fontName.setAttribute("aria-label", "Typeface");
+    fontName.setAttribute("list", "fontChoices");
+    fontName.maxLength = 120;
+    fontName.placeholder = "Aa Typeface";
+    fontName.addEventListener("change", () => {
+      const value = fontName.value.trim();
+      if (value && !/^[\p{L}\p{N} ._+()&'-]+$/u.test(value)) { this.error(new Error("Enter a valid typeface name.")); return; }
+      this.applyFontProperty("fontName", value);
+    });
+    fontName.addEventListener("keydown", event => {
+      if (event.key === "Enter") { event.preventDefault(); fontName.blur(); }
+    });
+    const fontSize = node("select");
+    fontSize.setAttribute("aria-label", "Font size");
+    fontSize.add(new Option("A↕ Size", ""));
+    [8, 9, 10, 11, 12, 14, 16, 18, 24, 36, 48, 72].forEach(size => fontSize.add(new Option(`${size} pt`, size)));
+    fontSize.addEventListener("change", () => this.applyFontProperty("fontSize", fontSize.value ? Number(fontSize.value) : null));
+    const fontStyles = ["bold", "italic", "underline"].map(property => {
+      const label = property[0].toUpperCase() + property.slice(1);
+      const button = action(label[0], () => {
+        const raw = this.model.sheets[this.sheet].rows[this.selectedRow]?.[this.selectedColumn];
+        const current = raw && typeof raw === "object" ? raw.style?.[property] === true : false;
+        this.applyFontProperty(property, !current);
+      });
+      button.dataset.fontStyle = property;
+      button.setAttribute("aria-pressed", "false");
+      button.setAttribute("aria-label", label);
+      button.title = label;
+      if (property === "bold") button.style.fontWeight = "700";
+      if (property === "italic") button.style.fontStyle = "italic";
+      if (property === "underline") button.style.textDecoration = "underline";
+      return button;
+    });
 
     const selectionInput = node("input");
     selectionInput.type = "text";
     selectionInput.setAttribute("aria-label", "Value or formula for selected cells");
     selectionInput.placeholder = "Value or =formula";
-    const applySelection = action("Apply to selection", () => this.applyToSelection(selectionInput.value));
     const selectedCells = this.selectionCells();
     const selectionLabel = node("span", `${columnName(selectedCells.left)}${selectedCells.top + 1}:${columnName(selectedCells.right)}${selectedCells.bottom + 1}`, "selection-range-label");
 
     toolbar.append(
-      group("Formula", node("span", selectionLabel, "selection-range-label"), selectionInput, applySelection, action("Clear", () => this.clearSelected()), functionMenu),
-      group("Worksheet", select, name.wrapper,
-        action("+ Sheet", () => this.perform(() => {
+      group("Font", fontName, fontSize, ...fontStyles),
+      group("Formula", node("span", selectionLabel, "selection-range-label"), selectionInput, iconAction("Apply to selection", "apply", () => this.applyToSelection(selectionInput.value)), iconAction("Clear selected cells", "clear", () => this.clearSelected()), functionMenu),
+      group("Worksheet", select, name.input,
+        iconAction("Add worksheet", "sheet", () => this.perform(() => {
           if (this.model.sheets.length >= SHEET_LIMITS.sheets) throw new Error("A workbook can contain up to 20 sheets.");
           let i = this.model.sheets.length + 1; while (this.model.sheets.some(s => s.name === `Sheet ${i}`)) i++;
           this.model.sheets.push({ name: `Sheet ${i}`, rows: Array.from({ length: 20 }, () => Array(8).fill(null)) });
           this.sheet = this.model.sheets.length - 1; this.page = 0;
         })),
-        action("Delete", async () => {
+        iconAction("Delete worksheet", "delete", async () => {
           if (this.model.sheets.length === 1) { this.error(new Error("Keep at least one worksheet.")); return; }
           if (!await this.confirm("Delete this worksheet?", "All cells in this worksheet will be removed. The shared copy is unchanged until you save.")) return;
           this.perform(() => { this.model.sheets.splice(this.sheet, 1); this.sheet = Math.max(0, this.sheet - 1); this.page = 0; });
@@ -287,6 +387,12 @@ export class SpreadsheetEditor {
         const raw = sheet.rows[r]?.[c] ?? null;
         const computed = calculate(r, c);
         input.value = raw && typeof raw === "object" ? computed.error || String(computed.value ?? "") : cellInput(raw);
+        const style = raw && typeof raw === "object" ? raw.style || {} : {};
+        if (style.fontName) input.style.fontFamily = `"${style.fontName}"`;
+        if (style.fontSize) input.style.fontSize = `${style.fontSize}pt`;
+        if (style.bold !== undefined) input.style.fontWeight = style.bold ? "700" : "400";
+        if (style.italic !== undefined) input.style.fontStyle = style.italic ? "italic" : "normal";
+        if (style.underline !== undefined) input.style.textDecoration = style.underline ? "underline" : "none";
         if (this.invalid.has(key)) { input.value = this.invalid.get(key); input.setAttribute("aria-invalid", "true"); }
         input.setAttribute("aria-label", `${columnName(c)}${r + 1}`);
         input.dataset.row = r;
@@ -319,7 +425,7 @@ export class SpreadsheetEditor {
             const previous = sheet.rows[r]?.[c] ?? null;
             while (sheet.rows.length <= r) sheet.rows.push([]);
             while (sheet.rows[r].length <= c) sheet.rows[r].push(null);
-            sheet.rows[r][c] = value;
+            this.setCellValue(sheet, r, c, value);
             try { validateWorkbook(this.model); } catch (error) { sheet.rows[r][c] = previous; throw error; }
             this.invalid.delete(key);
             input.removeAttribute("aria-invalid");
@@ -345,7 +451,7 @@ export class SpreadsheetEditor {
               while (sheet.rows.length <= r + i) sheet.rows.push([]);
               for (let j = 0; j < pasted[i].length; j++) {
                 while (sheet.rows[r + i].length <= c + j) sheet.rows[r + i].push(null);
-                sheet.rows[r + i][c + j] = inputCell(pasted[i][j]);
+                this.setCellValue(sheet, r + i, c + j, inputCell(pasted[i][j]));
               }
             }
           });
@@ -390,7 +496,7 @@ export class SpreadsheetEditor {
     const previous = action("Previous rows", () => { this.page--; this.render(); }); previous.disabled = this.page === 0;
     const next = action("Next rows", () => { this.page++; this.render(); }); next.disabled = (this.page + 1) * 30 >= rows;
     footer.append(previous, node("span", `Rows ${this.page * 30 + 1}–${Math.min(rows, (this.page + 1) * 30)} of ${rows} · ${columns} columns`), next);
-    this.container.replaceChildren(toolbar, result, scroll, footer, node("p", "Enter =SUM(A1:A5) or other common same-sheet formulas. Focus a formula cell and drag its green fill handle to copy and expand relative references. Shift-click or use Shift+arrow keys to select a range, then apply a value or formula to every selected cell. Prefix text with ' to avoid number/formula conversion. Cross-sheet, external, array, and unsupported formulas show errors.", "productivity-help"));
+    this.container.replaceChildren(toolbar, result, scroll, footer, node("p", "Choose a typeface, size, or text style to format the selected cells. Font formatting is saved in Folio JSON; other export formats may not preserve it. Enter =SUM(A1:A5) or other common same-sheet formulas. Focus a formula cell and drag its green fill handle to copy and expand relative references. Shift-click or use Shift+arrow keys to select a range, then apply a value or formula to every selected cell. Prefix text with ' to avoid number/formula conversion. Cross-sheet, external, array, and unsupported formulas show errors.", "productivity-help"));
     this.updateSelectionUI();
   }
   destroy() { this.container.replaceChildren(); }

@@ -4,7 +4,7 @@ import { pdfFromDefinition } from "./document-export.js";
 
 export const SHEET_IMPORTS = ["xlsx", "xls", "xlsb", "xlsm", "xltx", "ods", "ots", "fods", "csv", "tsv", "dif", "sylk", "slk"];
 export const SHEET_EXPORTS = { xlsx: "XLSX (Excel)", ods: "ODS (OpenDocument)", numbers: "Numbers (values only)", xls: "XLS (values only)", xlsb: "XLSB (values only)", fods: "FODS (flat OpenDocument)", csv: "CSV (current sheet)", tsv: "TSV (current sheet)", dif: "DIF (current sheet)", sylk: "SYLK (current sheet)", html: "HTML (all sheets)", pdf: "PDF (all sheets)", json: "Folio JSON (lossless)" };
-export const SHEET_WARNING = "Imports retain sheet names, cell values, and formulas where supported. Styling, merged cells, charts, macros, links, validation, and advanced features are not retained. Formula calculation supports common same-sheet functions only; unsupported formulas show errors. XLS/XLSB exports retain calculated values, not formulas. CSV/TSV/DIF/SYLK export only the selected sheet's values; legacy formats may lose Unicode. Keep your original file.";
+export const SHEET_WARNING = "Imports retain sheet names, cell values, and formulas where supported. Imported styling, merged cells, charts, macros, links, validation, and advanced features are not retained. Font formatting added in Folio is retained in Folio JSON, but other export formats may not preserve it. Formula calculation supports common same-sheet functions only; unsupported formulas show errors. XLS/XLSB exports retain calculated values, not formulas. CSV/TSV/DIF/SYLK export only the selected sheet's values; legacy formats may lose Unicode. Keep your original file.";
 export const SHEET_LIMITS = { sheets: 20, rows: 2000, columns: 100, cells: 50000 };
 const scalar = value => value === null || typeof value === "string" || typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value));
 export const SPREADSHEET_FUNCTION_GROUPS = {
@@ -34,8 +34,21 @@ export function validateWorkbook(value) {
       for (const cell of row) {
         if (scalar(cell)) {
           if (typeof cell === "string" && cell.length > 32767) throw new Error("Cell text is limited to 32,767 characters.");
-        } else if (!cell || typeof cell !== "object" || typeof cell.formula !== "string" || !cell.formula || cell.formula.length > 4096 || (cell.value !== undefined && !scalar(cell.value))) {
-          throw new Error("Invalid cell value or formula.");
+        } else if (!cell || typeof cell !== "object" || Array.isArray(cell) || Object.keys(cell).some(key => !["formula", "value", "style"].includes(key))) {
+          throw new Error("Invalid cell value, formula, or style.");
+        } else {
+          const hasFormula = Object.hasOwn(cell, "formula");
+          const hasValue = Object.hasOwn(cell, "value");
+          if ((hasFormula && (typeof cell.formula !== "string" || !cell.formula || cell.formula.length > 4096)) || (hasValue && !scalar(cell.value))) throw new Error("Invalid cell value or formula.");
+          if (cell.style !== undefined) {
+            const style = cell.style;
+            if (!style || typeof style !== "object" || Array.isArray(style) || !Object.keys(style).length || Object.keys(style).some(key => !["fontName", "fontSize", "bold", "italic", "underline"].includes(key))) throw new Error("Invalid cell font style.");
+            if (style.fontName !== undefined && (typeof style.fontName !== "string" || style.fontName.length > 120 || !/^[\p{L}\p{N} ._+()&'-]+$/u.test(style.fontName))) throw new Error("Invalid cell typeface.");
+            if (style.fontSize !== undefined && (!Number.isInteger(style.fontSize) || style.fontSize < 6 || style.fontSize > 144)) throw new Error("Invalid cell font size.");
+            if (["bold", "italic", "underline"].some(key => style[key] !== undefined && typeof style[key] !== "boolean")) throw new Error("Invalid cell font style.");
+          }
+          if (!hasFormula && !hasValue && cell.style === undefined) throw new Error("Invalid cell value or formula.");
+          if (typeof cell.value === "string" && cell.value.length > 32767) throw new Error("Cell text is limited to 32,767 characters.");
         }
       }
     }
@@ -82,7 +95,8 @@ export function expandFormula(formula, rowOffset, columnOffset) {
 }
 
 export function cellInput(value) {
-  return value && typeof value === "object" ? `=${value.formula}` : value === null || value === undefined ? "" : String(value);
+  if (value && typeof value === "object") return typeof value.formula === "string" ? `=${value.formula}` : value.value === null || value.value === undefined ? "" : String(value.value);
+  return value === null || value === undefined ? "" : String(value);
 }
 
 export function inputCell(text) {
@@ -108,6 +122,7 @@ export function workbookCalculator(sheet, api) {
     if (++calls > 100000) return { error: "#LIMIT!" };
     const cell = sheet.rows[row]?.[column] ?? null;
     if (!cell || typeof cell !== "object") return { value: cell };
+    if (typeof cell.formula !== "string") return { value: cell.value ?? null };
     const expression = cell.formula.replace(/"(?:[^"]|"")*"/g, '""');
     let depth = 0;
     for (const character of expression) {
@@ -192,7 +207,7 @@ export async function exportWorkbook(workbook, format, activeSheet = 0, title = 
       if (cell !== null) output[address] = {
         t: calculated.error ? "e" : typeof value === "number" ? "n" : typeof value === "boolean" ? "b" : "s",
         v: calculated.error ? ({ "#DIV/0!": 7, "#REF!": 23, "#NAME?": 29, "#NUM!": 36, "#N/A": 42, "#NULL!": 0 }[calculated.error] ?? 15) : value ?? "",
-        ...(cell && typeof cell === "object" ? { f: cell.formula } : {}),
+        ...(cell && typeof cell === "object" && typeof cell.formula === "string" ? { f: cell.formula } : {}),
       };
       return value ?? "";
     }));

@@ -410,7 +410,17 @@ export async function runWorkspaceTests() {
   assert(grid.value().sheets[0].rows.length === 22 && grid.value().sheets[0].rows[1].every(value => value === null), "Duplicate row must add a copy after the selected row");
   grid.clearSelected();
   assert(grid.value().sheets[0].rows[0][0] === null, "Clear cell must clear the selected cell");
-  assert(editorRoot.querySelectorAll(".productivity-toolbar-group").length === 2, "Spreadsheet toolbar controls must be simplified into two groups");
+  assert(editorRoot.querySelectorAll(".productivity-toolbar-group").length === 3, "Spreadsheet toolbar must include font, formula, and worksheet groups");
+  assert(editorRoot.querySelectorAll(".spreadsheet-toolbar .toolbar-icon-button svg").length === 4 && ["B", "I", "U"].every((glyph, index) => editorRoot.querySelectorAll("[data-font-style]")[index].textContent === glyph), "Spreadsheet toolbar actions must use compact icons with accessible font-style controls");
+  grid.selectCell(0, 0);
+  const typeface = editorRoot.querySelector('[aria-label="Typeface"]');
+  typeface.value = "Georgia"; typeface.dispatchEvent(new Event("change"));
+  editorRoot.querySelector('[data-font-style="bold"]').click();
+  const formattedBlank = grid.value().sheets[0].rows[0][0];
+  assert(formattedBlank.style.fontName === "Georgia" && formattedBlank.style.bold === true, "Font toolbar styles must apply to blank cells and persist in the workbook");
+  assert(parseProductivity(JSON.stringify(grid.value()), "spreadsheet").sheets[0].rows[0][0].style.fontName === "Georgia", "Font formatting must survive a Folio JSON save and reopen");
+  assert(editorRoot.querySelector('[aria-label="A1"]').style.fontFamily.includes("Georgia") && editorRoot.querySelector('[data-font-style="bold"]').getAttribute("aria-pressed") === "true", "Formatted cells and toolbar state must update together");
+  grid.selectCell(0, 0);
   editorRoot.querySelector('[aria-label="A1"]').dispatchEvent(new MouseEvent("click", { bubbles: true }));
   editorRoot.querySelector('[aria-label="B2"]').dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
   assert(grid.selectionCells().bottom === 1 && grid.selectionCells().right === 1, "Shift-click must select a rectangular cell range");

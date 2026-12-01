@@ -133,7 +133,8 @@ export async function importWorkbook(file) {
       const cells = [];
       for (let column = 0; column <= range.e.c; column++) {
         const cell = sheet[api.utils.encode_cell({ r: row, c: column })];
-        if (cell?.f) cells.push({ formula: cell.f, ...(scalar(cell.v) ? { value: cell.v } : {}) });
+        if (cell?.F) throw new Error(`Sheet "${name}" contains an array formula at ${api.utils.encode_cell({ r: row, c: column })}, which Folio cannot import without losing formula information.`);
+        if (cell?.f) cells.push({ formula: cell.f, ...(cell.t !== "e" && scalar(cell.v) ? { value: cell.v } : {}) });
         else if (cell?.t === "e") cells.push(cell.w || `#ERROR(${cell.v})`);
         else cells.push(cell?.v ?? null);
       }

@@ -779,7 +779,7 @@ document.querySelectorAll("dialog:not(#confirmDialog)").forEach(dialog => dialog
 $("save").addEventListener("click", () => run(save));
 $("download").addEventListener("click", () => run(exportEntry));
 $("convertIwork").addEventListener("click", () => run(async () => {
-  if (!await confirmAction("Convert an editable copy?", "This conversion is lossy. Pages preserves basic text; Numbers imports cached cell values, not formulas, and converts each table to a separate worksheet; Keynote imports slide titles, body text, and notes. Layout, images, charts, styling, and other features may be omitted. The original remains unchanged.")) return;
+  if (!await confirmAction("Convert an editable copy?", "This conversion is lossy. Pages preserves basic text; Numbers imports cached cell values, not formulas, and converts each table to a separate worksheet; Keynote imports slide titles, body text, other text boxes, and notes. Layout, images, charts, tables, styling, and other features may be omitted. The original remains unchanged.")) return;
   const converted = await convertIwork(state.editor.content);
   const base = state.editor.title.replace(/\.(?:pages|numbers|key)$/i, "");
   const suffix = { document: "document", spreadsheet: "spreadsheet", presentation: "presentation" }[converted.kind];

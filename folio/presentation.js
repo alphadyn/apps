@@ -15,6 +15,9 @@ const NS = {
   presentation: "urn:oasis:names:tc:opendocument:xmlns:presentation:1.0",
 };
 const all = (node, ns, name) => [...node.getElementsByTagNameNS(NS[ns], name)];
+const pptParagraph = paragraph => [...paragraph.children].flatMap(child =>
+  child.namespaceURI === NS.a && child.localName === "br" ? ["\n"] : all(child, "a", "t").map(text => text.textContent)
+).join("");
 const colors = { sage: ["EFF3E9", "264D3E"], cream: ["FFFAEF", "3D3B33"], midnight: ["20382F", "F4F4E9"] };
 export const slideColors = theme => colors[theme];
 
@@ -108,10 +111,16 @@ export async function importPresentation(file) {
       const slide = xml(path);
       let title = "", body = [];
       for (const shape of all(slide, "p", "sp")) {
-        const paragraphs = all(shape, "a", "p").map(p => [...p.childNodes].flatMap(child => child.localName === "br" ? ["\n"] : all(child, "a", "t").map(t => t.textContent)).join("")).join("\n");
+        const paragraphs = all(shape, "a", "p").map(pptParagraph).join("\n");
         const placeholder = all(shape, "p", "ph")[0];
         if (["title", "ctrTitle"].includes(placeholder?.getAttribute("type")) && !title) title = paragraphs;
         else if (paragraphs) body.push(paragraphs);
+      }
+      for (const table of all(slide, "a", "tbl")) {
+        const rows = [...table.children].filter(child => child.namespaceURI === NS.a && child.localName === "tr")
+          .map(row => [...row.children].filter(child => child.namespaceURI === NS.a && child.localName === "tc")
+            .map(cell => all(cell, "a", "p").map(pptParagraph).join("\n")).join(" | "));
+        if (rows.length) body.push(rows.join("\n"));
       }
       if (!title) title = body.shift() || "Untitled slide";
       let notes = "";
@@ -120,7 +129,7 @@ export async function importPresentation(file) {
         const notesRel = [...xml(relName).documentElement.children].find(rel => rel.getAttribute("Type")?.endsWith("/notesSlide") && rel.getAttribute("TargetMode") !== "External");
         if (notesRel) {
           const note = xml(partPath(path, notesRel.getAttribute("Target")));
-          notes = all(note, "p", "sp").filter(shape => all(shape, "p", "ph")[0]?.getAttribute("type") === "body").flatMap(shape => all(shape, "a", "p").map(p => all(p, "a", "t").map(t => t.textContent).join(""))).join("\n");
+          notes = all(note, "p", "sp").filter(shape => all(shape, "p", "ph")[0]?.getAttribute("type") === "body").flatMap(shape => all(shape, "a", "p").map(pptParagraph)).join("\n");
         }
       }
       value.slides.push({ title, body: body.join("\n\n"), notes });

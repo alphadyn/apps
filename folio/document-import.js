@@ -41,7 +41,21 @@ export async function importDocument(file) {
       styleMap: ["u => u", "strike => s"],
       convertImage: mammoth.images.imgElement(() => Promise.resolve({ src: "" })),
     });
-    html = converted.value;
+    const root = document.createElement("div");
+    root.innerHTML = converted.value;
+    const tables = [...root.querySelectorAll("table")];
+    for (const table of tables.reverse()) {
+      const replacement = document.createElement("div");
+      for (const row of table.querySelectorAll(":scope > thead > tr, :scope > tbody > tr, :scope > tfoot > tr, :scope > tr")) {
+        const paragraph = document.createElement("p");
+        paragraph.textContent = [...row.children].filter(cell => ["TD", "TH"].includes(cell.tagName))
+          .map(cell => [...cell.querySelectorAll("p")].map(p => p.textContent).join(" / ") || cell.textContent).join(" | ");
+        replacement.append(paragraph);
+      }
+      table.replaceWith(replacement);
+    }
+    if (tables.length) warnings.push("Word tables were converted to text rows; cell formatting, merges, and layout were not retained.");
+    html = root.innerHTML;
     warnings.push(...converted.messages.map(message => message.message));
   } else if (extension === "rtf") {
     const bytes = await file.arrayBuffer();

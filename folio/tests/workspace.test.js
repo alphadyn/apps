@@ -110,12 +110,42 @@ export async function runWorkspaceTests() {
   try { await exportIwork("spreadsheet", { version: 1, kind: "spreadsheet", sheets: [{ name: "Errors", rows: [[{ formula: "UNKNOWN(1)" }]] }] }); } catch { formulaRejected = true; }
   assert(formulaRejected, "Numbers export must reject formula errors");
   const appleLibrary = await import("https://cdn.jsdelivr.net/npm/cupertino-files@0.7.0/dist/index.js");
+  const literalPages = appleLibrary.PagesDocument.blank();
+  const literalText = "Literal <script>hello</script> and *stars*";
+  literalPages.appendParagraph(literalText);
+  literalPages.appendParagraph("# This is not a heading");
+  literalPages.appendParagraph("1. This is not a list");
+  literalPages.applyCharacterFormatting(0, 7, { bold: true, underline: 1 });
+  const literalStored = await readIwork(new File([literalPages.save()], "literal.pages"), "pages");
+  const literalContent = (await convertIwork(literalStored)).content;
+  const literalRoot = document.createElement("div");
+  literalRoot.innerHTML = sanitizeHTML(literalContent);
+  const literalParagraphs = [...literalRoot.querySelectorAll("p")];
+  assert(literalParagraphs[0].textContent === literalText && literalParagraphs[1].textContent === "# This is not a heading" && literalParagraphs[2].textContent === "1. This is not a list", "Pages import reinterpreted literal Markdown or HTML");
+  assert(literalParagraphs[0].querySelector("b u, u b"), "Pages fallback lost basic character formatting");
+  assert(!literalRoot.querySelector("script, h1, ol"), "Pages text must not be interpreted as markup");
+  literalPages.body.addComment(0, 7, "A comment");
+  const complexStored = await readIwork(new File([literalPages.save()], "complex.pages"), "pages");
+  let complexRejected = false;
+  try { await convertIwork(complexStored); } catch (error) { complexRejected = error.message.includes("cannot be converted without alteration"); }
+  assert(complexRejected, "Pages conversion must reject unsafe fallback when additional content exists");
   const multiTable = appleLibrary.NumbersDocument.blank();
   multiTable.tables()[0].setCell(0, 0, "First table");
   multiTable.addTable(multiTable.sheets()[0].id, { name: "Second" }).setCell(0, 0, "Second table");
   const multiStored = await readIwork(new File([multiTable.save()], "multi.numbers"), "numbers");
   const multiConverted = JSON.parse((await convertIwork(multiStored)).content);
   assert(multiConverted.sheets.length === 2 && multiConverted.sheets[0].rows[0][0] === "First table" && multiConverted.sheets[1].rows[0][0] === "Second table", "Numbers tables must become separate worksheets");
+  const uncachedNumbers = appleLibrary.NumbersDocument.blank();
+  uncachedNumbers.tables()[0].setFormula(0, 0, "=1+2");
+  let uncachedNumbersRejected = false;
+  try { await convertIwork(await readIwork(new File([uncachedNumbers.save()], "uncached.numbers"), "numbers")); } catch (error) { uncachedNumbersRejected = error.message.includes("without a cached value") && error.message.includes("row 1, column 1"); }
+  assert(uncachedNumbersRejected, "Numbers formulas without cached values must be rejected");
+  const extraKeynote = appleLibrary.KeynoteDocument.blank();
+  extraKeynote.slides()[0].title = "Title";
+  extraKeynote.slides()[0].body = "Body";
+  extraKeynote.slides()[0].addTextBox("Extra text");
+  const extraSlides = JSON.parse((await convertIwork(await readIwork(new File([extraKeynote.save()], "extra.key"), "key"))).content).slides;
+  assert(extraSlides[0].title === "Title" && extraSlides[0].body === "Body\n\nExtra text", "Keynote extra text boxes must be retained without duplicating placeholders");
   const bomb = zipSync({ "Index/Document.iwa": new Uint8Array([0, 5, 0, 0, 0xff, 0xff, 0xff, 0xff, 0x0f]) });
   let bombRejected = false;
   try { await convertIwork(await readIwork(new File([bomb], "bomb.pages"), "pages")); } catch { bombRejected = true; }
@@ -135,6 +165,10 @@ export async function runWorkspaceTests() {
   assert(wordXML.includes('w:pStyle w:val="Heading1"') && wordXML.includes("<w:b/><w:i/>"), "DOCX heading or nested formatting lost");
   assert(wordXML.includes("日本語 😀") && wordXML.includes("<w:br/>") && wordXML.includes("<w:tab/>"), "DOCX Unicode, line break, or tab lost");
   assert(wordXML.includes('w:ilvl w:val="1"') && numberingXML.includes('w:numId="2"'), "DOCX nested list numbering lost");
+  const tableXML = '<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="1000"/><w:gridCol w:w="1000"/></w:tblGrid><w:tr><w:tc><w:tcPr/><w:p><w:r><w:t>First cell</w:t></w:r></w:p><w:p><w:r><w:t>Second paragraph</w:t></w:r></w:p></w:tc><w:tc><w:tcPr/><w:p><w:r><w:t>Next cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>';
+  const tableParts = { ...wordParts, "word/document.xml": strToU8(wordXML.replace("</w:body>", `${tableXML}</w:body>`)) };
+  const tableImport = await importDocument(new File([zipSync(tableParts)], "table.docx"));
+  assert(tableImport.content.includes("First cell / Second paragraph | Next cell") && tableImport.warnings.some(warning => warning.includes("tables")), "DOCX table text and its loss warning must be retained");
   const rtf = await exportDocument(exportHTML, "Proof", "rtf");
   const rtfSource = await rtf.text();
   assert(rtf.type === "application/rtf" && rtfSource.startsWith("{\\rtf1"), "RTF export is not an RTF file");
@@ -177,6 +211,11 @@ export async function runWorkspaceTests() {
   noCacheParts["xl/worksheets/sheet1.xml"] = strToU8(strFromU8(noCacheParts["xl/worksheets/sheet1.xml"]).replace(/(<f>[^<]+<\/f>)<v>[^<]*<\/v>/g, "$1<v></v>"));
   const noCacheWorkbook = await importWorkbook(new File([zipSync(noCacheParts)], "uncalculated.xlsx"));
   assert(noCacheWorkbook.sheets[0].rows[0][2]?.formula === "SUM(A1:B1)", "XLSX formulas without cached values must be retained");
+  const arrayParts = unzipSync(new Uint8Array(await (await exportWorkbook(workbook, "xlsx")).arrayBuffer()));
+  arrayParts["xl/worksheets/sheet1.xml"] = strToU8(strFromU8(arrayParts["xl/worksheets/sheet1.xml"]).replace("<f>SUM(A1:B1)</f>", '<f t="array" ref="C1:C2">SUM(A1:B1)</f>'));
+  let arrayRejected = false;
+  try { await importWorkbook(new File([zipSync(arrayParts)], "array.xlsx")); } catch (error) { arrayRejected = error.message.includes("array formula"); }
+  assert(arrayRejected, "XLSX array formulas must not silently become scalar formulas or values");
   let unsafeArchiveRejected = false;
   try { await readArchive(new File([zipSync({ "../unsafe.xml": strToU8("<root/>") })], "unsafe.xlsx")); } catch { unsafeArchiveRejected = true; }
   assert(unsafeArchiveRejected, "Archive traversal part names must be rejected");
@@ -202,6 +241,12 @@ export async function runWorkspaceTests() {
         assert(!new DOMParser().parseFromString(strFromU8(data), "application/xml").querySelector("parsererror"), `${format} contains invalid XML: ${name}`);
       }
     }
+    const pptParts = unzipSync(new Uint8Array(await (await exportPresentation(deck, "pptx")).arrayBuffer()));
+    const pptTable = '<p:graphicFrame><a:graphic><a:graphicData><a:tbl><a:tr><a:tc><a:txBody><a:p><a:r><a:t>Left cell</a:t></a:r></a:p></a:txBody></a:tc><a:tc><a:txBody><a:p><a:r><a:t>Right cell</a:t></a:r></a:p></a:txBody></a:tc></a:tr></a:tbl></a:graphicData></a:graphic></p:graphicFrame>';
+    pptParts["ppt/slides/slide2.xml"] = strToU8(strFromU8(pptParts["ppt/slides/slide2.xml"]).replace("</p:spTree>", `${pptTable}</p:spTree>`));
+    pptParts["ppt/notesSlides/notesSlide2.xml"] = strToU8(strFromU8(pptParts["ppt/notesSlides/notesSlide2.xml"]).replace("<a:t>Private speaker notes</a:t></a:r>", "<a:t>Private</a:t></a:r><a:br/><a:r><a:t>speaker notes</a:t></a:r>"));
+    const pptImport = await importPresentation(new File([zipSync(pptParts)], "table.pptx"));
+    assert(pptImport.slides[1].body.includes("Left cell | Right cell") && pptImport.slides[1].notes === "Private\nspeaker notes", "PPTX table text or note line breaks were lost");
   }
   assert(JSON.stringify(importProductivityHTML(await (await exportPresentation(deck, "html")).text())) === JSON.stringify(deck), "Presentation HTML backup is not lossless");
   let invalidDeck = false;

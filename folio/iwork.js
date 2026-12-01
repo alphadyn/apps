@@ -1,4 +1,4 @@
-import { MAX_BYTES } from "./client.js";
+import { MAX_BYTES, validFontName } from "./client.js";
 import { readArchive } from "./archive.js";
 import { markdownFromHTML, markdownToHTML } from "./document-import.js";
 import { formulaLibrary, validateWorkbook, workbookCalculator } from "./spreadsheet.js";
@@ -82,6 +82,87 @@ async function preflightIwork(blob) {
   if (!count) throw new Error("This is not a supported modern Apple iWork file.");
 }
 
+function pagesTextPreserved(paragraphs, html) {
+  const parsed = new DOMParser().parseFromString(html, "text/html");
+  const normalize = value => value.replace(/[\u0000-\u001f\u2029\ufffc\s]+/g, " ").trim();
+  const blocks = parsed.body.querySelectorAll("p, h1, h2, h3, li, blockquote, pre");
+  const output = normalize([...blocks].map(block => block.textContent).join(" "));
+  let position = 0;
+  for (const paragraph of paragraphs) {
+    const text = normalize(paragraph.text);
+    if (!text) continue;
+    const index = output.indexOf(text, position);
+    if (index < 0) return false;
+    position = index + text.length;
+  }
+  return true;
+}
+
+function pagesTextBoxesPreserved(pages, api, html) {
+  const parsed = new DOMParser().parseFromString(html, "text/html");
+  const normalize = value => value.replace(/[\u0000-\u001f\u2029\ufffc\s]+/g, " ").trim();
+  const output = normalize(parsed.body.textContent);
+  return pages.textStorages(api.STORAGE_KIND.TEXTBOX).every(storage =>
+    storage.paragraphs().every(paragraph => {
+      const text = normalize(paragraph.text);
+      return !text || output.includes(text);
+    })
+  );
+}
+
+function literalPagesHTML(pages, api) {
+  const storage = pages.bodyOrUndefined;
+  if (!storage || storage.attachments().length || storage.footnotes().length || storage.comments().length ||
+      pages.tables().length || pages.drawables().length ||
+      pages.textStorages(api.STORAGE_KIND.HEADER).some(item => item.text.trim()) ||
+      pages.textStorages(api.STORAGE_KIND.TEXTBOX).some(item => item.text.trim())) {
+    throw new Error("Pages text cannot be converted without alteration. This document contains additional content that cannot safely use the text-preserving fallback. Export it from Pages instead; the original is unchanged.");
+  }
+  const paragraphs = pages.paragraphs();
+  const runs = storage.characterStyleRuns();
+  if (paragraphs.length > 30000 || runs.length > 30000 || paragraphs.length * Math.max(1, runs.length) > 1000000) throw new Error("This Pages document is too complex to convert safely.");
+  const root = document.createElement("div");
+  let list = null, listTag = "";
+  for (const paragraph of paragraphs) {
+    const style = paragraph.styleName || "";
+    const heading = /^title$/i.test(style) ? 1 : /^heading(?:\s*(\d))?$/i.exec(style);
+    const level = typeof heading === "number" ? heading : heading ? Math.min(3, Number(heading[1] || 1) + 1) : 0;
+    const listStyle = storage.paragraph(paragraph.index).listStyleName;
+    const tag = listStyle && !/^none$/i.test(listStyle) ? (/number|harvard|letter/i.test(listStyle) ? "ol" : "ul") : "";
+    if (tag !== listTag) {
+      list = tag ? document.createElement(tag) : null;
+      if (list) root.append(list);
+      listTag = tag;
+    }
+    const block = document.createElement(tag ? "li" : level ? `h${level}` : "p");
+    const boundaries = [paragraph.start, paragraph.end];
+    for (const run of runs) {
+      if (run.start > paragraph.start && run.start < paragraph.end) boundaries.push(run.start);
+      if (run.end > paragraph.start && run.end < paragraph.end) boundaries.push(run.end);
+    }
+    boundaries.sort((a, b) => a - b);
+    for (let i = 0; i < boundaries.length - 1; i++) {
+      const start = boundaries[i], end = boundaries[i + 1];
+      if (end <= start) continue;
+      const format = storage.characterFormattingAt(start);
+      let node = document.createTextNode(storage.text.slice(start, end));
+      for (const [enabled, name] of [[format.bold, "b"], [format.italic, "i"], [format.underline, "u"], [format.strikethru, "s"]]) {
+        if (enabled) { const wrapper = document.createElement(name); wrapper.append(node); node = wrapper; }
+      }
+      if ((format.fontName && validFontName(format.fontName)) || (format.fontSize >= 6 && format.fontSize <= 144)) {
+        const span = document.createElement("span");
+        if (format.fontName && validFontName(format.fontName)) span.style.fontFamily = `"${format.fontName}"`;
+        if (format.fontSize >= 6 && format.fontSize <= 144) span.style.fontSize = `${format.fontSize}pt`;
+        span.append(node);
+        node = span;
+      }
+      block.append(node);
+    }
+    (list || root).append(block);
+  }
+  return root.innerHTML;
+}
+
 export async function convertIwork(content) {
   const extension = iworkExtension(content);
   const blob = iworkBlob(content);
@@ -92,13 +173,24 @@ export async function convertIwork(content) {
   if (document.app !== (extension === "key" ? "keynote" : extension)) throw new Error("The Apple file type does not match its extension.");
   if (document.compatibility().probe.opaqueComponents.length) throw new Error("This Apple file contains components that cannot be converted safely.");
   if (extension === "pages") {
-    const text = document.toMarkdown();
+    const pages = api.PagesDocument.load(bytes);
+    const text = pages.toMarkdown();
     if (new Blob([text]).size > 2 * 1024 * 1024) throw new Error("Converted document exceeds 2 MB.");
-    return { kind: "document", content: await markdownToHTML(text) };
+    const html = await markdownToHTML(text);
+    if (!html.trim() && (pages.images().length || pages.drawables().length || pages.tables().length)) throw new Error("This Pages document contains visual content but no convertible text. Export it from Pages instead; the original is unchanged.");
+    const content = pagesTextPreserved(pages.paragraphs(), html) && pagesTextBoxesPreserved(pages, api, html) ? html : literalPagesHTML(pages, api);
+    if (new Blob([content]).size > 2 * 1024 * 1024) throw new Error("Converted document exceeds 2 MB.");
+    return { kind: "document", content };
   }
   if (extension === "key") {
     const deck = api.KeynoteDocument.load(bytes);
-    const slides = deck.slides().map(slide => ({ title: slide.title || "", body: slide.body || "", notes: slide.notes || "" }));
+    const slides = deck.slides().map(slide => {
+      const placeholders = new Set(["title", "body", "slideNumber"].map(role => slide.placeholder(role)?.id).filter(id => id !== undefined));
+      const extra = slide.textStorages().filter(storage => !placeholders.has(storage.id))
+        .map(storage => storage.text.replace(/\ufffc/g, "").replace(/[\u000e\u2029]/g, "\n"))
+        .filter(text => text.trim());
+      return { title: slide.title || "", body: [slide.body || "", ...extra].filter(Boolean).join("\n\n"), notes: slide.notes || "" };
+    });
     return { kind: "presentation", content: JSON.stringify(validatePresentation({ version: 1, kind: "presentation", theme: "sage", slides })) };
   }
   const book = api.NumbersDocument.load(bytes);
@@ -110,7 +202,12 @@ export async function convertIwork(content) {
     for (const table of tables) {
       if (table.rowCount > 2000 || table.columnCount > 100 || (cells += table.rowCount * table.columnCount) > conversionLimit) throw new Error("Apple spreadsheet conversion supports at most 10,000 cells, 2,000 rows and 100 columns per table.");
       if (table.undecodedPreBncCells()) throw new Error("Some Numbers cells cannot be decoded; export from Numbers instead.");
-      const rows = table.grid().map(row => row.map(cell => {
+      const grid = table.grid();
+      for (const formula of table.formulas()) {
+        const cached = grid[formula.row]?.[formula.column];
+        if (!cached || cached.type === "empty") throw new Error(`Table "${table.name || sheet.name}" contains a formula without a cached value at row ${formula.row + 1}, column ${formula.column + 1}. Open and recalculate it in Numbers before converting; the original is unchanged.`);
+      }
+      const rows = grid.map(row => row.map(cell => {
         if (!cell || cell.type === "empty") return null;
         if (cell.type === "error") return "#ERROR!";
         if (cell.type === "date") return cell.value.toISOString();

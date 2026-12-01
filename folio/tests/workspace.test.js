@@ -155,6 +155,27 @@ export async function runWorkspaceTests() {
   try { await exportIwork("spreadsheet", { version: 1, kind: "spreadsheet", sheets: [{ name: "Errors", rows: [[{ formula: "UNKNOWN(1)" }]] }] }); } catch { formulaRejected = true; }
   assert(formulaRejected, "Numbers export must reject formula errors");
   const appleLibrary = await import("https://cdn.jsdelivr.net/npm/cupertino-files@0.7.0/dist/index.js");
+  const pagesExport = await exportIwork("document", '<h1>Title</h1><p>Literal &lt;script&gt; *stars*<br>Second</p><p><br></p><p><span style="font-family: Georgia; font-size: 24pt"><u>Styled</u></span> plain</p>');
+  const exportedPages = appleLibrary.PagesDocument.load(new Uint8Array(await pagesExport.arrayBuffer()));
+  assert(exportedPages.body.text === "Title\nLiteral <script> *stars*\nSecond\n\n\nStyled plain", "Pages export must preserve literal text, breaks, and empty paragraphs");
+  const pagesFormatting = exportedPages.body.characterFormattingAt(exportedPages.body.text.indexOf("Styled"));
+  const pagesPlain = exportedPages.body.characterFormattingAt(exportedPages.body.text.indexOf("plain"));
+  assert(pagesFormatting.underline && pagesFormatting.fontName === "Georgia" && pagesFormatting.fontSize === 24 && !pagesPlain.bold, "Pages export must preserve character formatting without adding bold");
+  let corruptListRejected = false;
+  try { await exportIwork("document", "<ul><li>literal [test](url)</li></ul>"); } catch (error) { corruptListRejected = error.message.includes("alter document text"); }
+  assert(corruptListRejected, "Pages list conversion must reject altered literal text");
+  const edgeNumbers = { version: 1, kind: "spreadsheet", sheets: [{ name: "Values", rows: [["", false, 0, " text ", { formula: "1+2" }]] }] };
+  const edgeApple = await exportIwork("spreadsheet", edgeNumbers);
+  const edgeBook = appleLibrary.NumbersDocument.load(new Uint8Array(await edgeApple.arrayBuffer()));
+  assert(edgeBook.tables()[0].grid()[0].slice(0, 5).map(cell => cell.value).join("|") === "|false|0| text |3", "Numbers export must preserve scalar values and calculated results");
+  let wideNumbersRejected = false;
+  const raggedNumbers = { version: 1, kind: "spreadsheet", sheets: [{ name: "Ragged", rows: [Array(100).fill(null), ...Array.from({ length: 100 }, () => [])] }] };
+  try { await exportIwork("spreadsheet", raggedNumbers); } catch (error) { wideNumbersRejected = error.message.includes("10,000 table cells"); }
+  assert(wideNumbersRejected, "Numbers export must enforce the full rectangular table limit");
+  const edgeDeck = { version: 1, kind: "presentation", theme: "sage", slides: [{ title: "", body: "Line 1\nLine 2", notes: "Note\nnext" }, { title: "Title", body: "", notes: "" }] };
+  const keyExport = await exportIwork("presentation", edgeDeck);
+  const savedSlides = appleLibrary.KeynoteDocument.load(new Uint8Array(await keyExport.arrayBuffer())).slides();
+  assert(savedSlides.length === 2 && savedSlides[0].title === "" && savedSlides[0].body === edgeDeck.slides[0].body && savedSlides[0].notes === edgeDeck.slides[0].notes, "Keynote export must preserve empty titles, line breaks, and notes");
   const literalPages = appleLibrary.PagesDocument.blank();
   const literalText = "Literal <script>hello</script> and *stars*";
   literalPages.appendParagraph(literalText);
@@ -210,6 +231,9 @@ export async function runWorkspaceTests() {
   assert(wordXML.includes('w:pStyle w:val="Heading1"') && wordXML.includes("<w:b/><w:i/>"), "DOCX heading or nested formatting lost");
   assert(wordXML.includes("日本語 😀") && wordXML.includes("<w:br/>") && wordXML.includes("<w:tab/>"), "DOCX Unicode, line break, or tab lost");
   assert(wordXML.includes('w:ilvl w:val="1"') && numberingXML.includes('w:numId="2"'), "DOCX nested list numbering lost");
+  const styledWord = unzipSync(new Uint8Array(await (await exportDocument('<blockquote><p><span style="font-family: Georgia; font-size: 24pt">Styled</span></p></blockquote>', "Styled", "docx")).arrayBuffer()));
+  const styledXML = strFromU8(styledWord["word/document.xml"]);
+  assert(styledXML.includes('w:ascii="Georgia"') && styledXML.includes('w:sz w:val="48"') && styledXML.includes('w:ind w:left="720"'), "DOCX must retain typeface, size, and paragraph indentation");
   const tableXML = '<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="1000"/><w:gridCol w:w="1000"/></w:tblGrid><w:tr><w:tc><w:tcPr/><w:p><w:r><w:t>First cell</w:t></w:r></w:p><w:p><w:r><w:t>Second paragraph</w:t></w:r></w:p></w:tc><w:tc><w:tcPr/><w:p><w:r><w:t>Next cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>';
   const tableParts = { ...wordParts, "word/document.xml": strToU8(wordXML.replace("</w:body>", `${tableXML}</w:body>`)) };
   const tableImport = await importDocument(new File([zipSync(tableParts)], "table.docx"));
@@ -256,6 +280,10 @@ export async function runWorkspaceTests() {
   noCacheParts["xl/worksheets/sheet1.xml"] = strToU8(strFromU8(noCacheParts["xl/worksheets/sheet1.xml"]).replace(/(<f>[^<]+<\/f>)<v>[^<]*<\/v>/g, "$1<v></v>"));
   const noCacheWorkbook = await importWorkbook(new File([zipSync(noCacheParts)], "uncalculated.xlsx"));
   assert(noCacheWorkbook.sheets[0].rows[0][2]?.formula === "SUM(A1:B1)", "XLSX formulas without cached values must be retained");
+  const errorWorkbook = { version: 1, kind: "spreadsheet", sheets: [{ name: "Errors", rows: [[{ formula: "1/0" }]] }] };
+  const errorParts = unzipSync(new Uint8Array(await (await exportWorkbook(errorWorkbook, "xlsx")).arrayBuffer()));
+  const errorXML = strFromU8(errorParts["xl/worksheets/sheet1.xml"]);
+  assert(errorXML.includes("<v>#DIV/0!</v>") && errorXML.includes("<f>1/0</f>"), "XLSX must retain the formula and its actual cached error");
   const arrayParts = unzipSync(new Uint8Array(await (await exportWorkbook(workbook, "xlsx")).arrayBuffer()));
   arrayParts["xl/worksheets/sheet1.xml"] = strToU8(strFromU8(arrayParts["xl/worksheets/sheet1.xml"]).replace("<f>SUM(A1:B1)</f>", '<f t="array" ref="C1:C2">SUM(A1:B1)</f>'));
   let arrayRejected = false;
@@ -285,6 +313,12 @@ export async function runWorkspaceTests() {
       for (const [name, data] of Object.entries(parts)) if (/\.(xml|rels)$/.test(name)) {
         assert(!new DOMParser().parseFromString(strFromU8(data), "application/xml").querySelector("parsererror"), `${format} contains invalid XML: ${name}`);
       }
+      const emptyTitlePPT = await exportPresentation(edgeDeck, "pptx");
+      const emptyTitleImport = await importPresentation(new File([emptyTitlePPT], "empty-title.pptx"));
+      assert(emptyTitleImport.slides[0].title === "" && emptyTitleImport.slides[0].body === edgeDeck.slides[0].body && emptyTitleImport.slides[0].notes === edgeDeck.slides[0].notes, "PPTX must preserve an empty title and multiline content");
+      let invalidPPTRejected = false;
+      try { await exportPresentation({ ...edgeDeck, slides: [{ title: "Bad\u0001", body: "", notes: "" }] }, "pptx"); } catch (error) { invalidPPTRejected = error.message.includes("control characters"); }
+      assert(invalidPPTRejected, "PPTX must reject XML-incompatible control characters");
     }
     const pptParts = unzipSync(new Uint8Array(await (await exportPresentation(deck, "pptx")).arrayBuffer()));
     const pptTable = '<p:graphicFrame><a:graphic><a:graphicData><a:tbl><a:tr><a:tc><a:txBody><a:p><a:r><a:t>Left cell</a:t></a:r></a:p></a:txBody></a:tc><a:tc><a:txBody><a:p><a:r><a:t>Right cell</a:t></a:r></a:p></a:txBody></a:tc></a:tr></a:tbl></a:graphicData></a:graphic></p:graphicFrame>';
@@ -337,6 +371,19 @@ export async function runWorkspaceTests() {
   try { await exportPresentation({ ...newPresentation(), slides: [{ title: "W".repeat(160), body: "W".repeat(1600), notes: "" }] }, "pdf"); } catch { slideOverflowRejected = true; }
   assert(slideOverflowRejected, "Slide PDF overflow must be rejected instead of creating unintended extra pages");
   assert((await exportWorkbook(workbook, "pdf")).type === "application/pdf", "Workbook PDF export failed");
+  const greekPDF = await exportDocument("<p>Καλημέρα — hello</p>", "Unicode", "pdf");
+  assert(greekPDF.type === "application/pdf", "Supported PDF Unicode text must remain exportable");
+  let missingGlyphRejected = false;
+  try { await exportDocument("<p>日本語 😀</p>", "Unicode", "pdf"); } catch (error) { missingGlyphRejected = error.message.includes("could not preserve character"); }
+  assert(missingGlyphRejected, "PDF export must reject text missing from the generated PDF");
+  for (const produce of [
+    () => exportWorkbook({ version: 1, kind: "spreadsheet", sheets: [{ name: "Sheet", rows: [["日本語"]] }] }, "pdf"),
+    () => exportPresentation({ version: 1, kind: "presentation", theme: "sage", slides: [{ title: "日本語", body: "", notes: "" }] }, "pdf"),
+  ]) {
+    let rejected = false;
+    try { await produce(); } catch (error) { rejected = error.message.includes("could not preserve character"); }
+    assert(rejected, "Workbook and presentation PDFs must reject missing characters");
+  }
   const zipBytes = new Uint8Array(await odt.arrayBuffer());
   const packageFiles = unzipSync(zipBytes);
   const header = new DataView(zipBytes.buffer);
@@ -369,6 +416,9 @@ export async function runWorkspaceTests() {
   }
 
   const pdfFile = new File(["%PDF-1.7\n%binary\n", new Uint8Array([0, 128, 255]), "\n%%EOF\n"], "proof.PDF", { type: "application/octet-stream" });
+  const generatedPDF = new File([pdfExport], "generated.pdf");
+  const generatedCopy = pdfBlob(await readPDF(generatedPDF));
+  assert([...new Uint8Array(await generatedCopy.arrayBuffer())].join() === [...new Uint8Array(await generatedPDF.arrayBuffer())].join(), "A generated PDF must survive import and export byte-for-byte");
   const pdfContent = await readPDF(pdfFile);
   const restored = pdfBlob(pdfContent);
   assert(restored.type === "application/pdf", "PDF downloads must have the correct MIME type");
@@ -411,6 +461,48 @@ export async function runWorkspaceTests() {
   assert(revoked, "Opening another PDF must release the old Blob URL");
   preview.clear();
   assert(preview.url === null && canvas.width === 0 && !link.hasAttribute("href"), "Closing PDF preview must release references");
+  let cleaned = false;
+  const failingPreview = new PDFPreview(canvas, link, controls, async () => ({
+    getDocument: () => ({ destroy: async () => {}, promise: Promise.resolve({
+      numPages: 2,
+      getPage: async number => ({
+        getViewport: ({ scale }) => ({ width: number === 2 ? 0 : 100 * scale, height: 150 * scale }),
+        render: () => ({ promise: Promise.resolve() }),
+        cleanup: () => { if (number === 2) cleaned = true; },
+      }),
+    }) }),
+  }));
+  failingPreview.show(pdfContent);
+  await failingPreview.ready;
+  await failingPreview.turn(1);
+  assert(cleaned && canvas.width === 0 && controls.label.textContent === "Page 2 of 2" && controls.status.textContent.includes("invalid dimensions"), "PDF preview must not display a stale page after a rendering failure");
+  failingPreview.clear();
+  const narrowPreview = new PDFPreview(canvas, link, controls, async () => ({
+    getDocument: () => ({ destroy: async () => {}, promise: Promise.resolve({
+      numPages: 1,
+      getPage: async () => ({
+        getViewport: ({ scale }) => ({ width: 100000 * scale, height: 10 * scale }),
+        render: () => ({ promise: Promise.resolve() }),
+        cleanup: () => {},
+      }),
+    }) }),
+  }));
+  narrowPreview.show(pdfContent);
+  await narrowPreview.ready;
+  assert(canvas.width <= 8192 && canvas.width > 0, "PDF preview must bound each canvas dimension");
+  narrowPreview.clear();
+  const passwordPreview = new PDFPreview(canvas, link, controls, async () => ({
+    getDocument: () => {
+      let reject;
+      const task = { promise: new Promise((_resolve, fail) => { reject = fail; }), destroy: async () => { reject(new Error("Password required")); } };
+      queueMicrotask(() => task.onPassword());
+      return task;
+    },
+  }));
+  passwordPreview.show(pdfContent);
+  await passwordPreview.ready;
+  assert(controls.status.textContent.includes("requires a password"), "PDF password guidance must not be overwritten by the preview failure");
+  passwordPreview.clear();
 
   const originalFetch = window.fetch;
   const originalConfig = {

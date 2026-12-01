@@ -1,8 +1,9 @@
-import { sanitizeHTML } from "./client.js";
+import { sanitizeHTML, validFontName } from "./client.js";
 import { zipLibrary, escapeXML } from "./archive.js";
 import { exportODT } from "./odt.js";
 import { markdownFromHTML } from "./document-import.js";
 import { browserLibrary } from "./libraries.js";
+import { loadPDF } from "./pdf.js";
 
 export const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const xml = escapeXML;
@@ -30,7 +31,13 @@ export function documentModel(html) {
       if (node.nodeType !== Node.ELEMENT_NODE) return;
       if (node.tagName === "BR") { runs.push({ text: "\n", ...flags }); return; }
       const property = { B: "bold", STRONG: "bold", I: "italics", EM: "italics", U: "underline", S: "strike" }[node.tagName];
-      const next = property ? { ...flags, [property]: true } : flags;
+      const next = { ...flags, ...(property ? { [property]: true } : {}) };
+      if (node.tagName === "SPAN") {
+        const family = node.style.fontFamily.replace(/^["']|["']$/g, "");
+        const size = /^(\d+(?:\.\d+)?)(pt|px)$/.exec(node.style.fontSize);
+        if (validFontName(family)) next.fontName = family;
+        if (size) next.fontSize = Number(size[1]) * (size[2] === "px" ? .75 : 1);
+      }
       for (const child of node.childNodes) inline(child, next, level + 1);
     }
     for (const node of parent.childNodes) {
@@ -46,6 +53,9 @@ export function documentModel(html) {
         });
       } else {
         const children = visit(node, inherited, depth + 1);
+        if (node.tagName === "BLOCKQUOTE") {
+          for (const child of children) if (child.type === "paragraph") child.indent = (child.indent || 0) + 1;
+        }
         const heading = /^H[1-3]$/.test(node.tagName) ? Number(node.tagName.slice(1)) : 0;
         if (heading) {
           for (const child of children) if (child.type === "paragraph") child.heading = heading;
@@ -66,13 +76,16 @@ export async function exportDOCX(html) {
   let nextNumber = 0;
   const numbers = [];
   function run(value) {
-    const properties = `${value.bold ? "<w:b/>" : ""}${value.italics ? "<w:i/>" : ""}${value.underline ? '<w:u w:val="single"/>' : ""}${value.strike ? "<w:strike/>" : ""}`;
+    const font = value.fontName ? `<w:rFonts w:ascii="${xml(value.fontName)}" w:hAnsi="${xml(value.fontName)}" w:cs="${xml(value.fontName)}"/>` : "";
+    const size = value.fontSize ? `<w:sz w:val="${Math.round(value.fontSize * 2)}"/><w:szCs w:val="${Math.round(value.fontSize * 2)}"/>` : "";
+    const properties = `${font}${size}${value.bold ? "<w:b/>" : ""}${value.italics ? "<w:i/>" : ""}${value.underline ? '<w:u w:val="single"/>' : ""}${value.strike ? "<w:strike/>" : ""}`;
     return `<w:r><w:rPr>${properties}</w:rPr>${value.text.split(/(\n|\t)/).map(text => text === "\n" ? "<w:br/>" : text === "\t" ? "<w:tab/>" : `<w:t xml:space="preserve">${xml(text)}</w:t>`).join("")}</w:r>`;
   }
   function paragraph(node, list) {
     const heading = node.heading ? `<w:pStyle w:val="Heading${node.heading}"/>` : "";
     const numbering = list?.numbered ? `<w:numPr><w:ilvl w:val="${list.level}"/><w:numId w:val="${list.id}"/></w:numPr>` : "";
-    const indent = list && !list.numbered ? `<w:ind w:left="${720 * (list.level + 1)}"/>` : "";
+    const left = (list && !list.numbered ? 720 * (list.level + 1) : 0) + (node.indent || 0) * 720;
+    const indent = left && !list?.numbered ? `<w:ind w:left="${left}"/>` : "";
     return `<w:p><w:pPr>${heading}${numbering}${indent}</w:pPr>${node.runs.map(run).join("")}</w:p>`;
   }
   function blocks(nodes, level = 0) {
@@ -182,13 +195,50 @@ export async function pdfFromDefinition(definition) {
   const api = await pdfMake();
   // The synchronous stream API propagates layout errors; stream errors also reject.
   const stream = api.createPdf({ pageSize: "A4", pageMargins: [48, 48, 48, 48], defaultStyle: { font: "Roboto", fontSize: 11, lineHeight: 1.25 }, ...definition }).getStream();
-  return new Promise((resolve, reject) => {
+  const blob = await new Promise((resolve, reject) => {
     const chunks = [];
     stream.on("data", chunk => chunks.push(chunk));
     stream.on("error", reject);
     stream.on("end", () => resolve(new Blob(chunks, { type: "application/pdf" })));
     stream.end();
   });
+  const required = new Map();
+  function collect(value) {
+    if (typeof value === "string") {
+      for (const character of value) if (character.codePointAt(0) > 0x7f && !/\s/u.test(character)) required.set(character, (required.get(character) || 0) + 1);
+    } else if (Array.isArray(value)) value.forEach(collect);
+    else if (value && typeof value === "object") {
+      if (value.text !== undefined) collect(value.text);
+      for (const key of ["stack", "columns", "ul", "ol", "table", "body"]) if (value[key] !== undefined) collect(value[key]);
+    }
+  }
+  collect(definition.content);
+  if (required.size) {
+    const pdf = await loadPDF();
+    const task = pdf.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false });
+    try {
+      const doc = await task.promise;
+      for (let pageNumber = 1; pageNumber <= doc.numPages && required.size; pageNumber++) {
+        const page = await doc.getPage(pageNumber);
+        const content = await page.getTextContent();
+        for (const item of content.items) for (const character of item.str || "") {
+          if (required.has(character)) {
+            const remaining = required.get(character) - 1;
+            if (remaining) required.set(character, remaining);
+            else required.delete(character);
+          }
+        }
+        page.cleanup();
+      }
+      if (required.size) {
+        const character = required.keys().next().value;
+        throw new Error(`PDF export could not preserve character U+${character.codePointAt(0).toString(16).toUpperCase()}. Use another export format for this text.`);
+      }
+    } finally {
+      await task.destroy();
+    }
+  }
+  return blob;
 }
 
 export async function exportDocument(html, title, format) {

@@ -56,6 +56,7 @@ export class PDFPreview {
     this.controls.status.textContent = "Loading PDF preview...";
     this.ready = this.open(blob, generation).catch(error => {
       if (generation !== this.generation) return;
+      if (this.passwordRequired) return;
       this.controls.status.textContent = `PDF preview unavailable: ${error.message}. Use Export to download the original.`;
       this.controls.previous.disabled = this.controls.next.disabled = true;
       console.error("PDF preview failed:", error);
@@ -76,6 +77,7 @@ export class PDFPreview {
     this.task = task;
     task.onPassword = () => {
       if (generation !== this.generation) return;
+      this.passwordRequired = true;
       this.controls.status.textContent = "This PDF requires a password. Export it and open it in a trusted PDF reader.";
       this.dispose();
     };
@@ -94,6 +96,8 @@ export class PDFPreview {
     try { await this.render(generation); }
     catch (error) {
       if (generation !== this.generation) return;
+      this.canvas.width = this.canvas.height = 0;
+      this.controls.label.textContent = `Page ${this.page} of ${this.document.numPages}`;
       this.controls.status.textContent = `Could not render this page: ${error.message}. Export the PDF to view it in another reader.`;
       console.error("PDF page rendering failed:", error);
     }
@@ -104,23 +108,27 @@ export class PDFPreview {
     this.controls.previous.disabled = this.controls.next.disabled = true;
     try {
       const page = await this.document.getPage(this.page);
-      if (generation !== this.generation) return;
-      const size = page.getViewport({ scale: 1 });
-      const scale = Math.min(1.75, Math.sqrt(4000000 / (size.width * size.height)));
-      const viewport = page.getViewport({ scale });
-      const buffer = document.createElement("canvas");
-      buffer.width = Math.max(1, Math.floor(viewport.width));
-      buffer.height = Math.max(1, Math.floor(viewport.height));
-      const context = buffer.getContext("2d");
-      if (!context) throw new Error("Your browser cannot create a PDF canvas");
-      await page.render({ canvasContext: context, canvas: buffer, viewport }).promise;
-      if (generation !== this.generation) return;
-      this.canvas.width = buffer.width;
-      this.canvas.height = buffer.height;
-      this.canvas.getContext("2d").drawImage(buffer, 0, 0);
-      this.controls.label.textContent = `Page ${this.page} of ${this.document.numPages}`;
-      this.controls.status.textContent = "Read-only preview. PDF content is unchanged.";
-      page.cleanup();
+      try {
+        if (generation !== this.generation) return;
+        const size = page.getViewport({ scale: 1 });
+        if (!Number.isFinite(size.width) || !Number.isFinite(size.height) || size.width <= 0 || size.height <= 0) throw new Error("This PDF page has invalid dimensions");
+        const scale = Math.min(1.75, Math.sqrt(4000000 / (size.width * size.height)), 8192 / size.width, 8192 / size.height);
+        const viewport = page.getViewport({ scale });
+        const buffer = document.createElement("canvas");
+        buffer.width = Math.max(1, Math.floor(viewport.width));
+        buffer.height = Math.max(1, Math.floor(viewport.height));
+        const context = buffer.getContext("2d");
+        if (!context) throw new Error("Your browser cannot create a PDF canvas");
+        await page.render({ canvasContext: context, canvas: buffer, viewport }).promise;
+        if (generation !== this.generation) return;
+        this.canvas.width = buffer.width;
+        this.canvas.height = buffer.height;
+        this.canvas.getContext("2d").drawImage(buffer, 0, 0);
+        this.controls.label.textContent = `Page ${this.page} of ${this.document.numPages}`;
+        this.controls.status.textContent = "Read-only preview. PDF content is unchanged.";
+      } finally {
+        page.cleanup();
+      }
     } finally {
       if (generation === this.generation) {
         this.rendering = false;
@@ -140,6 +148,7 @@ export class PDFPreview {
     this.generation++;
     this.dispose();
     this.page = 1;
+    this.passwordRequired = false;
     this.rendering = false;
     this.canvas.width = this.canvas.height = 0;
     this.link.removeAttribute("href");
@@ -153,7 +162,7 @@ export class PDFPreview {
 
 const PDFJS_BASE = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438";
 let library;
-async function loadPDF() {
+export async function loadPDF() {
   if (!library) library = import(`${PDFJS_BASE}/build/pdf.mjs`).catch(error => { library = null; throw error; });
   const api = await library;
   api.GlobalWorkerOptions.workerSrc = `${PDFJS_BASE}/build/pdf.worker.mjs`;

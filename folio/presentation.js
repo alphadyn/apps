@@ -109,11 +109,13 @@ export async function importPresentation(file) {
     for (const id of all(main, "p", "sldId")) {
       const path = partPath("ppt/presentation.xml", relationships.get(id.getAttributeNS(NS.r, "id")));
       const slide = xml(path);
-      let title = "", body = [];
-      for (const shape of all(slide, "p", "sp")) {
+      let title = "", body = [], hasTitle = false;
+      const shapes = all(slide, "p", "sp");
+      const folioShapes = ["Folio title", "Folio body"].every(name => shapes.some(shape => all(shape, "p", "cNvPr")[0]?.getAttribute("name") === name));
+      for (const shape of shapes) {
         const paragraphs = all(shape, "a", "p").map(pptParagraph).join("\n");
         const placeholder = all(shape, "p", "ph")[0];
-        if (["title", "ctrTitle"].includes(placeholder?.getAttribute("type")) && !title) title = paragraphs;
+        if (!hasTitle && (["title", "ctrTitle"].includes(placeholder?.getAttribute("type")) || (folioShapes && all(shape, "p", "cNvPr")[0]?.getAttribute("name") === "Folio title"))) { title = paragraphs; hasTitle = true; }
         else if (paragraphs) body.push(paragraphs);
       }
       for (const table of all(slide, "a", "tbl")) {
@@ -122,7 +124,7 @@ export async function importPresentation(file) {
             .map(cell => all(cell, "a", "p").map(pptParagraph).join("\n")).join(" | "));
         if (rows.length) body.push(rows.join("\n"));
       }
-      if (!title) title = body.shift() || "Untitled slide";
+      if (!hasTitle) title = body.shift() || "Untitled slide";
       let notes = "";
       const relName = `${path.slice(0, path.lastIndexOf("/") + 1)}_rels/${path.split("/").pop()}.rels`;
       if (parts[relName]) {
@@ -175,6 +177,7 @@ export async function exportPresentation(value, format, title = "Presentation") 
     });
   }
   if (format === "pptx") {
+    for (const slide of value.slides) for (const text of [slide.title, slide.body, slide.notes]) x(text);
     const Pptx = await browserLibrary("https://cdn.jsdelivr.net/npm/pptxgenjs@4.0.1/dist/pptxgen.bundle.js", "PptxGenJS", "PowerPoint export support");
     const deck = new Pptx();
     deck.layout = "LAYOUT_WIDE";
@@ -184,8 +187,8 @@ export async function exportPresentation(value, format, title = "Presentation") 
     for (const source of value.slides) {
       const slide = deck.addSlide();
       slide.background = { color: background };
-      slide.addText(source.title, { x: .6, y: .45, w: 12.1, h: 1.1, fontSize: 30, bold: true, color: foreground, breakLine: false, fit: "shrink", margin: 0 });
-      slide.addText(source.body, { x: .6, y: 1.9, w: 12.1, h: 4.9, fontSize: 22, color: foreground, valign: "top", fit: "shrink", margin: 0 });
+      slide.addText(source.title, { objectName: "Folio title", x: .6, y: .45, w: 12.1, h: 1.1, fontSize: 30, bold: true, color: foreground, breakLine: false, fit: "shrink", margin: 0 });
+      slide.addText(source.body, { objectName: "Folio body", x: .6, y: 1.9, w: 12.1, h: 4.9, fontSize: 22, color: foreground, valign: "top", fit: "shrink", margin: 0 });
       if (source.notes) slide.addNotes(source.notes);
     }
     return deck.write({ outputType: "blob", compression: true });

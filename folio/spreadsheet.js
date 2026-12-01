@@ -162,7 +162,7 @@ export async function exportWorkbook(workbook, format, activeSheet = 0, title = 
       const address = api.utils.encode_cell({ r, c });
       if (cell !== null) output[address] = {
         t: calculated.error ? "e" : typeof value === "number" ? "n" : typeof value === "boolean" ? "b" : "s",
-        v: calculated.error ? 15 : value ?? "",
+        v: calculated.error ? ({ "#DIV/0!": 7, "#REF!": 23, "#NAME?": 29, "#NUM!": 36, "#N/A": 42, "#NULL!": 0 }[calculated.error] ?? 15) : value ?? "",
         ...(cell && typeof cell === "object" ? { f: cell.formula } : {}),
       };
       return value ?? "";

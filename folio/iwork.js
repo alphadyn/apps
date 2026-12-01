@@ -3,6 +3,7 @@ import { readArchive } from "./archive.js";
 import { markdownFromHTML, markdownToHTML } from "./document-import.js";
 import { formulaLibrary, validateWorkbook, workbookCalculator } from "./spreadsheet.js";
 import { validatePresentation } from "./presentation.js";
+import { documentModel } from "./document-export.js";
 
 export const IWORK_TYPES = {
   pages: "application/vnd.apple.pages",
@@ -229,10 +230,62 @@ export async function convertIwork(content) {
 
 export async function exportIwork(kind, value) {
   const api = await iworkLibrary();
-  let result, extension;
+  let result, extension, verify;
   if (kind === "document") {
     extension = "pages";
-    result = api.PagesDocument.fromMarkdown(await markdownFromHTML(value));
+    const model = documentModel(value);
+    if (model.some(node => node.type === "list")) {
+      result = api.PagesDocument.fromMarkdown(await markdownFromHTML(value));
+      const text = nodes => nodes.map(node => node.type === "list" ? node.items.map(text).join("\n") : node.runs.map(run => run.text).join("")).join("\n");
+      const normalize = text => text.replace(/\s+/g, " ").trim();
+      const expected = normalize(text(model));
+      verify = saved => {
+        if (normalize(api.PagesDocument.load(saved).body.text) !== expected) throw new Error("Pages export would alter document text. Export as DOCX or HTML instead.");
+      };
+    } else {
+      result = api.PagesDocument.blank();
+      const text = model.map(node => node.runs.map(run => run.text).join("")).join("\n");
+      if (text) result.insertText(0, text);
+      let offset = 0, paragraphIndex = 0;
+      const paragraphTotal = result.paragraphs().length;
+      for (const node of model) {
+        const paragraphCount = node.runs.reduce((count, run) => count + (run.text.match(/\n/g)?.length || 0), 1);
+        for (let i = 0; i < paragraphCount && paragraphIndex < paragraphTotal; i++, paragraphIndex++) {
+          if (node.heading) result.setParagraphStyle(paragraphIndex, ["Heading", "Heading 2", "Heading 3"][node.heading - 1]);
+        }
+        for (const run of node.runs) {
+          const end = offset + run.text.length;
+          const formatting = {
+            bold: Boolean(run.bold || node.heading), italic: Boolean(run.italics),
+            underline: run.underline ? 1 : 0, strikethru: run.strike ? 1 : 0,
+            ...(run.fontName ? { fontName: run.fontName } : {}), ...(run.fontSize ? { fontSize: run.fontSize } : {}),
+          };
+          if (end > offset) result.applyCharacterFormatting(offset, end, formatting);
+          offset = end;
+        }
+        offset++;
+      }
+      verify = saved => {
+        const body = api.PagesDocument.load(saved).body;
+        if (body.text !== text) throw new Error("Pages export could not preserve the document text. Export as DOCX or HTML instead.");
+        let position = 0;
+        for (const node of model) {
+          for (const run of node.runs) {
+            const character = run.text.search(/[^\n]/);
+            if (character >= 0) {
+              const actual = body.characterFormattingAt(position + character);
+              if (actual.bold !== Boolean(run.bold || node.heading) || actual.italic !== Boolean(run.italics) ||
+                  Boolean(actual.underline) !== Boolean(run.underline) || Boolean(actual.strikethru) !== Boolean(run.strike) ||
+                  (run.fontName && actual.fontName !== run.fontName) || (run.fontSize && actual.fontSize !== run.fontSize)) {
+                throw new Error("Pages export could not preserve character formatting. Export as DOCX or HTML instead.");
+              }
+            }
+            position += run.text.length;
+          }
+          position++;
+        }
+      };
+    }
   } else if (kind === "presentation") {
     extension = "key";
     validatePresentation(value);
@@ -244,6 +297,10 @@ export async function exportIwork(kind, value) {
       slide.body = value.slides[i].body;
       slide.notes = value.slides[i].notes;
     }
+    verify = saved => {
+      const slides = api.KeynoteDocument.load(saved).slides();
+      if (slides.length !== value.slides.length || slides.some((slide, i) => (slide.title || "") !== value.slides[i].title || (slide.body || "") !== value.slides[i].body || slide.notes !== value.slides[i].notes)) throw new Error("Keynote export could not preserve slide text or notes. Export as PPTX or Folio JSON instead.");
+    };
   } else if (kind === "spreadsheet") {
     extension = "numbers";
     validateWorkbook(value);
@@ -253,22 +310,45 @@ export async function exportIwork(kind, value) {
     result = api.NumbersDocument.blank();
     result.renameSheet(0, value.sheets[0].name);
     for (const sheet of value.sheets.slice(1)) result.addSheet({ name: sheet.name });
+    const expected = [];
+    let tableCells = 0;
     for (let i = 0; i < value.sheets.length; i++) {
       const sheet = value.sheets[i], table = result.tablesOnSheet(result.sheets()[i].id)[0];
       const columns = Math.max(1, ...sheet.rows.map(row => row.length));
+      const rows = Math.max(table.rowCount, sheet.rows.length), width = Math.max(table.columnCount, columns);
+      if (rows > 2000 || width > 100 || (tableCells += rows * width) > conversionLimit) throw new Error("Apple spreadsheet conversion supports at most 10,000 table cells, 2,000 rows and 100 columns per table.");
       if (sheet.rows.length > table.rowCount) table.insertRows(table.rowCount, sheet.rows.length - table.rowCount);
       if (columns > table.columnCount) table.insertColumns(table.columnCount, columns - table.columnCount);
       const calculate = workbookCalculator(sheet, formulas);
+      const cells = [];
       for (let r = 0; r < sheet.rows.length; r++) for (let c = 0; c < sheet.rows[r].length; c++) {
         const cell = sheet.rows[r][c];
         if (cell === null) continue;
         const computed = calculate(r, c);
         if (computed.error) throw new Error(`Cannot export ${sheet.name}: cell has a formula error (${computed.error}).`);
-        table.setCell(r, c, computed.value);
+        if (computed.value !== null) table.setCell(r, c, computed.value);
+        cells.push({ row: r, column: c, value: computed.value });
       }
+      expected.push(cells);
     }
+    verify = saved => {
+      const book = api.NumbersDocument.load(saved);
+      const sheets = book.sheets();
+      if (sheets.length !== value.sheets.length) throw new Error("Numbers export could not preserve all worksheets.");
+      for (let i = 0; i < sheets.length; i++) {
+        const tables = book.tablesOnSheet(sheets[i].id);
+        if (sheets[i].name !== value.sheets[i].name || tables.length !== 1) throw new Error("Numbers export could not preserve worksheet names or tables.");
+        const grid = tables[0].grid();
+        for (const cell of expected[i]) {
+          const actual = grid[cell.row]?.[cell.column];
+          const exported = !actual || actual.type === "empty" ? null : actual.value;
+          if (exported !== cell.value) throw new Error(`Numbers export could not preserve a value in "${sheets[i].name}" at row ${cell.row + 1}, column ${cell.column + 1}.`);
+        }
+      }
+    };
   } else throw new Error("Unsupported Apple export type.");
   const bytes = result.save();
   if (bytes.length > MAX_BYTES) throw new Error("Converted Apple file exceeds 5 MB.");
+  verify(bytes);
   return new Blob([bytes], { type: IWORK_TYPES[extension] });
 }

@@ -489,7 +489,7 @@ async function exportEntry() {
   } else if (kind === "document") {
     const format = $("exportFormat").value;
     if (format === "pages") {
-      if (!await confirmAction("Export to Pages?", "This creates a new basic document. Layout, typefaces, sizes, underline, strikethrough, images, and other formatting may be lost. Keep the original.")) return;
+      if (!await confirmAction("Export to Pages?", "This creates a new basic document. Simple paragraphs retain text and basic character formatting; lists use a separate conversion that can lose formatting or be rejected if text changes. Layout, indentation and other features may be lost. Keep the original.")) return;
       downloadBlob(await exportDocument(patch.content, patch.title, format), documentFilename(patch.title, format));
     } else downloadBlob(await exportDocument(patch.content, patch.title, format), documentFilename(patch.title, format));
   } else if (["spreadsheet", "presentation"].includes(kind)) {

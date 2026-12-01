@@ -410,7 +410,7 @@ export async function runWorkspaceTests() {
   assert(grid.value().sheets[0].rows.length === 22 && grid.value().sheets[0].rows[1].every(value => value === null), "Duplicate row must add a copy after the selected row");
   grid.clearSelected();
   assert(grid.value().sheets[0].rows[0][0] === null, "Clear cell must clear the selected cell");
-  assert(editorRoot.querySelectorAll(".productivity-toolbar-group").length === 4, "Spreadsheet toolbar controls must be grouped");
+  assert(editorRoot.querySelectorAll(".productivity-toolbar-group").length === 2, "Spreadsheet toolbar controls must be simplified into two groups");
   editorRoot.querySelector('[aria-label="A1"]').dispatchEvent(new MouseEvent("click", { bubbles: true }));
   editorRoot.querySelector('[aria-label="B2"]').dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
   assert(grid.selectionCells().bottom === 1 && grid.selectionCells().right === 1, "Shift-click must select a rectangular cell range");

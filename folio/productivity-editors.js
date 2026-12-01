@@ -209,7 +209,7 @@ export class SpreadsheetEditor {
     const sheet = this.model.sheets[this.sheet];
     const rows = Math.max(1, sheet.rows.length), columns = Math.max(1, ...sheet.rows.map(row => row.length));
     const calculate = workbookCalculator(sheet, this.api);
-    const toolbar = node("div", undefined, "productivity-toolbar");
+    const toolbar = node("div", undefined, "productivity-toolbar spreadsheet-toolbar");
     const group = (label, ...children) => {
       const wrapper = node("div", undefined, "productivity-toolbar-group");
       wrapper.setAttribute("role", "group");
@@ -253,22 +253,23 @@ export class SpreadsheetEditor {
     const selectedCells = this.selectionCells();
     const selectionLabel = node("span", `${columnName(selectedCells.left)}${selectedCells.top + 1}:${columnName(selectedCells.right)}${selectedCells.bottom + 1}`, "selection-range-label");
 
-    toolbar.append(group("Worksheet", select, name.wrapper, action("+ Sheet", () => this.perform(() => {
-        if (this.model.sheets.length >= SHEET_LIMITS.sheets) throw new Error("A workbook can contain up to 20 sheets.");
-        let i = this.model.sheets.length + 1; while (this.model.sheets.some(s => s.name === `Sheet ${i}`)) i++;
-        this.model.sheets.push({ name: `Sheet ${i}`, rows: Array.from({ length: 20 }, () => Array(8).fill(null)) });
-        this.sheet = this.model.sheets.length - 1; this.page = 0;
-      })), action("Delete sheet", async () => {
-        if (this.model.sheets.length === 1) { this.error(new Error("Keep at least one worksheet.")); return; }
-        if (!await this.confirm("Delete this worksheet?", "All cells in this worksheet will be removed. The shared copy is unchanged until you save.")) return;
-        this.perform(() => { this.model.sheets.splice(this.sheet, 1); this.sheet = Math.max(0, this.sheet - 1); this.page = 0; });
-      })),
-      group("Functions", functionMenu),
-      group("Structure", rowMenu, columnMenu,
-        action("+ Row", () => this.perform(() => { const rowIndex = sheet.rows.length; if (rowIndex >= SHEET_LIMITS.rows) throw new Error("Each sheet is limited to 2,000 rows."); sheet.rows.push(Array(columns).fill(null)); this.selectedRow = rowIndex; this.page = Math.floor(rowIndex / 30); })),
-        action("+ Column", () => this.perform(() => { if (columns >= SHEET_LIMITS.columns) throw new Error("Each sheet is limited to 100 columns."); if (!sheet.rows.length) sheet.rows.push([]); sheet.rows.forEach(row => { while (row.length < columns) row.push(null); row.push(null); }); this.selectedColumn = columns; })),
-      ),
-      group("Cell selection", node("span", selectionLabel, "selection-range-label"), selectionInput, applySelection, action("Clear selected", () => this.clearSelected())),
+    toolbar.append(
+      group("Formula", node("span", selectionLabel, "selection-range-label"), selectionInput, applySelection, action("Clear", () => this.clearSelected()), functionMenu),
+      group("Worksheet", select, name.wrapper,
+        action("+ Sheet", () => this.perform(() => {
+          if (this.model.sheets.length >= SHEET_LIMITS.sheets) throw new Error("A workbook can contain up to 20 sheets.");
+          let i = this.model.sheets.length + 1; while (this.model.sheets.some(s => s.name === `Sheet ${i}`)) i++;
+          this.model.sheets.push({ name: `Sheet ${i}`, rows: Array.from({ length: 20 }, () => Array(8).fill(null)) });
+          this.sheet = this.model.sheets.length - 1; this.page = 0;
+        })),
+        action("Delete", async () => {
+          if (this.model.sheets.length === 1) { this.error(new Error("Keep at least one worksheet.")); return; }
+          if (!await this.confirm("Delete this worksheet?", "All cells in this worksheet will be removed. The shared copy is unchanged until you save.")) return;
+          this.perform(() => { this.model.sheets.splice(this.sheet, 1); this.sheet = Math.max(0, this.sheet - 1); this.page = 0; });
+        }),
+        rowMenu,
+        columnMenu
+      )
     );
     const result = node("output", "Select a cell to inspect its calculated value.", "cell-result");
     result.setAttribute("aria-live", "polite");

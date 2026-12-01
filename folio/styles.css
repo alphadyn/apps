@@ -1223,6 +1223,38 @@ dialog .muted {
   margin-bottom: 12px;
 }
 
+.spreadsheet-toolbar {
+  display: grid;
+  grid-template-columns: minmax(250px, 1fr) minmax(300px, 1.35fr);
+  align-items: stretch;
+}
+
+.spreadsheet-toolbar .productivity-toolbar-group {
+  padding: 6px;
+  align-content: start;
+  background: #f8faf5;
+}
+
+.spreadsheet-toolbar .productivity-toolbar-group:nth-child(1) {
+  grid-template-columns: auto minmax(180px, 1fr) auto auto;
+}
+
+.spreadsheet-toolbar .selection-range-label {
+  min-width: 58px;
+}
+
+.spreadsheet-toolbar select,
+.spreadsheet-toolbar button,
+.spreadsheet-toolbar input {
+  min-height: 32px;
+}
+
+@media (max-width: 760px) {
+  .spreadsheet-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .productivity-toolbar-group {
   display: flex;
   flex-wrap: wrap;

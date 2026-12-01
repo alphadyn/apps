@@ -38,12 +38,22 @@ class AssetsTests(unittest.TestCase):
                 build_assets.main()
             write.assert_not_called()
 
+    def check_curated_etf_universe_includes_requested_tickers(self):
+        funds = build_assets.FUNDS
+        by_symbol = {fund["symbol"]: fund for fund in funds}
+        self.assertEqual(len(by_symbol), len(funds))
+        for symbol in ("QQQ", "SPXL"):
+            self.assertEqual(by_symbol[symbol]["fund_type"], "ETF")
+            self.assertTrue(by_symbol[symbol]["industry"])
+        self.assertGreater(sum(fund["fund_type"] == "ETF" for fund in funds), 60)
+
     def test_assets_and_holdings(self):
         for check in (
             self.check_extracts_raw_asset_value_from_escaped_or_plain_json,
             self.check_rejects_missing_invalid_or_conflicting_values,
             self.check_partial_failures_are_reported_and_not_fabricated,
             self.check_total_failure_does_not_replace_snapshot,
+            self.check_curated_etf_universe_includes_requested_tickers,
             test_build_holdings.HoldingsTests().check_ishares_holdings_accepts_human_and_iso_dates,
         ):
             with self.subTest(check=check.__name__):

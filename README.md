@@ -33,7 +33,7 @@ Projects are listed alphabetically, matching the catalog on the landing page. Se
 - [Folio](folio/) ([Setup guide](folio/README.md)) — Invitation-only collaborative desktop, rich-text documents, plain text, SVG and raster image editing, and conflict-safe saves with Supabase Auth and a CMS publishing workflow.
 - [Forma](forma/) ([Open app](https://alphadyn.github.io/apps/forma/)) — Browser-based home concept studio with 17 space types, right-angle and shared-wall resizing, directly selectable doors and windows, 2D floor plans, whole-property 3D views, local saving, and SVG/JSON export. No account needed.
 - [Fractals](fractals/) ([Open app](https://alphadyn.github.io/apps/fractals/)) — Interactive fractal visualizer.
-- [Fund Map](fund-map/) ([Open app](https://alphadyn.github.io/apps/fund-map/)) — Explore selected funds sized by reported net assets, with illustrative S&P 500 DCF proxy estimates.
+- [Fund Map](fund-map/) ([Open app](https://alphadyn.github.io/apps/fund-map/)) — Explore selected mutual funds and ETFs sized by reported net assets, with holdings-based illustrative DCF estimates where available.
 - [Lexhaven Legal Docketing](lexhaven-legal-docketing/) ([Open app](https://alphadyn.github.io/apps/lexhaven-legal-docketing/)) — Matter and deadline tracking app.
 - [Market Insights](market-insights/) ([Open app](https://alphadyn.github.io/apps/market-insights/)) — Screen S&P 500 stocks and selected funds with valuation and earnings bounds, ten performance periods, sortable results, and interactive price-history charts.
 - [Market Map](market-map/) ([Open app](https://alphadyn.github.io/apps/market-map/)) — View every S&P 500 company in a viewport-filling market-cap treemap colored by implied DCF upside or downside.

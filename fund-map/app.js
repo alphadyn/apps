@@ -245,7 +245,7 @@ async function load() {
     }
     const missingHoldings = data.funds.filter((fund) => fund.method === 'unavailable');
     if (missingHoldings.length) {
-      warnings.push(`Holdings are unavailable for ${missingHoldings.map((fund) => fund.id).join(', ')}; no proxy is used.`);
+      warnings.push(`Holdings are unavailable for ${missingHoldings.length} funds; their DCF estimates are unavailable and no index proxy is used.`);
     }
     warnings.push('Quotes may be delayed; fund assets can overlap. DCF estimates are illustrative.');
     $('status').textContent = warnings.join(' ');

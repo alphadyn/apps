@@ -1,6 +1,6 @@
-import { TYPES, SITE_STRUCTURE_TYPES, createProject, floorArea, projectStats, propertyStats, bounds, isOutdoor, exteriorRoomWalls, roomOutline, roomArea, roomCentroid, validateRoom, validateProject, validateProperty, makeRoom, parseProject, readProjectFile, hasRectangularOutline } from "./model.js?v=20261205-1";
-import { renderPropertyView } from "./property-view.js?v=20261205-1";
-import { propertyFeatures, propertyItem, movePropertyItem, resizePropertyItem, updatePropertyItem, addPropertyItem, removePropertyItem } from "./property-edit.js?v=20261205-1";
+import { TYPES, SITE_STRUCTURE_TYPES, createProject, floorArea, projectStats, propertyStats, bounds, isOutdoor, exteriorRoomWalls, roomOutline, roomArea, roomCentroid, validateRoom, validateProject, validateProperty, makeRoom, parseProject, readProjectFile, hasRectangularOutline } from "./model.js?v=20261207-1";
+import { renderPropertyView } from "./property-view.js?v=20261207-1";
+import { propertyFeatures, propertyItem, movePropertyItem, resizePropertyItem, updatePropertyItem, addPropertyItem, removePropertyItem } from "./property-edit.js?v=20261207-1";
 import { setupResponsiveUI } from "./responsive-ui.js?v=20261206-1";
 import { setupLayersUI } from "./layers-ui.js";
 import { renderFloor3D } from "./floor-view.js?v=20261205-1";
@@ -12,7 +12,7 @@ import { railingSettings, roofSettings } from "./envelope.js?v=20261122-5";
 import { architectureDialog } from "./architecture-ui.js?v=20261205-1";
 import { documentationDialog } from "./documentation.js?v=20261205-1";
 import { shiftSpaceBoundary } from "./space-edit.js?v=20261205-1";
-import { alignItems } from "./alignment.js?v=20261205-1";
+import { alignItems } from "./alignment.js?v=20261207-1";
 import { shiftOpening, openingEditMarkup } from "./opening-edit.js?v=20261205-1";
 import { openingInspectorMarkup, roomElementActionsMarkup, roomBoundaryControlsMarkup } from "./inspector-ui.js?v=20261205-1";
 import { areaUnit, formatArea as formatAreaValue, formatLength, formatMeasurementError, inputLength, inputLengthLimit, lengthUnit, readInputLength, toMeters, UNIT_SYSTEMS } from "./units.js?v=20261202-1";
@@ -241,8 +241,8 @@ function render() {
   else selectedSite ||= focusedBuilding || "house";
   if (selectedSite && selectedSite !== "house" && selectedSite !== "lot") {
     const features = propertyFeatures(project);
-    const tree = /^tree-(\d+)$/.exec(selectedSite), building = /^building-(\d+)$/.exec(selectedSite);
-    if (selectedSite === "driveway" ? !features.driveway : tree ? !features.trees[Number(tree[1])] : building ? !project.property.layout?.structures?.[Number(building[1])] : true) selectedSite = "house";
+    const tree = /^tree-(\d+)$/.exec(selectedSite), building = /^building-(\d+)$/.exec(selectedSite), route = /^route-(\d+)$/.exec(selectedSite);
+    if (selectedSite === "driveway" ? !features.driveway : tree ? !features.trees[Number(tree[1])] : building ? !project.property.layout?.structures?.[Number(building[1])] : route ? !project.property.layout?.routes?.[Number(route[1])] : true) selectedSite = "house";
   }
   if (view !== "2d" || !(project.features || []).some(feature => feature.id === selectedOpening && (scope === "property" ? feature.type === "gate" : feature.roomId === selected && feature.floorId === activeFloor))) selectedOpening = null;
   const stats = projectStats(project);
@@ -343,8 +343,10 @@ function updateCameraControls() {
   $("#camera-pitch").value = String(Math.round(camera.pitch));
   $("#camera-yaw-value").textContent = `${Math.round(camera.yaw)}°`;
   $("#camera-pitch-value").textContent = `${Math.round(camera.pitch)}°`;
-  const north = createCamera(camera).project(0, -1);
-  $(".north-marker svg").style.transform = view === "3d" ? `rotate(${Math.atan2(north.x, -north.y) * 180 / Math.PI}deg)` : "";
+  const angle = (project.property.northAngle ?? 0) * Math.PI / 180;
+  const north = view === "3d" ? createCamera(camera).project(Math.sin(angle), -Math.cos(angle)) : { x: Math.sin(angle), y: -Math.cos(angle) };
+  const rotation = Math.atan2(north.x, -north.y) * 180 / Math.PI + (view === "2d" && scope === "property" ? project.property.planRotation ?? 0 : 0);
+  $(".north-marker svg").style.transform = `rotate(${rotation}deg)`;
 }
 function setCamera(angles) {
   camera = normalizeCamera(angles); updateCameraControls(); renderPlan();
@@ -640,14 +642,15 @@ function renderPropertyInspector() {
 }
 function siteControlsMarkup() {
   const features = propertyFeatures(project);
-  const items = [["house", "Whole house"], ["lot", "Property lot"], ...(features.driveway ? [["driveway", "Driveway"]] : []), ...features.trees.map((tree, index) => [`tree-${index}`, `Tree ${index + 1}`]), ...(project.property.layout?.structures || []).map((building, index) => [`building-${index}`, building.name])];
+  const items = [["house", "Whole house"], ["lot", "Property lot"], ...(features.driveway ? [["driveway", "Driveway"]] : []), ...features.trees.map((tree, index) => [`tree-${index}`, `Tree ${index + 1}`]), ...(project.property.layout?.structures || []).map((building, index) => [`building-${index}`, building.name]), ...(project.property.layout?.routes || []).map((route, index) => [`route-${index}`, route.name])];
   const id = selectedSite || "house", item = propertyItem(project, id);
   const field = (key, label) => `<div class="property-field"><label for="site-${key}">${label} (${lengthUnit(unitSystem)})</label><input id="site-${key}" name="${key}" type="number" step="any" value="${inputLength(item[key], unitSystem)}" required></div>`;
   const building = id.startsWith("building-");
+  const route = id.startsWith("route-");
   const types = Object.entries(SITE_STRUCTURE_TYPES);
-  const addForm = `<form id="site-add-form"><div class="property-field"><label for="site-add-type">Add site feature</label><select id="site-add-type" name="type"><option value="tree">Tree</option>${!features.driveway ? '<option value="driveway">Driveway</option>' : ""}${types.map(([value, name]) => `<option value="${value}">${escape(name)}</option>`).join("")}</select></div><button class="add-space-button" type="submit">${icon("plus")}Add feature</button></form>`;
-  const editForm = `<form id="site-position-form"><div class="property-field"><label for="site-item">Site item</label><select id="site-item">${items.map(([value, name]) => `<option value="${value}" ${id === value ? "selected" : ""}>${escape(name)}</option>`).join("")}</select></div>${building ? `<div class="property-field"><label for="site-name">Name</label><input id="site-name" name="name" value="${escape(item.name)}" maxlength="60" required></div><div class="property-field"><label for="site-type">Building type</label><select id="site-type" name="type">${types.map(([value, name]) => `<option value="${value}" ${item.type === value ? "selected" : ""}>${escape(name)}</option>`).join("")}</select></div>` : ""}${id !== "lot" ? `<div class="field-row">${field("x", "Position X")}${field("y", "Position Y")}</div>` : ""}${id.startsWith("tree-") ? field("radius", "Canopy radius") : ""}${id === "driveway" ? field("width", "Width") : ""}${building || id === "house" || id === "lot" ? `<div class="field-row">${field("width", id === "house" ? "Outline width" : "Width")}${field("depth", id === "house" ? "Outline depth" : "Depth")}</div>${building ? field("height", "Height") : id === "house" ? '<p class="dialog-note">Planning outline only: resizing it does not change rooms, walls, 3D views, or calculated footprint.</p>' : '<p class="dialog-note">The lot defines the site origin. Move the house or features to reposition them within it.</p>'}` : ""}<button class="add-space-button" type="submit">Update site item</button>${id !== "house" && id !== "lot" ? `<button class="floor-delete" type="button" id="site-remove">${icon("trash")}Remove feature</button>` : ""}</form>`;
-  return `<div class="site-controls"><span class="property-label">ARRANGE YOUR PROPERTY</span><p class="dialog-note">Select an item to edit it. Drag to move, or drag its handle to resize. Arrow keys move ${nudgeText(.1)}; Shift + arrow moves ${nudgeText(.5)}.</p>${id === "house" || building ? '<button class="add-space-button" type="button" id="view-selected-building">View this building</button><button class="add-space-button" type="button" id="edit-building-interior">Edit floors & spaces</button>' : ""}${editForm + addForm}<p class="dialog-note">Tree positions use their centers; buildings and driveways use the rear-left corner. Features must fit inside the lot; overlaps and setbacks are not checked.</p><div class="inspector-divider"></div></div>`;
+  const addForm = `<form id="site-add-form"><div class="property-field"><label for="site-add-type">Add site feature</label><select id="site-add-type" name="type"><option value="tree">Tree</option><option value="road">Road</option><option value="path">Path</option>${!features.driveway ? '<option value="driveway">Driveway</option>' : ""}${types.map(([value, name]) => `<option value="${value}">${escape(name)}</option>`).join("")}</select></div><button class="add-space-button" type="submit">${icon("plus")}Add feature</button></form>`;
+  const editForm = `<form id="site-position-form"><div class="property-field"><label for="site-item">Site item</label><select id="site-item">${items.map(([value, name]) => `<option value="${value}" ${id === value ? "selected" : ""}>${escape(name)}</option>`).join("")}</select></div>${building || route ? `<div class="property-field"><label for="site-name">Name</label><input id="site-name" name="name" value="${escape(item.name)}" maxlength="60" required></div>` : ""}${building ? `<div class="property-field"><label for="site-type">Building type</label><select id="site-type" name="type">${types.map(([value, name]) => `<option value="${value}" ${item.type === value ? "selected" : ""}>${escape(name)}</option>`).join("")}</select></div>` : ""}${id !== "lot" ? `<div class="field-row">${field("x", "Position X")}${field("y", "Position Y")}</div>` : ""}${id.startsWith("tree-") ? field("radius", "Canopy radius") : ""}${id === "driveway" ? field("width", "Width") : ""}${building || route || id === "house" || id === "lot" ? `<div class="field-row">${field("width", id === "house" ? "Outline width" : "Width")}${field("depth", id === "house" ? "Outline depth" : "Depth")}</div>${building ? field("height", "Height") : id === "house" ? '<p class="dialog-note">Planning outline only: resizing it does not change rooms, walls, 3D views, or calculated footprint.</p>' : id === "lot" ? '<p class="dialog-note">The lot defines the site origin. Move the house or features to reposition them within it.</p>' : ""}` : ""}<button class="add-space-button" type="submit">Update site item</button>${id !== "house" && id !== "lot" ? `<button class="floor-delete" type="button" id="site-remove">${icon("trash")}Remove feature</button>` : ""}</form>`;
+  return `<div class="site-controls"><span class="property-label">ARRANGE YOUR PROPERTY</span><p class="dialog-note">Select an item to edit it. Drag to move, or drag its handle to resize. Arrow keys move ${nudgeText(.1)}; Shift + arrow moves ${nudgeText(.5)} along the property axes.</p>${id === "house" || building ? '<button class="add-space-button" type="button" id="view-selected-building">View this building</button><button class="add-space-button" type="button" id="edit-building-interior">Edit floors & spaces</button>' : ""}${editForm + addForm}<p class="dialog-note">Tree positions use their centers; other features use their upper-left corner. Roads and paths can extend outside the lot; other features must fit inside. Overlaps and setbacks are not checked.</p><div class="inspector-divider"></div></div>`;
 }
 function revealSiteProperties() {
   $("#design-inspector").scrollTop = 0;
@@ -658,11 +661,17 @@ function propertyDialog() {
   const fence = fenceSettings(project);
   const field = (name, label, value, min, max) => `<div class="property-field"><label for="property-${name}">${label} (${lengthUnit(unitSystem)})</label><input id="property-${name}" name="${name}" type="number" value="${inputLength(value, unitSystem)}" ${inputLengthAttrs(min, max, "any")} required></div>`;
   showDialog("A place in the world.", `<form id="property-form" class="dialog-form"><p class="dialog-description">Define a rectangular lot and place the whole house on it. All floors share the same house origin.</p><div class="field-row">${field("width", "Lot width", p.width, 8, 200)}${field("depth", "Lot depth", p.depth, 8, 200)}</div><div class="field-row">${field("houseX", "House origin X", p.houseX, -200, 200)}${field("houseY", "House origin Y", p.houseY, -200, 200)}</div><p class="dialog-note property-origin-note">X is measured from the left boundary; Y from the rear boundary. Room positions are relative to this origin. The street is along the front (bottom) boundary.</p><div class="property-field"><label for="property-roadName">Street name</label><input id="property-roadName" name="roadName" value="${escape(p.roadName)}" maxlength="60" required></div><div class="property-checks"><label class="property-checkbox"><input type="checkbox" name="landscaping" ${p.landscaping ? "checked" : ""}>Show conceptual landscaping</label><label class="property-checkbox"><input type="checkbox" name="driveway" ${p.driveway ? "checked" : ""}>Show driveway to street</label></div><p class="dialog-note">House placement outside the lot is allowed for exploration, but will display a warning. Setbacks, zoning, and legal boundaries are not checked.</p><div class="dialog-actions"><button class="button primary" type="submit">Apply property settings</button></div></form>`, "LOT & HOUSE PLACEMENT");
+  $("#property-form .property-checks").insertAdjacentHTML("beforebegin", `<div class="field-row">${field("streetWidth", "Street width", p.streetWidth ?? 4.5, .5, 50)}<div class="property-field"><label for="property-northAngle">North direction (°)</label><input id="property-northAngle" name="northAngle" type="number" min="0" max="359.999" step="any" value="${p.northAngle ?? 0}" required></div></div><div class="property-field"><label for="property-planRotation">Rotate property plan (°)</label><input id="property-planRotation" name="planRotation" type="number" min="0" max="359.999" step="any" value="${p.planRotation ?? 0}" required></div><p class="dialog-note">North is measured clockwise from the top of the unrotated plan. Rotating the property changes the 2D view only; positions remain relative to the lot. Wall and gate side names refer to the unrotated plan.</p>`);
+  $("#property-form .property-checks").insertAdjacentHTML("afterbegin", `<label class="property-checkbox"><input type="checkbox" name="streetVisible" ${p.streetVisible !== false ? "checked" : ""}>Show front street</label>`);
   $("#property-form .property-checks").insertAdjacentHTML("beforebegin", `<fieldset class="fence-settings"><legend>BOUNDARY FENCING</legend><label class="property-checkbox"><input type="checkbox" name="fence-enabled" id="fence-enabled" ${fence.enabled ? "checked" : ""}>Show perimeter fence (with gate openings)</label><div class="field-row"><div class="property-field"><label for="fence-height">Fence height (${lengthUnit(unitSystem)})</label><input id="fence-height" name="fence-height" type="number" ${inputLengthAttrs(.5, 4, "any")} value="${inputLength(fence.height, unitSystem)}" required></div><div class="property-field"><label for="fence-style">Style</label><select id="fence-style" name="fence-style">${["slatted", "solid"].map(s => `<option ${fence.style === s ? "selected" : ""}>${s}</option>`).join("")}</select></div></div><div class="property-field"><label for="fence-material">Material</label><select id="fence-material" name="fence-material">${Object.keys(FEATURE_MATERIALS).map(s => `<option ${fence.material === s ? "selected" : ""}>${s}</option>`).join("")}</select></div><p class="dialog-note">Gates cut openings in the fence along their selected boundary. Fence dimensions are conceptual, not certified security or structural specifications.</p></fieldset>`);
   $("#property-form").onsubmit = event => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const updated = { ...p, roadName: String(data.get("roadName")).trim(), landscaping: data.has("landscaping"), driveway: data.has("driveway") };
+    updated.streetVisible = data.has("streetVisible");
+    updated.streetWidth = readInputLength(data.get("streetWidth"), p.streetWidth ?? 4.5, unitSystem);
+    updated.northAngle = Number(data.get("northAngle"));
+    updated.planRotation = Number(data.get("planRotation"));
     updated.fence = { enabled: data.has("fence-enabled"), height: readInputLength(data.get("fence-height"), fence.height, unitSystem), style: data.get("fence-style"), material: data.get("fence-material") };
     for (const key of ["width", "depth", "houseX", "houseY"]) updated[key] = readInputLength(data.get(key), p[key], unitSystem);
     try { validateProperty(updated); } catch (error) { toast(error.message, true); return; }
@@ -1094,7 +1103,11 @@ $("#plan").addEventListener("pointermove", event => {
     return;
   }
   const point = svgPoint(event);
-  const dx = (point.x - drag.start.x) / zoom, dy = (point.y - drag.start.y) / zoom;
+  let dx = (point.x - drag.start.x) / zoom, dy = (point.y - drag.start.y) / zoom;
+  if (scope === "property" && view === "2d" && ["site", "site-resize", "opening"].includes(drag.mode)) {
+    const angle = -(project.property.planRotation ?? 0) * Math.PI / 180;
+    [dx, dy] = [dx * Math.cos(angle) - dy * Math.sin(angle), dx * Math.sin(angle) + dy * Math.cos(angle)];
+  }
   if (drag.mode === "pan") { pan = { x: drag.pan.x + dx * zoom, y: drag.pan.y + dy * zoom }; renderPlan(); }
   else if (drag.mode === "site" || drag.mode === "site-resize") {
     if (!drag.started && Math.hypot(event.clientX - drag.clientStart.x, event.clientY - drag.clientStart.y) <= 4) return;

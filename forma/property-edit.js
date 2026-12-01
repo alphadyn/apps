@@ -1,4 +1,4 @@
-import { bounds, validateProject, SITE_STRUCTURE_TYPES } from "./model.js?v=20261205-1";
+import { bounds, validateProject, SITE_STRUCTURE_TYPES } from "./model.js?v=20261207-1";
 
 export function propertyLayout(project) {
   if (project.property.layout) return structuredClone(project.property.layout);
@@ -46,15 +46,17 @@ export function propertyItem(project, id) {
   if (index !== undefined && features.trees[Number(index)]) return { ...features.trees[Number(index)], name: `Tree ${Number(index) + 1}` };
   const building = /^building-(\d+)$/.exec(id)?.[1];
   if (building !== undefined && project.property.layout?.structures?.[Number(building)]) return { ...project.property.layout.structures[Number(building)] };
+  const route = /^route-(\d+)$/.exec(id)?.[1];
+  if (route !== undefined && project.property.layout?.routes?.[Number(route)]) return { ...project.property.layout.routes[Number(route)] };
   throw new Error("Select an available site item in the site plan.");
 }
 
 function storedItem(project, id) {
   if (id === "house") return project.property;
   if (id === "driveway") return project.property.layout.driveway;
-  const match = /^(tree|building)-(\d+)$/.exec(id);
+  const match = /^(tree|building|route)-(\d+)$/.exec(id);
   if (!match) throw new Error("Select an available site item in the site plan.");
-  return project.property.layout[match[1] === "tree" ? "trees" : "structures"][Number(match[2])];
+  return project.property.layout[match[1] === "tree" ? "trees" : match[1] === "route" ? "routes" : "structures"][Number(match[2])];
 }
 
 export function movePropertyItem(project, id, dx, dy) {
@@ -89,7 +91,7 @@ export function updatePropertyItem(project, id, values) {
     for (const key of ["width", "depth"]) if (Object.hasOwn(values, key)) updated.property.houseFootprint[key] = values[key];
   }
   const allowed = id === "house" ? ["x", "y"] : id === "driveway" ? ["x", "y", "width"] :
-    id.startsWith("tree-") ? ["x", "y", "radius"] : ["x", "y", "width", "depth", "height", "name", "type"];
+    id.startsWith("tree-") ? ["x", "y", "radius"] : id.startsWith("route-") ? ["x", "y", "width", "depth", "name", "type"] : ["x", "y", "width", "depth", "height", "name", "type"];
   for (const key of allowed) {
     if (Object.hasOwn(values, key)) item[id === "house" ? (key === "x" ? "houseX" : "houseY") : key] = values[key];
   }
@@ -101,10 +103,10 @@ export function resizePropertyItem(project, id, dx, dy) {
   const item = propertyItem(project, id);
   const add = (value, delta) => Math.round((value + delta) * 1e9) / 1e9;
   if (id.startsWith("tree-")) return dx === 0 ? project : updatePropertyItem(project, id, { radius: add(item.radius, dx) });
-  if (dx === 0 && dy === 0 && (id === "lot" || id === "house" || id === "driveway" || id.startsWith("building-"))) return project;
+  if (dx === 0 && dy === 0 && (id === "lot" || id === "house" || id === "driveway" || id.startsWith("building-") || id.startsWith("route-"))) return project;
   if (id === "lot" || id === "house") return updatePropertyItem(project, id, { width: add(item.width, dx), depth: add(item.depth, dy) });
   if (id === "driveway") return updatePropertyItem(project, id, { width: add(item.width, dx), y: add(item.y, dy) });
-  if (id.startsWith("building-")) return updatePropertyItem(project, id, { width: add(item.width, dx), depth: add(item.depth, dy) });
+  if (id.startsWith("building-") || id.startsWith("route-")) return updatePropertyItem(project, id, { width: add(item.width, dx), depth: add(item.depth, dy) });
   throw new Error("Select a site feature to resize.");
 }
 
@@ -122,6 +124,10 @@ export function addPropertyItem(project, type) {
     p.driveway = true;
     p.layout.driveway ||= { x: 0, y: p.depth / 2, width: 3 };
     id = "driveway";
+  } else if (type === "road" || type === "path") {
+    p.layout.routes ||= [];
+    p.layout.routes.push({ type, name: type === "road" ? "Road" : "Path", x: 0, y: 0, width: type === "road" ? 6 : 1.5, depth: 8 });
+    id = `route-${p.layout.routes.length - 1}`;
   } else if (Object.hasOwn(SITE_STRUCTURE_TYPES, type)) {
     p.layout.structures ||= [];
     p.layout.structures.push({ type, name: SITE_STRUCTURE_TYPES[type], x: 0, y: 0, width: 3, depth: 3, height: 2.8 });
@@ -139,13 +145,13 @@ export function removePropertyItem(project, id) {
     updated.property.layout.driveway = null;
     updated.property.driveway = false;
   } else {
-    const match = /^(tree|building)-(\d+)$/.exec(id);
+    const match = /^(tree|building|route)-(\d+)$/.exec(id);
     if (match[1] === "building") {
       const floors = updated.property.layout.structures[Number(match[2])].floors || [];
       const floorIds = new Set(floors.map(floor => floor.id));
       if (updated.features) updated.features = updated.features.filter(feature => !floorIds.has(feature.floorId));
     }
-    updated.property.layout[match[1] === "tree" ? "trees" : "structures"].splice(Number(match[2]), 1);
+    updated.property.layout[match[1] === "tree" ? "trees" : match[1] === "route" ? "routes" : "structures"].splice(Number(match[2]), 1);
   }
   return validateProject(updated);
 }

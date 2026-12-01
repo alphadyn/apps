@@ -1,12 +1,12 @@
-import { TYPES, bounds, isOutdoor, exteriorWalls, exteriorRoomWalls, roomVertices, roomCentroid, propertyStats } from "./model.js?v=20261205-1";
+import { TYPES, bounds, isOutdoor, exteriorWalls, exteriorRoomWalls, roomVertices, roomCentroid, propertyStats } from "./model.js?v=20261207-1";
 import { createCamera, DEFAULT_CAMERA, sortFaces } from "./camera.js";
 import { featureHost, featureVertices, featureMarkup, railingMarkup, boundaryFence, fenceSettings, fenceMarkup } from "./architecture.js?v=20261205-1";
 import { formatLength } from "./units.js";
 import { railingSettings, roofSettings, surfaceMarkup, roofEdgeDetails, exposedRoofEdge, namespaceScene } from "./envelope.js?v=20261122-6";
-import { houseFootprint, propertyFeatures } from "./property-edit.js?v=20261205-1";
+import { houseFootprint, propertyFeatures } from "./property-edit.js?v=20261207-1";
 import { openingEditMarkup } from "./opening-edit.js?v=20261205-1";
 import { findFloor } from "./buildings.js?v=20261205-1";
-export { propertyFeatures } from "./property-edit.js?v=20261205-1";
+export { propertyFeatures } from "./property-edit.js?v=20261207-1";
 
 const escape = value => String(value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const number = value => Number(value.toFixed(2));
@@ -16,14 +16,15 @@ export function renderPropertyView(project, { view = "2d", zoom = 1, pan = { x: 
   const camera = createCamera(angles), projectPoint = camera.project;
   const p = project.property;
   const structures = p.layout?.structures || [];
+  const routes = p.layout?.routes || [];
   const allRooms = project.floors.flatMap(f => f.rooms);
   const b = bounds(allRooms);
   const planning = houseFootprint(project);
   const showPlanning = !iso && (p.houseFootprint || editable && selectedSite === "house" && !selectedSites);
-  const minX = Math.min(-3, allRooms.length ? p.houseX + b.x - 2 : 0, showPlanning ? p.houseX + planning.x - 2 : 0);
-  const minY = Math.min(-3, allRooms.length ? p.houseY + b.y - 2 : 0, showPlanning ? p.houseY + planning.y - 2 : 0);
-  const maxX = Math.max(p.width + 3, allRooms.length ? p.houseX + b.x + b.width + 2 : 0, showPlanning ? p.houseX + planning.x + planning.width + 2 : 0);
-  const maxY = Math.max(p.depth + 8, allRooms.length ? p.houseY + b.y + b.depth + 2 : 0, showPlanning ? p.houseY + planning.y + planning.depth + 2 : 0);
+  const minX = Math.min(-3, ...routes.map(r => r.x - 2), allRooms.length ? p.houseX + b.x - 2 : 0, showPlanning ? p.houseX + planning.x - 2 : 0);
+  const minY = Math.min(-3, ...routes.map(r => r.y - 2), allRooms.length ? p.houseY + b.y - 2 : 0, showPlanning ? p.houseY + planning.y - 2 : 0);
+  const maxX = Math.max(p.width + 3, ...routes.map(r => r.x + r.width + 2), allRooms.length ? p.houseX + b.x + b.width + 2 : 0, showPlanning ? p.houseX + planning.x + planning.width + 2 : 0);
+  const maxY = Math.max(p.depth + (p.streetVisible === false ? 3 : (p.streetWidth ?? 4.5) + 3.5), ...routes.map(r => r.y + r.depth + 2), allRooms.length ? p.houseY + b.y + b.depth + 2 : 0, showPlanning ? p.houseY + planning.y + planning.depth + 2 : 0);
   const world = [[minX, minY], [maxX, minY], [maxX, maxY], [minX, maxY]];
   const height = propertyStats(project).height;
   const fence = fenceSettings(project), fenceSegments = boundaryFence(project);
@@ -45,7 +46,10 @@ export function renderPropertyView(project, { view = "2d", zoom = 1, pan = { x: 
   const framePoints = focusPoints || projected;
   const left = framing?.left ?? Math.min(...framePoints.map(v => v.x)) - padding, right = framing?.right ?? Math.max(...framePoints.map(v => v.x)) + padding;
   const top = framing?.top ?? Math.min(...framePoints.map(v => v.y)) - padding, bottom = framing?.bottom ?? Math.max(...framePoints.map(v => v.y)) + padding;
-  const scale = Math.min(Math.max(100, viewportWidth - 160) / (right - left), 510 / (bottom - top));
+  const angle = iso ? 0 : (p.planRotation ?? 0) * Math.PI / 180;
+  const frameWidth = Math.abs(Math.cos(angle)) * (right - left) + Math.abs(Math.sin(angle)) * (bottom - top);
+  const frameHeight = Math.abs(Math.sin(angle)) * (right - left) + Math.abs(Math.cos(angle)) * (bottom - top);
+  const scale = Math.min(Math.max(100, viewportWidth - 160) / frameWidth, 510 / frameHeight);
   const point = (x, y, z = 0) => {
     const v = iso ? projectPoint(x, y, z) : { x, y };
     return { x: number((v.x - (left + right) / 2) * scale + 450), y: number((v.y - (top + bottom) / 2) * scale + 345) };
@@ -61,7 +65,7 @@ export function renderPropertyView(project, { view = "2d", zoom = 1, pan = { x: 
     return !iso && editable && !(id === "lot" && selectedSites) ? `data-site-item="${id}" class="site-item${selected ? " site-selected" : ""}" tabindex="0" role="button" aria-label="${id === "lot" ? "Select" : "Select and move"} ${name}" aria-pressed="${selected}"` : "";
   };
   const roofSpec = roofSettings(project);
-  let markup = `<g class="property-scene" transform="translate(${450 + pan.x} ${345 + pan.y}) scale(${zoom}) translate(-450 -345)">`;
+  let markup = `<g class="property-scene" transform="translate(${450 + pan.x} ${345 + pan.y}) scale(${zoom}) rotate(${iso ? 0 : p.planRotation ?? 0}) translate(-450 -345)">`;
   markup += `<defs>
     <pattern id="property-grass" width="13" height="13" patternUnits="userSpaceOnUse"><path d="m3 5 1-2m4 7 1-2" stroke="#859e70" stroke-width=".6" opacity=".22"/></pattern>
     <pattern id="property-roof" width="18" height="18" patternUnits="userSpaceOnUse"><rect width="18" height="18" fill="#d9dece"/><path d="M0 9h18M9 0v9" fill="none" stroke="#89917e" stroke-width=".45" opacity=".35"/></pattern>
@@ -75,15 +79,24 @@ export function renderPropertyView(project, { view = "2d", zoom = 1, pan = { x: 
   markup += polygon(rect(0, 0, p.width, p.depth), "#d8e2c6");
   markup += polygon(rect(0, 0, p.width, p.depth), "url(#property-grass)", 'style="stroke:none"');
   markup += "</g>";
-  markup += polygon(rect(-2, p.depth + .6, p.width + 4, 1.1), "#e8e7dc");
-  markup += polygon(rect(-2, p.depth + 1.7, p.width + 4, 4.5), "#cbd0c7", 'data-property-road="true"');
-  markup += `<polyline points="${points([[-2, p.depth + 3.95], [p.width + 2, p.depth + 3.95]])}" fill="none" stroke="#f4f4e9" stroke-width="1.7" stroke-dasharray="14 12"/>`;
-  if (labels) markup += worldText(p.width * .24, p.depth + 5.3, p.roadName.toUpperCase(), 0, 'letter-spacing="2.5"');
+  if (p.streetVisible !== false) {
+    const streetWidth = p.streetWidth ?? 4.5;
+    markup += polygon(rect(-2, p.depth + .6, p.width + 4, 1.1), "#e8e7dc");
+    markup += polygon(rect(-2, p.depth + 1.7, p.width + 4, streetWidth), "#cbd0c7", 'data-property-road="true"');
+    markup += `<polyline points="${points([[-2, p.depth + 1.7 + streetWidth / 2], [p.width + 2, p.depth + 1.7 + streetWidth / 2]])}" fill="none" stroke="#f4f4e9" stroke-width="1.7" stroke-dasharray="14 12"/>`;
+    if (labels) markup += worldText(p.width * .24, p.depth + 1.7 + streetWidth * .8, p.roadName.toUpperCase(), 0, 'letter-spacing="2.5"');
+  }
+  for (const [index, route] of routes.entries()) {
+    markup += `<g ${itemAttrs(`route-${index}`, escape(route.name))}>`;
+    markup += polygon(rect(route.x, route.y, route.width, route.depth), route.type === "road" ? "#cbd0c7" : "#e8e2d2", `data-site-route="${route.type}"`);
+    if (labels && !iso) markup += worldText(route.x + route.width / 2, route.y + route.depth / 2, route.name.toUpperCase(), 0, 'style="font-size:7px"');
+    markup += "</g>";
+  }
   if (features.driveway) {
     const d = features.driveway;
     markup += `<g ${itemAttrs("driveway", "driveway")}>`;
     markup += polygon(rect(d.x, d.y, d.width, d.depth), "#dddcd0", 'data-property-driveway="true"');
-    markup += polygon(rect(d.x, p.depth, d.width, 1.7), "#dddcd0");
+    if (p.streetVisible !== false) markup += polygon(rect(d.x, p.depth, d.width, 1.7), "#dddcd0");
     if (labels && d.depth > 3 && !iso) markup += worldText(d.x + d.width / 2, d.y + d.depth / 2, "DRIVE", 0, 'style="font-size:6px" letter-spacing="1"');
     markup += "</g>";
   }
@@ -291,10 +304,11 @@ export function renderPropertyView(project, { view = "2d", zoom = 1, pan = { x: 
     if (editable && selectedSite && !selectedSites && !selectedOpening) {
       const tree = /^tree-(\d+)$/.exec(selectedSite);
       const building = /^building-(\d+)$/.exec(selectedSite);
-      const item = tree ? features.trees[Number(tree[1])] : building ? structures[Number(building[1])] : selectedSite === "driveway" ? features.driveway : selectedSite === "house" ? { ...planning, x: p.houseX + planning.x, y: p.houseY + planning.y } : selectedSite === "lot" ? { x: 0, y: 0, width: p.width, depth: p.depth } : null;
+      const route = /^route-(\d+)$/.exec(selectedSite);
+      const item = tree ? features.trees[Number(tree[1])] : building ? structures[Number(building[1])] : route ? routes[Number(route[1])] : selectedSite === "driveway" ? features.driveway : selectedSite === "house" ? { ...planning, x: p.houseX + planning.x, y: p.houseY + planning.y } : selectedSite === "lot" ? { x: 0, y: 0, width: p.width, depth: p.depth } : null;
       if (item) {
         const handle = tree ? point(item.x + item.radius, item.y) : point(item.x + item.width, selectedSite === "driveway" ? item.y : item.y + item.depth);
-        const label = tree ? "Resize tree canopy" : building ? "Resize building width and depth" : selectedSite === "house" ? "Resize house planning outline" : selectedSite === "lot" ? "Resize property lot" : "Resize driveway width and depth";
+        const label = tree ? "Resize tree canopy" : building ? "Resize building width and depth" : route ? "Resize road or path" : selectedSite === "house" ? "Resize house planning outline" : selectedSite === "lot" ? "Resize property lot" : "Resize driveway width and depth";
         markup += `<g class="site-resize-handle" data-site-resize="${selectedSite}" tabindex="0" role="button" aria-label="${label}; use arrow keys to resize"><title>${label} · drag or use arrow keys</title><circle cx="${handle.x}" cy="${handle.y}" r="${20 / zoom}" fill="transparent"/><rect x="${handle.x - 5 / zoom}" y="${handle.y - 5 / zoom}" width="${10 / zoom}" height="${10 / zoom}" rx="${1 / zoom}"/></g>`;
       }
     }

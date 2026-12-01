@@ -1,5 +1,5 @@
-import { bounds, validateProject } from "./model.js?v=20261205-1";
-import { propertyItem, propertyLayout } from "./property-edit.js?v=20261205-1";
+import { bounds, validateProject } from "./model.js?v=20261207-1";
+import { propertyItem, propertyLayout } from "./property-edit.js?v=20261207-1";
 import { findFloor } from "./buildings.js?v=20261205-1";
 
 const modes = {
@@ -50,7 +50,7 @@ export function alignItems(project, scope, floorId, ids, mode) {
   ids.forEach((id, index) => {
     const item = scope === "floor" ? updatedFloor.rooms.find(room => room.id === id) :
       id === "house" ? updated.property : id === "driveway" ? updated.property.layout.driveway :
-        updated.property.layout[id.startsWith("tree-") ? "trees" : "structures"][Number(id.split("-")[1])];
+        updated.property.layout[id.startsWith("tree-") ? "trees" : id.startsWith("route-") ? "routes" : "structures"][Number(id.split("-")[1])];
     const key = scope === "property" && id === "house" ? (axis === "x" ? "houseX" : "houseY") : axis;
     item[key] = clean(item[key] + deltas[index]);
   });

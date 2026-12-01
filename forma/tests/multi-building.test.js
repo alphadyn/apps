@@ -1,7 +1,7 @@
-import { createProject, createRoom, makeRoom, parseProject, projectStats, validateProject } from "../model.js?v=20261205-1";
+import { createProject, createRoom, makeRoom, parseProject, projectStats, validateProject } from "../model.js?v=20261207-1";
 import { featureHost } from "../architecture.js?v=20261205-1";
-import { alignItems } from "../alignment.js?v=20261205-1";
-import { updatePropertyItem, removePropertyItem } from "../property-edit.js?v=20261205-1";
+import { alignItems } from "../alignment.js?v=20261207-1";
+import { updatePropertyItem, removePropertyItem } from "../property-edit.js?v=20261207-1";
 import { openingSchedule, roomSchedule } from "../documentation.js?v=20261205-1";
 
 const assert = (condition, message) => { if (!condition) throw new Error(message); };

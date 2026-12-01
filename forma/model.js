@@ -192,6 +192,11 @@ export function validateProperty(property) {
     }
   }
   if (typeof property.roadName !== "string" || !property.roadName.trim() || property.roadName.length > 60) throw new Error("Street names must be between 1 and 60 characters.");
+  for (const key of ["northAngle", "planRotation"]) {
+    if (property[key] !== undefined && (!Number.isFinite(property[key]) || property[key] < 0 || property[key] >= 360)) throw new Error("Orientation angles must be between 0 and less than 360 degrees.");
+  }
+  if (property.streetVisible !== undefined && typeof property.streetVisible !== "boolean") throw new Error("Street visibility must be on or off.");
+  if (property.streetWidth !== undefined && (!Number.isFinite(property.streetWidth) || property.streetWidth < .5 || property.streetWidth > 50)) throw new Error("Street width must be between 0.5 and 50 meters.");
   if (typeof property.landscaping !== "boolean" || typeof property.driveway !== "boolean") throw new Error("Property landscape and driveway settings must be on or off.");
   if (property.layout !== undefined) {
     const layout = property.layout;
@@ -205,6 +210,17 @@ export function validateProperty(property) {
     if (driveway !== null && (!driveway || !Number.isFinite(driveway.width) || driveway.width < .5 || driveway.width > 20 ||
       !Number.isFinite(driveway.x) || !Number.isFinite(driveway.y) || driveway.x < 0 || driveway.x + driveway.width > property.width ||
       driveway.y < 0 || driveway.y >= property.depth)) throw new Error("The driveway must fit inside the lot and extend to the street.");
+    if (layout.routes !== undefined) {
+      if (!Array.isArray(layout.routes) || layout.routes.length > 100) throw new Error("A site layout must contain up to 100 roads and paths.");
+      for (const route of layout.routes) {
+        if (!route || !["road", "path"].includes(route.type) || typeof route.name !== "string" || !route.name.trim() || route.name.length > 60 ||
+          ![route.x, route.y, route.width, route.depth].every(Number.isFinite) ||
+          Math.abs(route.x) > 200 || Math.abs(route.y) > 200 || route.width < .5 || route.depth < .5 || route.width > 200 || route.depth > 200 ||
+          route.x + route.width > 200 || route.y + route.depth > 200) {
+          throw new Error("Roads and paths need a name and dimensions of 0.5 to 200 meters, within 200 meters of the lot origin.");
+        }
+      }
+    }
     if (layout.structures !== undefined) {
       if (!Array.isArray(layout.structures) || layout.structures.length > 100) throw new Error("A site layout must contain up to 100 detached buildings.");
       for (const building of layout.structures) {

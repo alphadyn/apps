@@ -1,0 +1,203 @@
+import { browserLibrary, embeddedJSON } from "./libraries.js";
+import { readArchive, parseXML } from "./archive.js";
+import { pdfFromDefinition } from "./document-export.js";
+
+export const SHEET_IMPORTS = ["xlsx", "xls", "xlsb", "xlsm", "xltx", "ods", "ots", "fods", "csv", "tsv", "dif", "sylk", "slk"];
+export const SHEET_EXPORTS = { xlsx: "XLSX (Excel)", ods: "ODS (OpenDocument)", xls: "XLS (values only)", xlsb: "XLSB (values only)", fods: "FODS (flat OpenDocument)", csv: "CSV (current sheet)", tsv: "TSV (current sheet)", dif: "DIF (current sheet)", sylk: "SYLK (current sheet)", html: "HTML (all sheets)", pdf: "PDF (all sheets)", json: "Folio JSON (lossless)" };
+export const SHEET_WARNING = "Imports retain sheet names, cell values, and formulas where supported. Styling, merged cells, charts, macros, links, validation, and advanced features are not retained. Formula calculation supports common same-sheet functions only; unsupported formulas show errors. XLS/XLSB exports retain calculated values, not formulas. CSV/TSV/DIF/SYLK export only the selected sheet's values; legacy formats may lose Unicode. Keep your original file.";
+export const SHEET_LIMITS = { sheets: 20, rows: 2000, columns: 100, cells: 50000 };
+const scalar = value => value === null || typeof value === "string" || typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value));
+const formulaFunctions = new Set("SUM AVERAGE MIN MAX COUNT COUNTA AND OR NOT ROUND ROUNDUP ROUNDDOWN ABS INT MOD POWER SQRT CEILING FLOOR LEN LEFT RIGHT MID TRIM LOWER UPPER CONCATENATE VALUE ISNUMBER ISTEXT".split(" "));
+
+export function newWorkbook() {
+  return { version: 1, kind: "spreadsheet", sheets: [{ name: "Sheet 1", rows: Array.from({ length: 20 }, () => Array(8).fill(null)) }] };
+}
+
+export function validateWorkbook(value) {
+  if (!value || value.version !== 1 || value.kind !== "spreadsheet" || !Array.isArray(value.sheets) || !value.sheets.length || value.sheets.length > SHEET_LIMITS.sheets) throw new Error("Invalid workbook or more than 20 sheets.");
+  let count = 0;
+  const names = new Set();
+  for (const sheet of value.sheets) {
+    if (!sheet || typeof sheet.name !== "string" || !sheet.name.trim() || sheet.name.length > 31 || /[\\/?*[\]:]/.test(sheet.name) || names.has(sheet.name.toLowerCase())) throw new Error("Sheet names must be unique, 1–31 characters, without \\ / ? * [ ] :.");
+    names.add(sheet.name.toLowerCase());
+    if (!Array.isArray(sheet.rows) || sheet.rows.length > SHEET_LIMITS.rows) throw new Error("Each sheet is limited to 2,000 rows.");
+    for (const row of sheet.rows) {
+      if (!Array.isArray(row) || row.length > SHEET_LIMITS.columns) throw new Error("Each sheet is limited to 100 columns.");
+      count += row.length;
+      if (count > SHEET_LIMITS.cells) throw new Error("Workbooks are limited to 50,000 cells.");
+      for (const cell of row) {
+        if (scalar(cell)) {
+          if (typeof cell === "string" && cell.length > 32767) throw new Error("Cell text is limited to 32,767 characters.");
+        } else if (!cell || typeof cell !== "object" || typeof cell.formula !== "string" || !cell.formula || cell.formula.length > 4096 || (cell.value !== undefined && !scalar(cell.value))) {
+          throw new Error("Invalid cell value or formula.");
+        }
+      }
+    }
+  }
+  if (new Blob([JSON.stringify(value)]).size > 5 * 1024 * 1024) throw new Error("Workbook content exceeds 5 MB.");
+  return value;
+}
+
+export function sheetLibrary() {
+  return browserLibrary("https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js", "XLSX", "spreadsheet format support");
+}
+
+export function formulaLibrary() {
+  return browserLibrary("https://cdn.jsdelivr.net/npm/hot-formula-parser@4.0.0/dist/formula-parser.min.js", "formulaParser", "spreadsheet formula support");
+}
+
+export function columnName(index) {
+  let label = "";
+  for (index++; index > 0; index = Math.floor((index - 1) / 26)) label = String.fromCharCode(65 + (index - 1) % 26) + label;
+  return label;
+}
+
+export function cellInput(value) {
+  return value && typeof value === "object" ? `=${value.formula}` : value === null || value === undefined ? "" : String(value);
+}
+
+export function inputCell(text) {
+  if (!text) return null;
+  if (text.startsWith("'")) return text.slice(1);
+  if (text.startsWith("=")) {
+    if (!text.slice(1).trim()) throw new Error("Enter a formula after =, or prefix with ' for literal text.");
+    return { formula: text.slice(1) };
+  }
+  if (/^(true|false)$/i.test(text)) return text.toLowerCase() === "true";
+  if (/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(text) && Number.isFinite(Number(text))) return Number(text);
+  return text;
+}
+
+export function workbookCalculator(sheet, api) {
+  const cache = new Map(), active = new Set();
+  let calls = 0;
+  function value(row, column) {
+    if (row < 0 || column < 0 || row >= SHEET_LIMITS.rows || column >= SHEET_LIMITS.columns) return { error: "#REF!" };
+    const key = `${row}:${column}`;
+    if (cache.has(key)) return cache.get(key);
+    if (active.has(key) || active.size > 100) return { error: "#CYCLE!" };
+    if (++calls > 100000) return { error: "#LIMIT!" };
+    const cell = sheet.rows[row]?.[column] ?? null;
+    if (!cell || typeof cell !== "object") return { value: cell };
+    const expression = cell.formula.replace(/"(?:[^"]|"")*"/g, '""');
+    let depth = 0;
+    for (const character of expression) {
+      if (character === "(" && ++depth > 64) return { error: "#LIMIT!" };
+      if (character === ")") depth--;
+    }
+    if (/[!\[\]{}]/.test(expression) || [...expression.matchAll(/([A-Z_][A-Z_0-9.]*)\s*\(/gi)].some(match => !formulaFunctions.has(match[1].toUpperCase()))) return { error: "#UNSUPPORTED!" };
+    active.add(key);
+    let dependencyError;
+    const parser = new api.Parser();
+    const reference = (row, column, blank = 0) => {
+      const result = value(row, column);
+      if (result.error) dependencyError = result.error;
+      return result.value ?? blank;
+    };
+    parser.on("callCellValue", (coordinate, done) => done(reference(coordinate.row.index, coordinate.column.index)));
+    parser.on("callRangeValue", (start, end, done) => {
+      const rows = end.row.index - start.row.index + 1, columns = end.column.index - start.column.index + 1;
+      if (rows < 0 || columns < 0 || rows * columns > SHEET_LIMITS.cells) { dependencyError = "#LIMIT!"; done([]); return; }
+      const range = [];
+      for (let row = start.row.index; row <= end.row.index; row++) {
+        const values = [];
+        for (let column = start.column.index; column <= end.column.index; column++) values.push(reference(row, column, null));
+        range.push(values);
+      }
+      done(range);
+    });
+    const parsed = parser.parse(cell.formula);
+    active.delete(key);
+    const result = dependencyError || parsed.error ? { error: dependencyError || parsed.error } : typeof parsed.result === "string" && parsed.result.length > 32767 ? { error: "#LIMIT!" } : scalar(parsed.result) ? { value: parsed.result } : { error: "#UNSUPPORTED!" };
+    cache.set(key, result);
+    return result;
+  }
+  return value;
+}
+
+export async function importWorkbook(file) {
+  if (file.size > 5 * 1024 * 1024) throw new Error("Spreadsheet uploads must be smaller than 5 MB.");
+  const extension = file.name.split(".").pop().toLowerCase();
+  if (["xlsx", "xlsb", "xlsm", "xltx", "ods", "ots"].includes(extension)) await readArchive(file, () => false);
+  if (extension === "fods") parseXML(await file.text(), "FODS");
+  const api = await sheetLibrary();
+  const source = api.read(await file.arrayBuffer(), { type: "array", raw: ["csv", "tsv"].includes(extension), cellDates: false, cellFormula: true, sheetStubs: true, cellHTML: false, cellStyles: false, bookVBA: false, WTF: true, ...(extension === "tsv" ? { FS: "\t" } : {}) });
+  if (!source.SheetNames.length || source.SheetNames.length > SHEET_LIMITS.sheets) throw new Error("Import requires between 1 and 20 worksheets.");
+  const workbook = { version: 1, kind: "spreadsheet", sheets: [] };
+  for (const name of source.SheetNames) {
+    const sheet = source.Sheets[name];
+    const range = sheet["!ref"] ? api.utils.decode_range(sheet["!ref"]) : { s: { r: 0, c: 0 }, e: { r: 0, c: 0 } };
+    if (range.e.r >= SHEET_LIMITS.rows || range.e.c >= SHEET_LIMITS.columns) throw new Error("This workbook exceeds 2,000 rows or 100 columns per sheet. Split it before importing.");
+    const rows = [];
+    for (let row = 0; row <= range.e.r; row++) {
+      const cells = [];
+      for (let column = 0; column <= range.e.c; column++) {
+        const cell = sheet[api.utils.encode_cell({ r: row, c: column })];
+        if (cell?.f) cells.push({ formula: cell.f, ...(scalar(cell.v) ? { value: cell.v } : {}) });
+        else if (cell?.t === "e") cells.push(cell.w || `#ERROR(${cell.v})`);
+        else cells.push(cell?.v ?? null);
+      }
+      rows.push(cells);
+    }
+    workbook.sheets.push({ name, rows });
+  }
+  return validateWorkbook(workbook);
+}
+
+export async function exportWorkbook(workbook, format, activeSheet = 0, title = "Workbook") {
+  validateWorkbook(workbook);
+  if (!Object.hasOwn(SHEET_EXPORTS, format)) throw new Error("Unsupported spreadsheet export format.");
+  if (format === "json") return new Blob([JSON.stringify(workbook, null, 2)], { type: "application/json" });
+  const [api, formulaAPI] = await Promise.all([sheetLibrary(), formulaLibrary()]);
+  const book = api.utils.book_new();
+  const display = [];
+  for (const sheet of workbook.sheets) {
+    const calculate = workbookCalculator(sheet, formulaAPI);
+    const output = {};
+    const rows = sheet.rows.map((row, r) => row.map((cell, c) => {
+      const calculated = calculate(r, c);
+      const value = calculated.error || calculated.value;
+      const address = api.utils.encode_cell({ r, c });
+      if (cell !== null) output[address] = {
+        t: calculated.error ? "e" : typeof value === "number" ? "n" : typeof value === "boolean" ? "b" : "s",
+        v: calculated.error ? 15 : value ?? "",
+        ...(cell && typeof cell === "object" ? { f: cell.formula } : {}),
+      };
+      return value ?? "";
+    }));
+    output["!ref"] = `A1:${columnName(Math.max(0, ...sheet.rows.map(row => row.length - 1)))}${Math.max(1, sheet.rows.length)}`;
+    api.utils.book_append_sheet(book, output, sheet.name);
+    display.push(rows);
+  }
+  if (["csv", "tsv", "dif", "sylk"].includes(format)) {
+    if (!workbook.sheets[activeSheet]) throw new Error("Select a worksheet before exporting.");
+    const safe = display[activeSheet].map(row => row.map(value => typeof value === "string" && /^[=+\-@\t\r]/.test(value) ? `'${value}` : value));
+    const sheet = api.utils.aoa_to_sheet(safe);
+    if (format === "csv" || format === "tsv") return new Blob(["\ufeff", api.utils.sheet_to_csv(sheet, { FS: format === "tsv" ? "\t" : ",", blankrows: false })], { type: format === "csv" ? "text/csv;charset=utf-8" : "text/tab-separated-values;charset=utf-8" });
+    const single = api.utils.book_new();
+    api.utils.book_append_sheet(single, sheet, workbook.sheets[activeSheet].name);
+    return new Blob([api.write(single, { type: "array", bookType: format })], { type: "text/plain" });
+  }
+  if (format === "pdf") {
+    if (workbook.sheets.some(sheet => Math.max(0, ...sheet.rows.map(row => row.length)) > 12)) throw new Error("PDF export supports up to 12 columns per sheet. Use XLSX or split wide sheets.");
+    return pdfFromDefinition({ info: { title }, pageOrientation: "landscape", content: workbook.sheets.flatMap((sheet, i) => [
+      { text: sheet.name, fontSize: 18, bold: true, ...(i ? { pageBreak: "before" } : {}) },
+      { table: { body: display[i].length ? display[i].map(row => Array.from({ length: Math.max(1, ...display[i].map(row => row.length)) }, (_, c) => ({ text: String(row[c] ?? ""), fontSize: 8 }))) : [["Empty sheet"]] }, layout: "lightHorizontalLines" },
+    ]) });
+  }
+  if (format === "html") {
+    const root = document.createElement("main");
+    for (let i = 0; i < workbook.sheets.length; i++) {
+      const heading = document.createElement("h1"); heading.textContent = workbook.sheets[i].name;
+      const table = document.createElement("table");
+      for (const values of display[i]) {
+        const row = table.insertRow();
+        for (const value of values) row.insertCell().textContent = String(value);
+      }
+      root.append(heading, table);
+    }
+    return new Blob([`<!doctype html><meta charset="utf-8"><meta name="folio-kind" content="spreadsheet"><style>body{font-family:system-ui;margin:2rem}table{border-collapse:collapse}td{border:1px solid #ccc;padding:6px;white-space:pre-wrap}</style>${root.outerHTML}${embeddedJSON(workbook)}`], { type: "text/html" });
+  }
+  const types = { xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", xls: "application/vnd.ms-excel", xlsb: "application/vnd.ms-excel.sheet.binary.macroEnabled.12", ods: "application/vnd.oasis.opendocument.spreadsheet", fods: "application/vnd.oasis.opendocument.spreadsheet-flat-xml" };
+  return new Blob([api.write(book, { type: "array", bookType: format === "xls" ? "biff8" : format, compression: true })], { type: types[format] });
+}

@@ -10,7 +10,12 @@ import {
   demoEntries
 } from "./demo.js";
 import { PDFPreview, pdfBlob, readPDF } from "./pdf.js";
-import { importODT, exportODT, ODT_WARNING } from "./odt.js";
+import { documentFilename, exportDocument } from "./document-export.js";
+import { DOCUMENT_IMPORTS, DOCUMENT_WARNING, importDocument } from "./document-import.js";
+import { newWorkbook, importWorkbook, exportWorkbook, formulaLibrary, SHEET_IMPORTS, SHEET_EXPORTS, SHEET_WARNING } from "./spreadsheet.js";
+import { newPresentation, importPresentation, exportPresentation, SLIDE_IMPORTS, SLIDE_EXPORTS, SLIDE_WARNING } from "./presentation.js";
+import { parseProductivity, productivityFilename, importProductivityHTML } from "./productivity.js";
+import { SpreadsheetEditor, PresentationEditor } from "./productivity-editors.js";
 
 const $ = id => document.getElementById(id);
 const client = new Client();
@@ -31,7 +36,7 @@ const state = {
 };
 const sectionTitles = {
   desktop: "Your desktop",
-  documents: "Words with a purpose",
+  documents: "Ideas, in every format",
   images: "A little visual inspiration",
   cms: "Content manager"
 };
@@ -46,6 +51,8 @@ let rasterSource = "";
 let rotation = 0;
 let flipped = false;
 let brightness = 100;
+let productivityEditor = null;
+const documentFormats = { html: "HTML", docx: "DOCX (Word)", odt: "ODF Text (.odt)", fodt: "FODT (flat OpenDocument)", pdf: "PDF", rtf: "RTF (legacy Word)", md: "Markdown", txt: "Plain text" };
 
 function notify(message, error = false) {
   clearTimeout(toastTimer);
@@ -165,7 +172,7 @@ function render() {
   const query = $("search").value.trim().toLowerCase();
   const status = $("statusFilter").value;
   let entries = state.entries.filter(entry => {
-    if (state.section === "documents" && !["text", "document", "pdf"].includes(entry.kind)) return false;
+    if (state.section === "documents" && !["text", "document", "spreadsheet", "presentation", "pdf"].includes(entry.kind)) return false;
     if (state.section === "images" && !["image", "svg"].includes(entry.kind)) return false;
     if (state.section === "cms" && entry.kind === "folder") return false;
     if (state.section === "desktop" && !query && entry.parent_id !== state.folder) return false;
@@ -191,7 +198,7 @@ function card(entry) {
       state.folder = entry.id;
       $("search").value = "";
       render();
-    } else openEditor(entry);
+    } else return run(() => openEditor(entry));
   }, "card-open");
   open.setAttribute("aria-label", `Open ${entry.title}`);
   const preview = element("div", `file-preview ${entry.kind}`);
@@ -214,6 +221,10 @@ function card(entry) {
     const paper = element("div", "preview-paper");
     paper.append(element("strong", "", "PDF"), element("i"), element("i"), element("i"));
     preview.append(paper);
+  } else if (["spreadsheet", "presentation"].includes(entry.kind)) {
+    const paper = element("div", `preview-paper ${entry.kind}-paper`);
+    paper.append(element("strong", "", kinds[entry.kind]), element("span", "", entry.title), element("i"), element("i"), element("i"));
+    preview.append(paper);
   } else if (entry.kind === "document") {
     const paper = element("div", "preview-paper");
     paper.append(element("strong", "", entry.title), element("span", "", plainContent(entry).slice(0, 170)), element("i"), element("i"), element("i"));
@@ -224,6 +235,8 @@ function card(entry) {
   title.append(element("span", "file-type-icon", {
     folder: "▱",
     document: "▤",
+    spreadsheet: "▦",
+    presentation: "▣",
     pdf: "▤",
     text: "≡",
     image: "▧",
@@ -321,7 +334,14 @@ async function createEntry(data) {
   return saved;
 }
 
-function openEditor(entry) {
+async function openEditor(entry) {
+  let model, formulaAPI;
+  if (["spreadsheet", "presentation"].includes(entry.kind)) {
+    model = parseProductivity(entry.content, entry.kind);
+    if (entry.kind === "spreadsheet") formulaAPI = await formulaLibrary();
+  }
+  productivityEditor?.destroy();
+  productivityEditor = null;
   if (entry.kind === "pdf") pdfPreview.show(entry.content);
   else pdfPreview.clear();
   state.editor = structuredClone(entry);
@@ -333,8 +353,13 @@ function openEditor(entry) {
   rasterSource = entry.kind === "image" ? imageURL(entry) : "";
   $("editorHeading").textContent = entry.title;
   $("download").hidden = entry.kind === "folder";
-  $("exportFormatLabel").hidden = entry.kind !== "document";
-  $("documentNotice").hidden = entry.kind !== "document";
+  const formats = entry.kind === "spreadsheet" ? SHEET_EXPORTS : entry.kind === "presentation" ? SLIDE_EXPORTS : documentFormats;
+  const previousFormat = $("exportFormat").value;
+  $("exportFormat").replaceChildren(...Object.entries(formats).map(([value, name]) => new Option(name, value)));
+  if (Object.hasOwn(formats, previousFormat)) $("exportFormat").value = previousFormat;
+  $("exportFormatLabel").hidden = !["document", "spreadsheet", "presentation"].includes(entry.kind);
+  $("documentNotice").hidden = !["document", "spreadsheet", "presentation"].includes(entry.kind);
+  $("documentNotice").textContent = entry.kind === "spreadsheet" ? SHEET_WARNING : entry.kind === "presentation" ? SLIDE_WARNING : `${DOCUMENT_WARNING} RTF is the legacy Word-compatible option; binary DOC is not supported. PDF uses bundled fonts; some scripts or symbols may not render.`;
   $("editorKind").textContent = kinds[entry.kind];
   $("entryTitle").value = entry.title;
   $("entryDescription").value = entry.description;
@@ -346,6 +371,10 @@ function openEditor(entry) {
   $("imageTools").hidden = entry.kind !== "image";
   $("imageStage").hidden = !["image", "svg"].includes(entry.kind);
   $("pdfStage").hidden = entry.kind !== "pdf";
+  $("spreadsheetEditor").hidden = entry.kind !== "spreadsheet";
+  $("presentationEditor").hidden = entry.kind !== "presentation";
+  if (entry.kind === "spreadsheet") productivityEditor = new SpreadsheetEditor($("spreadsheetEditor"), model, formulaAPI, markDirty, report, confirmAction);
+  if (entry.kind === "presentation") productivityEditor = new PresentationEditor($("presentationEditor"), model, markDirty, report, confirmAction);
   $("richEditor").innerHTML = entry.kind === "document" ? sanitizeHTML(entry.content) : "";
   $("textEditor").value = ["text", "svg"].includes(entry.kind) ? entry.content : "";
   if (["image", "svg"].includes(entry.kind)) $("imagePreview").src = imageURL(entry);
@@ -364,6 +393,8 @@ async function closeEditor() {
   $("textEditor").value = "";
   $("imagePreview").removeAttribute("src");
   pdfPreview.clear();
+  productivityEditor?.destroy();
+  productivityEditor = null;
 }
 async function rasterContent() {
   if (!rotation && !flipped && brightness === 100) return rasterSource;
@@ -389,7 +420,7 @@ async function editorPatch() {
   const title = $("entryTitle").value.trim();
   if (!title) throw new Error("Give this item a title before saving.");
   const kind = state.editor.kind;
-  const content = kind === "pdf" ? state.editor.content : kind === "folder" ? "" : kind === "document" ? sanitizeHTML($("richEditor").innerHTML) : kind === "image" ? await rasterContent() : $("textEditor").value;
+  const content = ["spreadsheet", "presentation"].includes(kind) ? JSON.stringify(productivityEditor.value()) : kind === "pdf" ? state.editor.content : kind === "folder" ? "" : kind === "document" ? sanitizeHTML($("richEditor").innerHTML) : kind === "image" ? await rasterContent() : $("textEditor").value;
   if (kind === "pdf") pdfBlob(content);
   if (kind === "svg") svgURL(content);
   validateSize(content);
@@ -411,7 +442,7 @@ async function save() {
     } : await client.save(state.editor, patch);
     state.generation++;
     state.entries = state.entries.map(entry => entry.id === saved.id ? saved : entry);
-    openEditor(saved);
+    await openEditor(saved);
     $("editorFootnote").textContent = state.demo ? "Saved in this demo session only." : "All changes saved to your shared space.";
     render();
     notify(state.demo ? "Changes saved in this demo session." : "Changes saved. Your team has the latest version.");
@@ -441,14 +472,15 @@ async function exportEntry() {
     const blob = await (await fetch(patch.content)).blob();
     downloadBlob(blob, `${safeName.replace(/\.(png|jpe?g)$/i, "")}.${blob.type === "image/jpeg" ? "jpg" : "png"}`);
   } else if (kind === "document") {
-    if ($("exportFormat").value === "odt") {
-      downloadBlob(await exportODT(patch.content), `${safeName.replace(/\.(?:odt|html?)$/i, "")}.odt`);
-      return;
-    }
-    const html = `<!doctype html><html lang="en"><meta charset="utf-8"><title>${patch.title.replace(/[<>&"]/g, "")}</title><body>${patch.content}</body></html>`;
-    downloadBlob(new Blob([html], {
-      type: "text/html"
-    }), `${safeName.replace(/\.(?:odt|html?)$/i, "")}.html`);
+    const format = $("exportFormat").value;
+    downloadBlob(await exportDocument(patch.content, patch.title, format), documentFilename(patch.title, format));
+  } else if (["spreadsheet", "presentation"].includes(kind)) {
+    const format = $("exportFormat").value;
+    if (kind === "presentation" && ["md", "txt"].includes(format) && !await confirmAction("Export a text outline?", "This format does not preserve themes or speaker notes. Use PPTX, ODP, or Folio JSON to keep speaker notes.")) return;
+    if (kind === "spreadsheet" && ["xls", "xlsb", "csv", "tsv", "dif", "sylk"].includes(format) && !await confirmAction("Export calculated values?", `${["csv", "tsv", "dif", "sylk"].includes(format) ? "Only the selected worksheet will be exported. " : ""}Formulas become calculated values or visible calculation errors, not editable formulas. Use XLSX, ODS, FODS, or Folio JSON to preserve formulas. Legacy DIF/SYLK may not preserve every character.`)) return;
+    const model = parseProductivity(patch.content, kind);
+    const blob = kind === "spreadsheet" ? await exportWorkbook(model, format, productivityEditor.sheet, patch.title) : await exportPresentation(model, format, patch.title);
+    downloadBlob(blob, productivityFilename(patch.title, format, kind));
   } else downloadBlob(new Blob([patch.content], {
     type: kind === "svg" ? "image/svg+xml" : "text/plain"
   }), `${safeName}${kind === "svg" ? (/\.svg$/i.test(safeName) ? "" : ".svg") : (/\.[a-z0-9]+$/i.test(safeName) ? "" : ".txt")}`);
@@ -457,11 +489,31 @@ async function importFile(file) {
   if (file.size > MAX_BYTES) throw new Error(`${file.name}: uploads must be smaller than 5 MB.`);
   const extension = file.name.split(".").pop().toLowerCase();
   let kind, content;
-  if (extension === "odt") {
-    kind = "document";
-    content = await importODT(file);
-    if (!await confirmAction("Import as a basic document?", `${file.name}: ${ODT_WARNING}`)) {
-      return false;
+  if (extension === "json") {
+    const value = parseProductivity(await file.text());
+    kind = value.kind; content = JSON.stringify(value);
+  } else if (SHEET_IMPORTS.includes(extension)) {
+    if (!await confirmAction("Import as a basic spreadsheet?", `${file.name}: ${SHEET_WARNING}`)) return false;
+    kind = "spreadsheet"; content = JSON.stringify(await importWorkbook(file));
+  } else if (SLIDE_IMPORTS.includes(extension)) {
+    if (!await confirmAction("Import as a basic presentation?", `${file.name}: ${SLIDE_WARNING}`)) return false;
+    kind = "presentation"; content = JSON.stringify(await importPresentation(file));
+  } else if (/\.slides\.md$/i.test(file.name)) {
+    if (!await confirmAction("Import as slide text?", `${file.name}: ${SLIDE_WARNING}`)) return false;
+    const slides = (await file.text()).split(/^\s*---\s*$/m).map(part => {
+      const lines = part.trim().split("\n");
+      return { title: (lines.shift() || "Untitled slide").replace(/^#{1,6}\s*/, ""), body: lines.join("\n").trim(), notes: "" };
+    });
+    const value = parseProductivity(JSON.stringify({ version: 1, kind: "presentation", theme: "sage", slides }));
+    kind = value.kind; content = JSON.stringify(value);
+  } else if (DOCUMENT_IMPORTS.includes(extension)) {
+    const native = ["html", "htm"].includes(extension) ? importProductivityHTML(await file.text()) : null;
+    if (native) { kind = native.kind; content = JSON.stringify(native); }
+    else {
+      if (!await confirmAction("Import as a basic document?", `${file.name}: ${DOCUMENT_WARNING}`)) return false;
+      const imported = await importDocument(file);
+      kind = imported.kind; content = imported.content;
+      if (imported.warnings.length && !await confirmAction("Review conversion warnings", `${imported.warnings.slice(0, 8).join("\n")}${imported.warnings.length > 8 ? "\nAdditional warnings omitted." : ""}\nContinue importing this basic document?`)) return false;
     }
   } else if (extension === "pdf") {
     kind = "pdf";
@@ -484,12 +536,12 @@ async function importFile(file) {
     const image = new Image();
     image.src = content;
     await image.decode();
-  } else if (["txt", "md", "html", "htm", "svg"].includes(extension)) {
+  } else if (["txt", "svg"].includes(extension)) {
     content = await file.text();
-    kind = extension === "svg" ? "svg" : ["html", "htm"].includes(extension) ? "document" : "text";
+    kind = extension === "svg" ? "svg" : "text";
     if (kind === "svg") svgURL(content);
     if (kind === "document") content = sanitizeHTML(content);
-  } else throw new Error(`${file.name}: unsupported format. Use TXT, MD, HTML, ODT, PDF, PNG, JPEG, or SVG.`);
+  } else throw new Error(`${file.name}: unsupported format. See the format guide for supported browser imports. Legacy DOC, PPT, encrypted office files, and Apple iWork formats are not supported.`);
   await createEntry({
     title: file.name,
     kind,
@@ -562,6 +614,8 @@ $("logout").addEventListener("click", () => run(async () => {
   $("imagePreview").removeAttribute("src");
   rasterSource = "";
   pdfPreview.clear();
+  productivityEditor?.destroy();
+  productivityEditor = null;
   $("fileGrid").replaceChildren();
   $("spaceSelect").replaceChildren();
   $("accountName").textContent = "";
@@ -631,7 +685,7 @@ $("createForm").addEventListener("submit", event => {
       kind = data.get("kind"),
       title = data.get("title").trim();
     if (!title) throw new Error("Give your item a name.");
-    const content = kind === "svg" ? '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="560" viewBox="0 0 800 560"><rect width="800" height="560" fill="#e1e9d8"/><circle cx="400" cy="280" r="160" fill="#276452"/></svg>' : kind === "document" ? "<p>Start your next great idea here.</p>" : "";
+    const content = kind === "spreadsheet" ? JSON.stringify(newWorkbook()) : kind === "presentation" ? JSON.stringify(newPresentation()) : kind === "svg" ? '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="560" viewBox="0 0 800 560"><rect width="800" height="560" fill="#e1e9d8"/><circle cx="400" cy="280" r="160" fill="#276452"/></svg>' : kind === "document" ? "<p>Start your next great idea here.</p>" : "";
     const entry = await createEntry({
       title,
       kind,
@@ -641,7 +695,7 @@ $("createForm").addEventListener("submit", event => {
     });
     $("createDialog").close();
     event.target.reset();
-    if (kind !== "folder") openEditor(entry);
+    if (kind !== "folder") await openEditor(entry);
   });
 });
 $("upload").addEventListener("click", () => {
@@ -753,7 +807,7 @@ $("reloadEntry").addEventListener("click", () => run(async () => {
     state.dirty = false;
     await closeEditor();
     notify("This item has been deleted by another member.", true);
-  } else openEditor(latest);
+  } else await openEditor(latest);
 }));
 $("deleteEntry").addEventListener("click", () => run(async () => {
   if (state.entries.some(entry => entry.parent_id === state.editor.id)) throw new Error("This folder is not empty. Delete or export its items individually first.");
@@ -786,7 +840,7 @@ document.addEventListener("keydown", event => {
   }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s" && state.editor) {
     event.preventDefault();
-    run(save);
+    if (!$("confirmDialog").open) run(save);
   }
 });
 setInterval(async () => {

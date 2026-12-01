@@ -9,6 +9,13 @@ import {
 } from "../supabase-config.js";
 import { PDFPreview, pdfBlob, readPDF } from "../pdf.js";
 import { ODT_MIME, exportODT, importODT, odtToHTML } from "../odt.js";
+import { DOCX_MIME, documentFilename, documentModel, exportDocument } from "../document-export.js";
+import { importDocument } from "../document-import.js";
+import { newWorkbook, validateWorkbook, exportWorkbook, importWorkbook, workbookCalculator, formulaLibrary } from "../spreadsheet.js";
+import { newPresentation, validatePresentation, exportPresentation, importPresentation } from "../presentation.js";
+import { parseProductivity, productivityFilename, importProductivityHTML } from "../productivity.js";
+import { SpreadsheetEditor, PresentationEditor } from "../productivity-editors.js";
+import { readArchive, parseXML } from "../archive.js";
 
 const assert = (condition, message) => {
   if (!condition) throw new Error(message);
@@ -53,6 +60,133 @@ export async function runWorkspaceTests() {
   assert(converted.textContent.includes("Café") && converted.textContent.includes("Next\u00a0\u00a0line"), "ODT Unicode or spaces lost");
   assert(!converted.querySelector("p p"), "ODT export created nested paragraphs");
   const { unzipSync, zipSync, strFromU8, strToU8 } = await import("https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js");
+  const exportHTML = '<h1>Export &amp; proof</h1><p>Café <b>bold <i>nested</i></b> <u>underlined</u> <s>removed</s><br>Second\tline {safe}\\</p><ol><li>First<ul><li>Nested bullet</li></ul></li><li>Second</li></ol><p>日本語 😀</p>';
+  const model = documentModel(exportHTML);
+  assert(model[0].heading === 1 && model[2].ordered && model[2].items[0][1].type === "list", "Shared export model lost document structure");
+  const docx = await exportDocument(exportHTML, "Proof", "docx");
+  assert(docx.type === DOCX_MIME, "DOCX MIME type is incorrect");
+  const wordParts = unzipSync(new Uint8Array(await docx.arrayBuffer()));
+  for (const required of ["[Content_Types].xml", "_rels/.rels", "word/document.xml", "word/styles.xml", "word/numbering.xml", "word/_rels/document.xml.rels"]) {
+    assert(wordParts[required], `DOCX package is missing ${required}`);
+    assert(!new DOMParser().parseFromString(strFromU8(wordParts[required]), "application/xml").querySelector("parsererror"), `Invalid DOCX XML: ${required}`);
+  }
+  const wordXML = strFromU8(wordParts["word/document.xml"]);
+  const numberingXML = strFromU8(wordParts["word/numbering.xml"]);
+  assert(wordXML.includes('w:pStyle w:val="Heading1"') && wordXML.includes("<w:b/><w:i/>"), "DOCX heading or nested formatting lost");
+  assert(wordXML.includes("日本語 😀") && wordXML.includes("<w:br/>") && wordXML.includes("<w:tab/>"), "DOCX Unicode, line break, or tab lost");
+  assert(wordXML.includes('w:ilvl w:val="1"') && numberingXML.includes('w:numId="2"'), "DOCX nested list numbering lost");
+  const rtf = await exportDocument(exportHTML, "Proof", "rtf");
+  const rtfSource = await rtf.text();
+  assert(rtf.type === "application/rtf" && rtfSource.startsWith("{\\rtf1"), "RTF export is not an RTF file");
+  assert(rtfSource.includes("\\u26085?") && rtfSource.includes("\\u-10179?\\u-8704?"), "RTF Unicode/surrogate encoding lost");
+  assert(rtfSource.includes("\\{safe\\}\\\\") && rtfSource.includes("\\line ") && rtfSource.includes("\\tab "), "RTF escaping or line breaks lost");
+  assert(documentFilename("Report.docx", "pdf") === "Report.pdf" && documentFilename("Bad/name.ODT", "rtf") === "Bad_name.rtf", "Export filenames have the wrong extension");
+  let docRejected = false;
+  try { await exportDocument("<p>Test</p>", "Test", "doc"); } catch { docRejected = true; }
+  assert(docRejected, "Binary DOC must not be silently substituted");
+  let invalidXMLRejected = false;
+  try { await exportDocument("<p>Invalid &#1; XML</p>", "Test", "docx"); } catch { invalidXMLRejected = true; }
+  assert(invalidXMLRejected, "DOCX must reject XML-incompatible control characters");
+  for (const format of ["docx", "odt", "fodt", "rtf", "md", "html"]) {
+    const blob = await exportDocument("<h1>Import proof</h1><p>Café <b>bold</b> 日本語</p>", "Proof", format);
+    const imported = await importDocument(new File([blob], `Proof.${format}`));
+    const root = document.createElement("div"); root.innerHTML = imported.content;
+    assert(root.textContent.includes("Café") && root.textContent.includes("日本語") && [...root.querySelectorAll("b, strong")].some(node => node.textContent.includes("bold")), `Document ${format} round trip lost text or emphasis`);
+  }
+  const workbook = newWorkbook();
+  workbook.sheets[0].rows = [[2, 3, { formula: "SUM(A1:B1)" }], ["Café", "=literal", true]];
+  workbook.sheets.push({ name: "Second", rows: [[7]] });
+  const formulas = await formulaLibrary();
+  assert(workbookCalculator(workbook.sheets[0], formulas)(0, 2).value === 5, "SUM formula calculation failed");
+  assert(workbookCalculator({ rows: [[2, null], [null, { formula: "COUNT(A1:B1)" }]] }, formulas)(1, 1).value === 1, "COUNT ranges must not treat blank cells as zero values");
+  assert(workbookCalculator({ rows: [[{ formula: "IF(TRUE,1,1/0)" }]] }, formulas)(0, 0).error === "#UNSUPPORTED!", "Unsupported lazy functions must not produce misleading calculation results");
+  assert(workbookCalculator({ rows: [[{ formula: "A1" }]] }, formulas)(0, 0).error === "#CYCLE!", "Formula cycles must be explicit");
+  assert(workbookCalculator({ rows: [[{ formula: "'Other'!A1" }]] }, formulas)(0, 0).error === "#UNSUPPORTED!", "Unsupported cross-sheet formulas must be explicit");
+  assert(workbookCalculator({ rows: [[{ formula: 'REPT("x",1000000000)' }]] }, formulas)(0, 0).error === "#UNSUPPORTED!", "Unbounded text-expansion formulas must not execute");
+  for (const format of ["xlsx", "xls", "xlsb", "ods", "fods", "csv", "tsv", "dif", "sylk"]) {
+    const blob = await exportWorkbook(workbook, format);
+    const imported = await importWorkbook(new File([blob], `Proof.${format}`));
+    assert(String(imported.sheets[0].rows[0][0]) === "2", `${format} workbook value lost`);
+    if (["xlsx", "xls", "xlsb", "ods", "fods"].includes(format)) assert(imported.sheets.length === 2, `${format} dropped a worksheet`);
+    if (["xlsx", "ods", "fods"].includes(format)) assert(imported.sheets[0].rows[0][2].formula === "SUM(A1:B1)", `${format} formula lost`);
+    if (["xls", "xlsb"].includes(format)) assert(imported.sheets[0].rows[0][2] === 5, `${format} calculated value lost`);
+    if (["csv", "tsv"].includes(format)) assert((await blob.text()).includes("'=literal"), `${format} must neutralize literal spreadsheet-formula injection`);
+  }
+  const workbookJSON = await (await exportWorkbook(workbook, "json")).text();
+  const noCacheParts = unzipSync(new Uint8Array(await (await exportWorkbook(workbook, "xlsx")).arrayBuffer()));
+  noCacheParts["xl/worksheets/sheet1.xml"] = strToU8(strFromU8(noCacheParts["xl/worksheets/sheet1.xml"]).replace(/(<f>[^<]+<\/f>)<v>[^<]*<\/v>/g, "$1<v></v>"));
+  const noCacheWorkbook = await importWorkbook(new File([zipSync(noCacheParts)], "uncalculated.xlsx"));
+  assert(noCacheWorkbook.sheets[0].rows[0][2]?.formula === "SUM(A1:B1)", "XLSX formulas without cached values must be retained");
+  let unsafeArchiveRejected = false;
+  try { await readArchive(new File([zipSync({ "../unsafe.xml": strToU8("<root/>") })], "unsafe.xlsx")); } catch { unsafeArchiveRejected = true; }
+  assert(unsafeArchiveRejected, "Archive traversal part names must be rejected");
+  let unsafeXMLRejected = false;
+  try { parseXML('<!DOCTYPE root [<!ENTITY x "unsafe">]><root>&x;</root>'); } catch { unsafeXMLRejected = true; }
+  assert(unsafeXMLRejected, "Productivity XML must reject entities");
+  assert(JSON.stringify(parseProductivity(workbookJSON)) === JSON.stringify(workbook), "Workbook JSON backup is not lossless");
+  assert(JSON.stringify(importProductivityHTML(await (await exportWorkbook(workbook, "html")).text())) === JSON.stringify(workbook), "Workbook HTML backup is not lossless");
+  assert(productivityFilename("Budget.xlsx", "json", "spreadsheet") === "Budget.folio.json", "Native backup filename is incorrect");
+  let invalidWorkbook = false;
+  try { validateWorkbook({ ...workbook, sheets: [{ name: "Too wide", rows: [Array(101).fill(null)] }] }); } catch { invalidWorkbook = true; }
+  assert(invalidWorkbook, "Oversized worksheet dimensions must be rejected");
+  const deck = newPresentation();
+  deck.slides.push({ title: "Second slide", body: "Café  & 日本語\ttext", notes: "Private speaker notes" });
+  for (const format of ["pptx", "odp", "fodp"]) {
+    const blob = await exportPresentation(deck, format);
+    const imported = await importPresentation(new File([blob], `Proof.${format}`));
+    assert(imported.slides.length === 2 && imported.slides[1].title === "Second slide", `${format} slide order or title lost`);
+    assert(imported.slides[1].body === deck.slides[1].body && imported.slides[1].notes === "Private speaker notes", `${format} body, whitespace, or notes lost`);
+    if (format !== "fodp") {
+      const parts = unzipSync(new Uint8Array(await blob.arrayBuffer()));
+      for (const [name, data] of Object.entries(parts)) if (/\.(xml|rels)$/.test(name)) {
+        assert(!new DOMParser().parseFromString(strFromU8(data), "application/xml").querySelector("parsererror"), `${format} contains invalid XML: ${name}`);
+      }
+    }
+  }
+  assert(JSON.stringify(importProductivityHTML(await (await exportPresentation(deck, "html")).text())) === JSON.stringify(deck), "Presentation HTML backup is not lossless");
+  let invalidDeck = false;
+  try { validatePresentation({ ...deck, slides: [] }); } catch { invalidDeck = true; }
+  assert(invalidDeck, "Empty presentations must be rejected");
+  let unknownBackupRejected = false;
+  try { parseProductivity('{"version":1,"kind":"unknown"}'); } catch { unknownBackupRejected = true; }
+  assert(unknownBackupRejected, "Unrecognized native backup types must be rejected");
+  const editorRoot = document.createElement("section");
+  const editorErrors = [];
+  const grid = new SpreadsheetEditor(editorRoot, workbook, formulas, () => {}, error => editorErrors.push(error), async () => true);
+  const cell = editorRoot.querySelector('[aria-label="A1"]');
+  cell.value = "="; cell.dispatchEvent(new Event("input"));
+  let invalidCellBlocked = false;
+  try { grid.value(); } catch { invalidCellBlocked = true; }
+  assert(invalidCellBlocked, "An invalid draft cell must block saving/exporting rather than use its previous value");
+  cell.value = "9"; cell.dispatchEvent(new Event("input"));
+  assert(grid.value().sheets[0].rows[0][0] === 9, "Correcting a cell must update the workbook");
+  grid.destroy();
+  const slideEditor = new PresentationEditor(editorRoot, deck, () => {}, error => editorErrors.push(error), async () => true);
+  const slideTitle = editorRoot.querySelector("label input");
+  slideTitle.value = "Edited slide"; slideTitle.dispatchEvent(new Event("input"));
+  assert(slideEditor.value().slides[0].title === "Edited slide", "Slide editor changes are not serialized");
+  slideEditor.destroy();
+  assert(!editorErrors.length && !editorRoot.children.length, "Productivity editor error handling or teardown failed");
+  const pdfExport = await exportDocument(`<h1>PDF export proof</h1><p>Café <b>bold</b></p><ol><li>First</li><li>Second</li></ol>${"<p>A readable paragraph on another page.</p>".repeat(90)}`, "Proof", "pdf");
+  assert(pdfExport.type === "application/pdf" && (await pdfExport.slice(0, 5).text()) === "%PDF-", "PDF export is not a PDF file");
+  const pdfAPI = await import("https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.mjs");
+  pdfAPI.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.mjs";
+  const pdfTask = pdfAPI.getDocument({ data: new Uint8Array(await pdfExport.arrayBuffer()) });
+  try {
+    const pdfDocument = await pdfTask.promise;
+    assert(pdfDocument.numPages > 1, "PDF export must paginate long documents");
+    const firstPage = await pdfDocument.getPage(1);
+    const text = (await firstPage.getTextContent()).items.map(item => item.str).join(" ");
+    assert(text.includes("PDF export proof") && text.includes("Café") && text.includes("First"), "PDF exported text is not readable/searchable");
+  } finally { await pdfTask.destroy(); }
+  const slidePDF = await exportPresentation(newPresentation(), "pdf", "Slide PDF");
+  const slideTask = pdfAPI.getDocument({ data: new Uint8Array(await slidePDF.arrayBuffer()) });
+  try { assert((await slideTask.promise).numPages === 1, "Presentation PDF should have one page per slide"); }
+  finally { await slideTask.destroy(); }
+  let slideOverflowRejected = false;
+  try { await exportPresentation({ ...newPresentation(), slides: [{ title: "W".repeat(160), body: "W".repeat(1600), notes: "" }] }, "pdf"); } catch { slideOverflowRejected = true; }
+  assert(slideOverflowRejected, "Slide PDF overflow must be rejected instead of creating unintended extra pages");
+  assert((await exportWorkbook(workbook, "pdf")).type === "application/pdf", "Workbook PDF export failed");
   const zipBytes = new Uint8Array(await odt.arrayBuffer());
   const packageFiles = unzipSync(zipBytes);
   const header = new DataView(zipBytes.buffer);
@@ -236,5 +370,5 @@ export async function runWorkspaceTests() {
     if (savedSession === null) sessionStorage.removeItem("folio.session.v1");
     else sessionStorage.setItem("folio.session.v1", savedSession);
   }
-  return "Folio ODT round trips and validation, sanitization, image/PDF validation, PDF byte preservation and preview cleanup, revision conflicts, error handling, token refresh, and logout checks passed";
+  return "Folio document/workbook/presentation format round trips, formulas, native backups, editor validation, PDF pagination, ODT limits, sanitization, previews, revision conflicts, auth, and logout passed";
 }

@@ -9,13 +9,15 @@ A collaborative content desktop for invitation-only teams. Folio is an independe
 - Sign up, confirm your email, log in, and log out using Supabase Auth.
 - Create private spaces and invite collaborators by verified email. Owners add invitations under **Members & invites**, then share the app URL themselves. Folio does not send invitation emails. Invitees sign in (or select Refresh if already signed in) to accept their invitations.
 - Organize files in nested folders; search titles and descriptions; switch between grid and list views.
-- Write plain text and Markdown source, or rich-text documents with headings, emphasis, lists, and undo/redo.
-- Import basic OpenDocument Text (`.odt`) files into the document editor, edit them collaboratively, and export any rich-text document as **HTML** or **ODT** using the export-format selector. Import requires confirmation: the original ODT is not retained and advanced features may be lost. Keep your original file. `.ods` spreadsheets, `.odp` presentations, templates, flat XML ODF, encrypted documents, and full-fidelity office editing are not supported.
+- Write plain text, or rich-text documents with headings, emphasis, lists, and undo/redo. Import Word, OpenDocument, RTF, Markdown, and HTML into the document editor.
+- Edit spreadsheets in a dedicated paginated cell grid with multiple sheets, common same-sheet formulas, rectangular clipboard paste, and editable sheet names.
+- Build presentations in a dedicated slide editor with titles, body text, speaker notes, three themes, slide ordering, duplication, and a responsive preview.
+- Convert documents, spreadsheets, and presentations entirely in the browser. Choose an export format for the current editor; review the [compatibility matrix](#format-compatibility) before converting. Imports require confirmation when conversion is lossy; keep original files.
 - Upload PDFs, preview their pages with Previous/Next controls, and download the original file. PDFs appear in Documents, Desktop, folders, and the Content manager; edit their title, description, and publishing status without altering the PDF bytes. Editing existing PDF text/images, annotations, and saving viewer form changes are not supported. If previewing is unavailable on your browser/device, use **Open the original in a new tab** or **Export**. Password-protected or malformed files may require a desktop PDF reader; upload validation checks the PDF signature, not every internal object.
 - Upload PNG/JPEG images; rotate, flip, adjust brightness, and export edited images. Raster editing is limited to 24 megapixels.
 - Create, preview, and edit SVG designs as source. SVGs are rendered only as images, never inserted into the page DOM.
 - Manage Draft, In review, and Published states with descriptions in **Content manager**. These are editorial states, not public access grants or a public website publishing system.
-- Export text, SVG, PNG/JPEG, HTML, and basic ODT documents. HTML/ODT imports and exports provide portable word-processing content; binary Microsoft Word `.doc`/`.docx` files are **not** supported.
+- Export documents to DOCX, ODT, FODT, RTF, Markdown, HTML, TXT, and PDF; workbooks to Excel/OpenDocument/delimited formats; and slides to PowerPoint/OpenDocument and portable outlines. Legacy binary `.doc` export is not provided: choose **RTF (legacy Word)** instead. Folio never disguises HTML/RTF as `.doc`.
 - Rename items and delete them from their editor. Use the details button on folders to rename or delete empty folders. Folder placement is chosen at creation; moving items is not currently supported.
 
 Every member can view, edit, and delete items in their space. Only owners can invite. Removing members, transferring ownership, account deletion, and password recovery currently require Supabase administration; there is no in-app management UI for these operations.
@@ -35,13 +37,76 @@ The header brand returns to Folio's entry URL. Leaving with unsaved edits trigge
 
 Content is stored in the `folio_entries` Postgres table, including images and PDFs as data URLs. Uploads are limited to 5 MB per file; this simple architecture suits small editorial teams, not large asset libraries. Database constraints also cap stored content. No Storage bucket or external document service is needed. PDF previews render locally using Mozilla's Apache-2.0-licensed PDF.js (`pdfjs-dist` 6.5.438), loaded on demand from jsDelivr with its worker/font resources. Internet access to that CDN is needed for previews; documents themselves are never sent there. A page is rendered at a time with a four-megapixel canvas limit. Temporary local Blob URLs and PDF worker resources are released when switching items, closing the editor, or logging out.
 
-**Existing installations:** rerun [supabase-schema.sql](supabase-schema.sql) before uploading PDFs. It updates the allowed item kinds without changing existing records, membership, or revisions.
+**Existing installations:** rerun [supabase-schema.sql](supabase-schema.sql) before creating/importing spreadsheets or presentations (or PDFs on older installs). It adds `spreadsheet` and `presentation` to the allowed kinds without changing existing records, membership, or revisions. Spreadsheet and slide models are versioned JSON stored in the same table and use the same membership, revision checks, folders, and CMS workflow as documents.
+
+## Format compatibility
+
+These are **basic browser conversions**, not a full Microsoft Office/LibreOffice replacement. An extension in the import list means Folio reads that format into its own editor, not that it preserves every original feature. The original upload is not retained except for uploaded PDFs and images. Download Google Docs/Sheets/Slides content as DOCX/XLSX/PPTX before importing; Folio does not connect to Google Drive or Microsoft 365.
+
+| Editor | Imports | Exports |
+| --- | --- | --- |
+| Document | DOCX, DOTX, ODT, OTT, FODT, RTF, MD, MARKDOWN, HTML, HTM | DOCX, ODT, FODT, RTF, MD, HTML, TXT, PDF |
+| Plain text | TXT; existing Markdown source entries remain text | Original text with its filename |
+| Spreadsheet | XLSX, XLS, XLSB, XLSM, XLTX, ODS, OTS, FODS, CSV, TSV, DIF, SYLK/SLK | XLSX, ODS, FODS, XLS, XLSB, CSV, TSV, DIF, SYLK, HTML, PDF, Folio JSON |
+| Presentation | PPTX, PPSX, POTX, ODP, OTP, FODP, Folio `.slides.md` outlines | PPTX, ODP, FODP, PDF, HTML, `.slides.md`, TXT, Folio JSON |
+| Native backups | Folio workbook/presentation `.folio.json` and Folio-generated HTML with embedded editable backup data | JSON and HTML preserve the complete Folio model, not omitted original office features |
+| PDF/image/design | PDF, PNG, JPG/JPEG, SVG | Original PDF; edited PNG/JPEG; SVG source |
+
+Encrypted/password-protected office documents, legacy binary Word DOC/PowerPoint PPT, Apple Pages/Numbers/Keynote, embedded objects/macros, and full-fidelity office round trips are not supported. Files with misleading extensions or malformed data may be rejected by the relevant parser. No macros or imported formulas execute as JavaScript.
+
+### Spreadsheet limits and conversions
+
+- Up to **20 sheets**, **2,000 rows and 100 columns per sheet**, **50,000 total cells**, and **5 MB** of versioned JSON. Oversized files are rejected rather than silently truncated. The grid displays 30 rows at a time; use Previous/Next rows and the horizontal scroller on mobile.
+- Cell values include text, numbers, booleans, blanks, and formulas. Prefix input with `'` for literal text. Imported CSV/TSV cells remain text to avoid silently changing identifiers, leading zeroes, dates, or formula-like strings.
+- Formula evaluation is a bounded subset: arithmetic, same-sheet cell/range references, and `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `COUNTA`, `AND`, `OR`, `NOT`, `ROUND`, `ROUNDUP`, `ROUNDDOWN`, `ABS`, `INT`, `MOD`, `POWER`, `SQRT`, `CEILING`, `FLOOR`, `LEN`, `LEFT`, `RIGHT`, `MID`, `TRIM`, `LOWER`, `UPPER`, `CONCATENATE`, `VALUE`, `ISNUMBER`, and `ISTEXT`. Direct blank references use zero; blank entries in ranges remain blank. Conditional/lazy functions such as `IF`/`IFERROR`, `ISBLANK`, cross-sheet/external references, arrays, unsupported functions, cycles, and excessive complexity show errors, never stale cached values. This is not an Excel-compatible calculation engine; verify important calculations in an office app. Formula results appear in cells and the focused-cell result bar. Unsupported formulas remain editable and can be exported to XLSX/ODS/FODS for calculation in an office app.
+- **XLSX, ODS, FODS, JSON, and Folio HTML** preserve formula expressions. **XLS/XLSB exports are calculated-values-only**, a limitation of the browser writer; the selector labels and confirmation make this explicit. CSV/TSV/DIF/SYLK export only the selected sheet's calculated values. Formula errors become visible error values; check them before exporting. XLSX is preferred over legacy formats.
+- CSV/TSV exports use UTF-8 with a BOM. Potential formula-like literal text is prefixed with `'` to reduce spreadsheet formula-injection risk; that prefix is intentional and may remain visible in other readers. DIF/SYLK have limited Unicode interoperability.
+- Styling, merged cells, rich text, number/date formatting, charts, macros, validations, hyperlinks, external connections, and pivot tables are not retained. Date serial values may appear as numbers because source number formats are not retained. This is a values/formulas editor, not a financial-modeling engine.
+- Workbook PDF exports all sheets in landscape with pagination and supports at most **12 columns per sheet**. Use XLSX for wide sheets. PDF font-coverage limitations below apply.
+
+### Presentation limits and conversions
+
+- Up to **200 slides**, a **300-character title**, **20,000 characters each of body text and notes per slide**, and **5 MB** of JSON. Add, duplicate, reorder, and delete slides; edit notes separately from the visible slide.
+- PPTX/ODP/FODP imports extract basic text and notes in slide order. Text boxes become a title/body outline; diagrams, tables, media, animations, original positioning, fonts, master layouts, and themes are omitted. Export creates a new 16:9 text deck, not the original slide composition.
+- PPTX/ODP/FODP preserve basic slide text and notes. JSON/Folio HTML preserve the exact Folio model, including its selected theme. ODP theme styling is basic and may differ by reader.
+- PDF uses one landscape page per slide and omits notes. To prevent clipping, PDF export rejects titles over 160 characters or body text exceeding 20 estimated lines (approximately 80 characters per line). Split long slides or use PPTX/HTML. PDF font limitations apply.
+- Markdown (`.slides.md`) and TXT are visible-text outlines separated by `---`; they do not retain notes/themes. Import `.slides.md` to reopen an outline as a presentation; ordinary `.md` opens as a document. HTML is a standalone scrollable/printable deck and includes notes in collapsible sections plus an editable Folio backup. **Do not share an HTML/JSON/PPTX/ODP/FODP file if its speaker notes are confidential**; use PDF or text outlines without notes instead.
+
+### Browser libraries and safety limits
+
+All conversion runs locally. Only pinned libraries/fonts are downloaded; file content is never sent to those CDNs or a conversion service. Browser imports require an internet connection to load the relevant library on first use; Folio is not an offline application.
+
+| Library | Pinned version | Purpose / license |
+| --- | --- | --- |
+| fflate | 0.8.2 | ZIP packages / MIT |
+| Mammoth | 1.11.0 | DOCX/DOTX import / BSD-2-Clause |
+| rtf.js | 3.0.9 | RTF import / MIT, bundled js-codepage Apache-2.0 |
+| marked | 15.0.12 | Markdown import / MIT |
+| Turndown | 7.2.0 | Markdown export / MIT |
+| SheetJS CE | 0.20.3 | Workbook formats / Apache-2.0 |
+| hot-formula-parser | 4.0.0 | Bounded formula subset / MIT |
+| PptxGenJS | 4.0.1 | PPTX generation / MIT, bundled JSZip MIT/GPL dual license |
+| pdfmake | 0.2.20 | PDF generation / MIT, bundled Roboto Apache-2.0 |
+| PDF.js | 6.5.438 | Uploaded/exported PDF reading / Apache-2.0 |
+
+Scripts come from jsDelivr, except SheetJS from `cdn.sheetjs.com`; fonts/worker resources are fetched as needed. Script loading has an explicit timeout/retry path. Office archive preflight limits declared expansion to 40 MB, 8 MB per part, and 2,048 parts; parsed XML is bounded and rejects entities/document types. ODT uses the tighter limits below. These bounds are intended for small team files, not arbitrary-sized or hostile archive processing. DOCX imports are sanitized before entering the editor; remote images and advanced features are not retained. JSON/HTML backups are shape-validated. Clipboard grid paste accepts a rectangular TSV-style block; quoted multiline CSV should be uploaded as a file instead.
 
 ### ODT conversion
 
-ODT imports become regular Folio documents stored as sanitized HTML, so existing document permissions, folders, CMS statuses, conflict checks, and exports apply without a database migration. Headings (levels 1–3), paragraphs, bold/italic/underline/strikethrough, line breaks, explicit spaces, and basic ordered/unordered nested lists are supported. ODF named and automatic text styles are resolved with limited inheritance. Tables are flattened, images/drawings become placeholders, and links become plain text. Fonts, colors, page geometry, headers/footers, embedded objects, comments, tracked changes, numbering restarts, and other advanced layout/features are not preserved. Export creates a new ODF 1.2 text package, not a byte-preserving copy of the input.
+ODT/OTT/FODT imports become regular Folio documents stored as sanitized HTML. Headings (levels 1–3), paragraphs, bold/italic/underline/strikethrough, line breaks, explicit spaces, and basic ordered/unordered nested lists are supported. ODF named and automatic text styles are resolved with limited inheritance. Tables are flattened, images/drawings become placeholders, and links become plain text. Fonts, colors, page geometry, headers/footers, embedded objects, comments, tracked changes, numbering restarts, and other advanced layout/features are not preserved. Export creates a new ODF 1.2 text package or flat XML document, not a byte-preserving copy of the input.
 
 ZIP processing uses MIT-licensed `fflate` 0.8.2, loaded on demand from jsDelivr. Import/export happens locally; documents are never sent to the CDN. Imports are limited to 5 MB compressed, 256 archive entries, 20 MB declared expanded size, and 2 MB per required XML part and converted text. Only the MIME marker and required document/style/manifest XML parts are extracted. Entity declarations, malformed archives/XML, and encrypted files are rejected with explicit errors. ODT export also limits generated content XML to 2 MB. Unrecognized or unsupported content can still be omitted; review the converted document before publishing it.
+
+### Word, PDF, and RTF exports
+
+Open a rich-text document, choose its **Export format**, and select **Export**. Exports include the current unsaved editor content; exporting does not save to the workspace or change its revision. Existing uploaded PDFs still export their original bytes rather than running through document conversion.
+
+- **DOCX (Word)** creates an actual OOXML ZIP package with document, style, relationship, and numbering parts. It preserves basic headings, paragraphs, bold/italic/underline/strikethrough, line breaks, tabs, Unicode text, and nested numbered/bulleted lists (up to nine levels).
+- **PDF** creates a searchable, paginated A4 document with basic formatting and lists, using MIT-licensed `pdfmake` 0.2.20 and its bundled Roboto fonts, loaded on demand from jsDelivr. Text and document data stay in the browser. The embedded fonts support many Latin/Greek/Cyrillic characters but not every script or symbol: CJK, emoji, or complex scripts may render incorrectly or as missing glyphs. This is not a full-fidelity print-layout or arbitrary-font renderer.
+- **RTF (legacy Word)** creates a genuine `.rtf` file readable by Word and many older office editors. It includes Unicode escapes, basic emphasis, paragraph headings, and indented list text. List numbers/bullets are literal text rather than editable office numbering definitions.
+- **ODF Text (.odt)** remains the basic OpenDocument Text package described above, not an `.odf` formula file.
+
+Conversion is limited to the content and formatting supported by Folio's editor; tables, images, comments, tracked changes, original page layout, and advanced office features are not supported. DOCX/PDF/RTF conversion accepts up to 2 MB of rich text with bounded nesting/complexity. CDN failures are surfaced explicitly; no alternative format is silently downloaded. No conversion backend or npm installation is required; the allowed-kind schema update is required for spreadsheet/presentation storage.
 
 The workspace checks for changes every 12 seconds while visible and supports manual refresh. Open editors are never silently replaced. Saves and deletes compare the revision originally opened with the server revision; a database trigger increments revisions atomically. If someone else saves first, the later save is rejected. Export your edits, then **Load latest** and reconcile them manually. This is shared, conflict-safe editing, **not** simultaneous character-by-character co-authoring, CRDT merging, presence, or edit history.
 
@@ -59,6 +124,6 @@ Use the repository's **Preview apps portfolio** VS Code task, or:
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open `http://127.0.0.1:8000/folio/`. Run the repository's Python tests with `./run_tests.sh`. The staging regression checks deployed assets and UI element references. In a local browser console, run `import("./tests/workspace.test.js").then(m => m.runWorkspaceTests())` to exercise ODT round trips, ZIP/XML rejection and packaging, sanitization, image/PDF validation, PDF byte preservation and preview cleanup, conflict responses, errors, token refresh, and logout using a deterministic fetch stub. It does not contact Supabase; ODT checks load the pinned ZIP library from the CDN. These tests do not exercise PostgreSQL/RLS; perform the two-account check above before production. Tests are excluded from the deployed site.
+Open `http://127.0.0.1:8000/folio/`. Run the repository's Python tests with `./run_tests.sh`. The staging regression checks deployed assets and UI element references. In a local browser console, run `import("./tests/workspace.test.js").then(m => m.runWorkspaceTests())` to exercise document/workbook/presentation round trips, ZIP/XML validity, formulas and cycle/unsupported errors, native backups, invalid draft-cell blocking, editor teardown, PDF text/pagination, ODT archive limits, sanitization, image/PDF validation, original PDF bytes/preview cleanup, and conflict/auth/logout handling using a deterministic fetch stub. It does not contact Supabase; format checks load the pinned browser libraries from their CDNs. These tests do not exercise PostgreSQL/RLS; perform the two-account check above before production. The repository retains seven tests total with no Node tests. Tests are excluded from the deployed site.
 
-No build, npm installation, Node tests, or application server is required. GitHub Pages serves the frontend. Supabase supplies Auth and Postgres; PDF.js and fflate are loaded from their pinned CDN versions when needed. See [deployment guidance](../DEPLOYMENT.md).
+No build, npm installation, Node tests, or application server is required. GitHub Pages serves the frontend. Supabase supplies Auth and Postgres; conversion libraries load on demand. See [deployment guidance](../DEPLOYMENT.md).

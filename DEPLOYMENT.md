@@ -18,9 +18,13 @@ After the builds, [stage_pages.py](scripts/stage_pages.py) stages the site in an
 
 Before going live, verify two invited users can save the same document, stale saves are rejected, and an uninvited account cannot read the space. Published is an internal editorial status, not public website access. See the app guide for file limits and supported formats.
 
-Existing Folio installations must rerun the additive schema before PDF uploads to permit the `pdf` item kind. PDF previews load pinned PDF.js assets from jsDelivr and process files locally; no document is uploaded to an external viewer. Account for that CDN in any custom Content Security Policy.
+Existing Folio installations must rerun the additive schema before creating/importing spreadsheets or presentations to permit the `spreadsheet` and `presentation` item kinds (and `pdf` on older installs). The same revision trigger, membership RLS, and content-size cap apply to their versioned JSON content. Existing records are preserved. PDF previews load pinned PDF.js assets from jsDelivr and process files locally; no document is uploaded to an external viewer.
 
 Basic ODT import/export uses pinned `fflate` assets from the same CDN and converts locally to/from regular Folio documents; no additional schema migration is required. Conversion is intentionally lossy, requires import confirmation, and does not retain the original ODT. See the app guide for supported formatting and archive limits.
+
+Browser-only productivity conversion includes DOCX/RTF/Markdown/HTML/OpenDocument text, Excel/OpenDocument/delimited workbooks, and PowerPoint/OpenDocument presentations. Conversion is basic and lossy outside Folio's supported models; the app asks for confirmation, labels values-only exports, and provides JSON/HTML backups. No uploaded content is sent to a conversion service. Legacy binary DOC is intentionally not offered; RTF is explicitly labeled as the Word-compatible alternative.
+
+Any custom CSP/network allowlist must permit scripts from `https://cdn.jsdelivr.net` and `https://cdn.sheetjs.com`, PDF.js worker/module/font resources, PDF Blob URLs, and the app's Supabase endpoint. The app lazily loads pinned Mammoth, rtf.js, marked, Turndown, SheetJS CE, hot-formula-parser, PptxGenJS, fflate, pdfmake/bundled fonts, and PDF.js. See the [version/license and compatibility tables](folio/README.md#format-compatibility) for the exact versions, format list, limits, and privacy caveats for speaker notes. The new local modules are included automatically by Pages staging; no Node dependency installation or server changes are needed.
 
 ## Vercel projects
 

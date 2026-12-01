@@ -1,4 +1,5 @@
 import { MAX_BYTES, sanitizeHTML } from "./client.js";
+import { zipLibrary } from "./archive.js";
 
 export const ODT_MIME = "application/vnd.oasis.opendocument.text";
 export const ODT_WARNING = "Folio converts basic text, headings, emphasis, and lists. Page layout, tables, images, links, comments, tracked changes, and other advanced features may be lost or simplified. The original ODT is not retained. Keep a backup before continuing.";
@@ -10,15 +11,6 @@ const NS = {
   manifest: "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0",
 };
 const XML_LIMIT = 2 * 1024 * 1024;
-let library;
-async function zipLibrary() {
-  if (!library) library = import("https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js").catch(error => {
-    library = null;
-    throw new Error(`Could not load ODT support. Check your connection and try again. ${error.message}`);
-  });
-  return library;
-}
-
 function parseXML(source, label) {
   if (/<!DOCTYPE|<!ENTITY/i.test(source)) throw new Error(`${label}: XML entities and document types are not supported.`);
   const xml = new DOMParser().parseFromString(source, "application/xml");
@@ -121,7 +113,7 @@ export function odtToHTML(contentXML, stylesXML = "") {
   return html || "<p></p>";
 }
 
-export async function importODT(file) {
+export async function importODT(file, template = false) {
   if (file.size > MAX_BYTES) throw new Error("ODT uploads must be smaller than 5 MB.");
   const { unzipSync, strFromU8 } = await zipLibrary();
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -139,7 +131,7 @@ export async function importODT(file) {
     throw new Error(`Could not open this ODT archive: ${error.message}`);
   }
   for (const data of Object.values(files)) if (data.length > XML_LIMIT) throw new Error("ODT XML exceeds the 2 MB limit.");
-  if (!files.mimetype || strFromU8(files.mimetype) !== ODT_MIME || !files["content.xml"] || !files["META-INF/manifest.xml"]) {
+  if (!files.mimetype || strFromU8(files.mimetype) !== (template ? `${ODT_MIME}-template` : ODT_MIME) || !files["content.xml"] || !files["META-INF/manifest.xml"]) {
     throw new Error("This file is not a supported ODT package.");
   }
   const manifest = parseXML(strFromU8(files["META-INF/manifest.xml"]), "manifest.xml");

@@ -32,14 +32,16 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v6
 
-      - name: Install test dependencies and run suite
+      - name: Install build and test dependencies
         run: |
-          python3 -m pip install --disable-pip-version-check 'pytest>=8.0.0' 'Flask>=3.0.0'
-          ./run_tests.sh
+          python3 -m pip install --disable-pip-version-check 'pytest>=8.0.0' 'Flask>=3.0.0' \
+            -r market-insights/requirements-build.txt -r pulse/requirements-build.txt
+
+      - name: Run test suite
+        run: ./run_tests.sh
 
       - name: Build Market Insights and Fund Map data
         run: |
-          python3 -m pip install --disable-pip-version-check -r market-insights/requirements-build.txt
           python3 market-insights/build_data.py
           python3 fund-map/build_assets.py
           python3 fund-map/build_holdings.py
@@ -48,9 +50,7 @@ jobs:
         run: python3 signal/build_data.py
 
       - name: Build Pulse post previews
-        run: |
-          python3 -m pip install --disable-pip-version-check -r pulse/requirements-build.txt
-          python3 pulse/build_share_pages.py
+        run: python3 pulse/build_share_pages.py
 
       - name: Build Experiences previews
         run: python3 experiences/build_share_pages.py
@@ -62,6 +62,7 @@ jobs:
         uses: actions/upload-pages-artifact@v5
         with:
           path: ${{ runner.temp }}/pages-site
+          retention-days: 1
 
   deploy:
     environment:

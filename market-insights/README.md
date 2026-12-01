@@ -12,7 +12,7 @@ The app and its security share pages have moved to `/apps/market-insights/`. Exi
 
 Select the header brand to reload the app's entry page and return to the rankings, clearing any selected security from the URL.
 
-A screener for S&P 500 stocks and a curated selection of mutual funds and ETFs across broad-market, sector, international, fixed-income, and specialty exposures, with automatically refreshed Yahoo quotes and generated fundamentals and price-history snapshots. Filter the table by:
+A screener for S&P 500 stocks and a curated selection of index mutual funds and ETFs, with automatically refreshed Yahoo quotes and generated fundamentals and price-history snapshots. Filter the table by:
 
 - Market capitalization, including shorthand amounts such as `1B`
 - P/E ratio, with a profitable-only option
@@ -78,7 +78,7 @@ python3 build_share_pages.py
 
 `build_data.py` combines:
 
-- **Stocks** (ticker, name, GICS sector, CIK) from [datasets/s-and-p-500-companies](https://github.com/datasets/s-and-p-500-companies). Multi-class issuers appear once per listed security. A curated selection of U.S. index, sector, international, bond, income, commodity, thematic, and leveraged ETFs is also fetched from Yahoo Finance.
+- **Stocks** (ticker, name, GICS sector, CIK) from [datasets/s-and-p-500-companies](https://github.com/datasets/s-and-p-500-companies). Multi-class issuers appear once per listed security. A curated list of S&P 500, total U.S. market, international stock, and U.S. bond index funds is also fetched from Yahoo Finance.
 - **Market cap** from the Nasdaq stock screener, rescaled to the latest close.
 - **Prices** from Yahoo Finance. Stock returns use daily closes and exclude dividends; fund returns use adjusted closes to account for reinvested distributions. Both use the last close on or before each range's start date.
 - **Net income** from SEC EDGAR XBRL (`NetIncomeLoss`, with fallbacks). TTM sums the last four quarters, and fiscal Q4 is derived as annual minus nine-month YTD. If quarterly data is incomplete, the latest fiscal year is used. Growth against a negative base is measured relative to its absolute value.

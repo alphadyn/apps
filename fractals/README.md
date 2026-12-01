@@ -52,11 +52,11 @@ No build tools or installation are required.
 
 ## Navigation Controls
 
-- **Zoom In / Zoom Out** buttons adjust scale around the center.
+- **Zoom In / Zoom Out** buttons adjust scale around the center, up to 1,000,000x.
 - **Mouse wheel** zooms in and out around the cursor position.
+- **Double-click** centers the clicked point and zooms in.
 - **Click and drag** on the canvas to pan.
 - **Reset View** returns to default zoom and center.
-- **Hide Controls / Show Controls** toggles a near full-screen canvas mode and remembers your preference.
 - On touch devices:
 	- **One finger drag** pans.
 	- **Pinch gesture** zooms in and out.

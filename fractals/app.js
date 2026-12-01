@@ -69,10 +69,9 @@ const randomBtn = document.getElementById("random-btn");
 const zoomInBtn = document.getElementById("zoom-in-btn");
 const zoomOutBtn = document.getElementById("zoom-out-btn");
 const resetViewBtn = document.getElementById("reset-view-btn");
-const toggleControlsBtn = document.getElementById("toggle-controls-btn");
+const fullscreenBtn = document.getElementById("fullscreen-btn");
+const canvasWrap = document.querySelector(".canvas-wrap");
 const descEl = document.getElementById("pattern-description");
-const statusEl = document.getElementById("status");
-const appShellEl = document.getElementById("app-shell");
 const canvas = document.getElementById("fractal-canvas");
 const ctx = canvas.getContext("2d");
 
@@ -83,7 +82,7 @@ const view = {
 };
 
 const ZOOM_MIN = 0.25;
-const ZOOM_MAX = 1000;
+const ZOOM_MAX = 1000000;
 const MAX_CANVAS_PIXELS = 2400000;
 let isPanning = false;
 let panStartX = 0;
@@ -92,10 +91,7 @@ let isPinching = false;
 let lastPinchDistance = 0;
 let lastPinchMidX = 0;
 let lastPinchMidY = 0;
-let controlsHidden = false;
 let renderScheduled = false;
-
-const CONTROLS_STORAGE_KEY = "fractal-atlas-controls-hidden";
 
 function getDevicePixelRatio() {
   const width = Math.max(1, canvas.clientWidth);
@@ -112,10 +108,6 @@ function updateCanvasResolution() {
 
   canvas.width = Math.floor(width * pixelRatio);
   canvas.height = Math.floor(height * pixelRatio);
-}
-
-function setStatus(text) {
-  statusEl.textContent = text;
 }
 
 function resetView() {
@@ -144,6 +136,13 @@ function zoomAtPoint(factor, anchorX, anchorY) {
   view.panY = anchorY - canvas.clientHeight / 2 - (before.y - canvas.clientHeight / 2) * view.zoom;
 }
 
+function centerAndZoomAtPoint(factor, pointX, pointY) {
+  const before = screenToFractalSpace(pointX, pointY);
+  view.zoom = clampZoom(view.zoom * factor);
+  view.panX = -(before.x - canvas.clientWidth / 2) * view.zoom;
+  view.panY = -(before.y - canvas.clientHeight / 2) * view.zoom;
+}
+
 function withViewTransform(drawFn) {
   const pixelRatio = getDevicePixelRatio();
   const w = canvas.clientWidth;
@@ -156,25 +155,6 @@ function withViewTransform(drawFn) {
   ctx.translate(-w / 2, -h / 2);
   drawFn();
   ctx.restore();
-}
-
-function updateControlsToggleLabel() {
-  toggleControlsBtn.textContent = controlsHidden ? "Show Controls" : "Hide Controls";
-}
-
-function setControlsHidden(nextHidden, shouldPersist = true) {
-  controlsHidden = nextHidden;
-  appShellEl.classList.toggle("controls-hidden", controlsHidden);
-  updateControlsToggleLabel();
-
-  if (shouldPersist) {
-    localStorage.setItem(CONTROLS_STORAGE_KEY, controlsHidden ? "1" : "0");
-  }
-
-  requestAnimationFrame(() => {
-    updateCanvasResolution();
-    renderActiveFractal();
-  });
 }
 
 function getTouchDistance(touchA, touchB) {
@@ -221,7 +201,7 @@ function clearCanvas() {
   const pixelRatio = getDevicePixelRatio();
   ctx.save();
   ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-  ctx.fillStyle = "#090b14";
+  ctx.fillStyle = "#090e1a";
   ctx.fillRect(0, 0, canvas.clientWidth, canvas.clientHeight);
   ctx.restore();
 }
@@ -283,7 +263,7 @@ function drawMandelbrot(detail) {
   const scale = Math.max(3.0 / w, 2.4 / h);
   const centerX = -0.65;
   const centerY = 0;
-  const palette = buildColorPalette(maxIter, (iteration) => (iteration / maxIter) * 320, 0.75, 0.95);
+  const palette = buildColorPalette(maxIter, (iteration) => 185 + (iteration / maxIter) * 95, 0.86, 1);
   const image = ctx.createImageData(bufferW, bufferH);
   const data = image.data;
 
@@ -739,10 +719,6 @@ function renderActiveFractal() {
     return;
   }
   renderScheduled = true;
-  const fractal = getActiveFractal();
-  const detail = Number(detailEl.value);
-  setStatus(`Rendering ${fractal.name} (detail ${detail}, zoom ${view.zoom.toFixed(2)}x)...`);
-
   requestAnimationFrame(() => {
     renderScheduled = false;
     const currentFractal = getActiveFractal();
@@ -754,7 +730,6 @@ function renderActiveFractal() {
       draw(currentDetail);
     }
 
-    setStatus(`Rendered ${currentFractal.name} | detail ${currentDetail} | zoom ${view.zoom.toFixed(2)}x | pan (${Math.round(view.panX)}, ${Math.round(view.panY)})`);
   });
 }
 
@@ -790,8 +765,41 @@ resetViewBtn.addEventListener("click", () => {
   renderActiveFractal();
 });
 
-toggleControlsBtn.addEventListener("click", () => {
-  setControlsHidden(!controlsHidden);
+function updateFullscreenState() {
+  const isFullscreen = Boolean(document.fullscreenElement) || canvasWrap.classList.contains("fullscreen-fallback");
+  fullscreenBtn.textContent = isFullscreen ? "×" : "⛶";
+  fullscreenBtn.setAttribute("aria-label", isFullscreen ? "Exit fullscreen" : "Enter fullscreen");
+  fullscreenBtn.title = isFullscreen ? "Exit fullscreen" : "Enter fullscreen";
+
+  requestAnimationFrame(() => {
+    updateCanvasResolution();
+    renderActiveFractal();
+  });
+}
+
+async function toggleFullscreen() {
+  try {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen();
+    } else if (canvasWrap.requestFullscreen) {
+      await canvasWrap.requestFullscreen();
+    } else {
+      canvasWrap.classList.toggle("fullscreen-fallback");
+      updateFullscreenState();
+    }
+  } catch (error) {
+    canvasWrap.classList.toggle("fullscreen-fallback");
+    updateFullscreenState();
+  }
+}
+
+fullscreenBtn.addEventListener("click", toggleFullscreen);
+document.addEventListener("fullscreenchange", updateFullscreenState);
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && canvasWrap.classList.contains("fullscreen-fallback")) {
+    canvasWrap.classList.remove("fullscreen-fallback");
+    updateFullscreenState();
+  }
 });
 
 randomBtn.addEventListener("click", () => {
@@ -812,6 +820,14 @@ canvas.addEventListener("wheel", (event) => {
   zoomAtPoint(factor, x, y);
   renderActiveFractal();
 }, { passive: false });
+
+canvas.addEventListener("dblclick", (event) => {
+  const rect = canvas.getBoundingClientRect();
+  const x = event.clientX - rect.left;
+  const y = event.clientY - rect.top;
+  centerAndZoomAtPoint(2, x, y);
+  renderActiveFractal();
+});
 
 canvas.addEventListener("mousedown", (event) => {
   if (event.button !== 0) {
@@ -939,6 +955,5 @@ window.addEventListener("resize", () => {
 
 buildUI();
 resetView();
-setControlsHidden(localStorage.getItem(CONTROLS_STORAGE_KEY) === "1", false);
 updateCanvasResolution();
 renderActiveFractal();

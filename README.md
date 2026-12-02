@@ -39,7 +39,7 @@ a local scroll container for wide content.
 
 The landing page and the apps that already had user accounts (Folio, People,
 Pulse, Experiences and Weight Tracker) share one unobtrusive Alphadyn account
-control on the repository-root Vercel site. Account-free apps do not load or use
+control on GitHub Pages. Account-free apps do not load or use
 SSO, show an account control, or access the shared profile.
 Use a case-insensitive alphanumeric username
 (at least three characters), with no email address or verification. Shared
@@ -48,9 +48,9 @@ and additional data. Existing authentication forms call the same service.
 Weight Tracker still requires a local journal password for encryption.
 
 See [shared account setup and migration](auth/README.md) before deployment.
-Existing identities are not automatically merged. GitHub Pages/static previews
-cannot host the secure cookie-backed endpoint; use the configured Vercel origin
-for sign-in and signed-in app navigation.
+Existing identities are not automatically merged. GitHub Pages uses the
+repository-root Vercel account API; both deployments must be updated for sign-in
+to work. Other static previews cannot use this connection.
 
 ## Top apps
 

@@ -1,4 +1,4 @@
-import { AuthError, bodyOf, configuration, profileFor, readSession, supabase, usernameIdentity } from './auth.js';
+import { AuthError, bodyOf, checkRequestOrigin, configuration, prepareRequest, profileFor, readSession, supabase, usernameIdentity } from './auth.js';
 
 const userId = value => {
   if (typeof value !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) {
@@ -14,18 +14,15 @@ function passwordOf(value) {
 }
 export default async function handler(request, response) {
   response.setHeader('Cache-Control', 'no-store');
-  response.setHeader('Vary', 'Cookie');
   response.setHeader('X-Content-Type-Options', 'nosniff');
   try {
+    if (prepareRequest(request, response)) return;
     const config = configuration();
     if (!['GET', 'POST'].includes(request.method)) {
       response.setHeader('Allow', 'GET, POST');
       throw new AuthError(405, 'Method not allowed.');
     }
-    if (request.method === 'POST' && (request.headers.origin !== config.origin ||
-      !request.headers['content-type']?.startsWith('application/json'))) {
-      throw new AuthError(403, 'Account requests must come from this site.');
-    }
+    checkRequestOrigin(request, config);
     const restored = await readSession(config, request, response);
     if (!restored) throw new AuthError(401, 'Sign in as an SSO administrator.');
     const profile = await profileFor(config, restored.session.user);

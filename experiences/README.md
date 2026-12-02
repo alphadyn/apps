@@ -35,7 +35,7 @@ Select the Experiences logo in the header to reload the app's entry page. The ap
 ## Run it
 This app loads Leaflet, CARTO basemap tiles and the EXIF library from CDNs.
 For authenticated use, follow the [shared account setup](../auth/README.md) and
-open `/experiences/` on the repository-root Vercel origin. The existing landing
+open `/apps/experiences/` on GitHub Pages. The existing landing
 session is accepted automatically; signup/login use the same shared usernames.
 Name/photo edits synchronize across apps; status and URL remain app-specific.
 A static-only visual preview can be served from the repository root:

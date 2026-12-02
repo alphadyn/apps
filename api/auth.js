@@ -1,6 +1,8 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 
 const COOKIE = '__Host-alphadyn_session';
+const PAGES_ORIGIN = 'https://alphadyn.github.io';
+const PAGES_SESSION = 'x-alphadyn-session';
 const SESSION_MS = 8 * 60 * 60 * 1000;
 const MAX_BODY = 1024 * 1024;
 export class AuthError extends Error {
@@ -38,6 +40,34 @@ function open(value, secret) {
 }
 function setCookie(response, value) {
   response.setHeader('Set-Cookie', `${COOKIE}=${value}; Path=/; HttpOnly; Secure; SameSite=Strict${value ? '' : '; Max-Age=0'}`);
+}
+export function prepareRequest(request, response) {
+  response.setHeader('Vary', 'Origin, Cookie');
+  if (request.headers.origin === PAGES_ORIGIN) {
+    response.setHeader('Access-Control-Allow-Origin', PAGES_ORIGIN);
+    response.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    response.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Alphadyn-Session');
+    response.setHeader('Access-Control-Expose-Headers', 'X-Alphadyn-Session');
+  }
+  if (request.method === 'OPTIONS') {
+    if (request.headers.origin !== PAGES_ORIGIN) throw new AuthError(403, 'Account requests must come from this site.');
+    response.status(204).end();
+    return true;
+  }
+  return false;
+}
+function isPagesRequest(request) {
+  return request.headers.origin === PAGES_ORIGIN && PAGES_SESSION in request.headers;
+}
+function setSessionCredential(request, response, value) {
+  if (isPagesRequest(request)) response.setHeader('X-Alphadyn-Session', value);
+  else setCookie(response, value);
+}
+export function checkRequestOrigin(request, config) {
+  if (request.method === 'POST' && (
+    (request.headers.origin !== config.origin && !isPagesRequest(request)) ||
+    !request.headers['content-type']?.startsWith('application/json')
+  )) throw new AuthError(403, 'Account requests must come from this site.');
 }
 export async function supabase(config, path, { method = 'GET', body, token, admin = false } = {}) {
   const key = admin ? config.serviceKey : config.publicKey;
@@ -82,15 +112,16 @@ export async function profileFor(config, user) {
 }
 export async function readSession(config, request, response) {
   const cookie = (request.headers.cookie || '').split(';').map(part => part.trim()).find(part => part.startsWith(`${COOKIE}=`));
-  if (!cookie) return null;
-  const stored = open(cookie.slice(COOKIE.length + 1), config.cookieKey);
+  const credential = isPagesRequest(request) ? request.headers[PAGES_SESSION] : cookie?.slice(COOKIE.length + 1);
+  if (!credential || (isPagesRequest(request) && credential === '-')) return null;
+  const stored = open(credential, config.cookieKey);
   if (!stored.refresh || !Number.isFinite(stored.deadline) || stored.deadline <= Date.now()) {
     throw new AuthError(401, 'Your session has expired. Please sign in again.');
   }
   const session = await supabase(config, '/auth/v1/token?grant_type=refresh_token', {
     method: 'POST', body: { refresh_token: stored.refresh },
   });
-  setCookie(response, seal({ refresh: session.refresh_token, deadline: stored.deadline }, config.cookieKey));
+  setSessionCredential(request, response, seal({ refresh: session.refresh_token, deadline: stored.deadline }, config.cookieKey));
   return { session, deadline: stored.deadline };
 }
 function result(session, profile, deadline) {
@@ -103,18 +134,15 @@ function result(session, profile, deadline) {
 }
 export default async function handler(request, response) {
   response.setHeader('Cache-Control', 'no-store');
-  response.setHeader('Vary', 'Cookie');
   response.setHeader('X-Content-Type-Options', 'nosniff');
   try {
+    if (prepareRequest(request, response)) return;
     const config = configuration();
     if (!['GET', 'POST'].includes(request.method)) {
       response.setHeader('Allow', 'GET, POST');
       throw new AuthError(405, 'Method not allowed.');
     }
-    if (request.method === 'POST' && (request.headers.origin !== config.origin ||
-      !request.headers['content-type']?.startsWith('application/json'))) {
-      throw new AuthError(403, 'Account requests must come from this site.');
-    }
+    checkRequestOrigin(request, config);
     const body = request.method === 'POST' ? bodyOf(request) : {};
     const action = request.method === 'GET' ? 'session' : body.action;
     if (['login', 'signup'].includes(action)) {
@@ -140,7 +168,7 @@ export default async function handler(request, response) {
       });
       const profile = await profileFor(config, session.user);
       const deadline = Date.now() + SESSION_MS;
-      setCookie(response, seal({ refresh: session.refresh_token, deadline }, config.cookieKey));
+      setSessionCredential(request, response, seal({ refresh: session.refresh_token, deadline }, config.cookieKey));
       response.status(200).json(result(session, profile, deadline));
       return;
     }
@@ -153,7 +181,7 @@ export default async function handler(request, response) {
     const { session, deadline } = restored;
     if (action === 'logout') {
       await supabase(config, '/auth/v1/logout?scope=local', { method: 'POST', token: session.access_token });
-      setCookie(response, '');
+      setSessionCredential(request, response, '');
       response.status(200).json(null);
       return;
     }
@@ -177,7 +205,7 @@ export default async function handler(request, response) {
     }
     response.status(200).json(result(session, await profileFor(config, session.user), deadline));
   } catch (error) {
-    if (error.status === 401) setCookie(response, '');
+    if (error.status === 401) setSessionCredential(request, response, '');
     if (!error.status) console.error('Shared auth request failed:', error.name);
     response.status(error.status || 502).json({ error: error.status ? error.message : 'The account service is temporarily unavailable.' });
   }

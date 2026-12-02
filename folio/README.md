@@ -30,7 +30,7 @@ Every member can view, edit, and delete items in their space. Only owners can in
 3. Apply [../auth/schema.sql](../auth/schema.sql), then [../auth/folio.sql](../auth/folio.sql). The latter replaces email-based authorization RPCs with shared-account membership and username invitations. Reapply it after rerunning the base Folio schema.
 4. Configure the repository-root Vercel account endpoint as documented in the shared guide. SMTP and user email verification are not needed.
 5. [supabase-config.js](supabase-config.js) reads the shared public configuration. **Never use a service-role key in the browser.**
-6. On the shared Vercel origin, open `/folio/`. Create two shared accounts. Create a space as the first, invite the second username, and sign in as the second in a separate browser profile. Confirm both can edit the same document, while an uninvited third account cannot access it.
+6. On GitHub Pages, open `/apps/folio/`. Create two shared accounts. Create a space as the first, invite the second username, and sign in as the second in a separate browser profile. Confirm both can edit the same document, while an uninvited third account cannot access it.
 
 The header brand returns to Folio's entry URL. Leaving with unsaved edits triggers a browser confirmation.
 

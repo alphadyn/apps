@@ -18,8 +18,7 @@ and short-lived shared access token. Every authorization rule (who can post, vot
 moderate, etc.) is enforced by Postgres Row Level Security policies defined
 in [`supabase-schema.sql`](supabase-schema.sql). UI controls complement those
 database policies; hiding a button alone does not enforce authorization.
-Use the repository-root Vercel origin for authenticated use; GitHub Pages is a
-static mirror, not a second shared-session origin.
+GitHub Pages uses the repository-root Vercel account API for authenticated use.
 
 Select the Pulse brand in the header to return to the app entry page and feed. Opening it from a post or profile clears that selected view.
 
@@ -70,7 +69,7 @@ Select the Pulse brand in the header to return to the app entry page and feed. O
   To move attachments on existing posts/comments into that bucket, run `SUPABASE_SERVICE_KEY=<service-role key> python3 migrate_attachments_to_storage.py` (dry run), then add `--apply`. Never commit the service-role key.
 3. Apply the [shared account migrations and Vercel setup](../auth/README.md) **after** the app schemas. Disable direct public signup; the shared Admin API creates activated username-only accounts without requiring user email.
 4. [supabase-config.js](supabase-config.js) reads the central public configuration in [../auth/client.js](../auth/client.js). Never put server secrets in browser code.
-5. Deploy at `/pulse/` on the same Vercel origin as the landing page. Existing Pulse aliases need explicit administrator migration before shared login works; they are not silently merged.
+5. Deploy at `/apps/pulse/` on the same GitHub Pages origin as the landing page. Existing Pulse aliases need explicit administrator migration before shared login works; they are not silently merged.
 6. A plain static server can preview markup but cannot provide shared sign-in. Use the configured root Vercel runtime for account flows.
 
 ### Link previews for shared posts

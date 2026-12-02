@@ -1,13 +1,16 @@
 (() => {
   'use strict';
   const base = new URL('./', document.currentScript.src);
+  const pages = location.origin === 'https://alphadyn.github.io' && base.pathname === '/apps/auth/';
+  const api = pages ? new URL('https://ai-orcin-eta-15.vercel.app/api/') : new URL('../api/', base);
+  const sessionKey = 'alphadyn-account-session';
   let session = null;
   let checkedAt = 0;
   let invalidated = false;
   let pending = null;
   const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('alphadyn-account') : null;
   const listeners = new Set();
-  const app = location.pathname.split('/')[1];
+  const app = location.pathname.slice(new URL('../', base).pathname.length).split('/')[0];
   const participating = ['folio', 'people', 'pulse', 'experiences', 'weight-tracker'].includes(app);
   const notify = () => listeners.forEach(listener => listener(session));
   function invalidate() {
@@ -49,14 +52,27 @@
     checkedAt = Date.now();
     if (changed) notify();
   }
-  async function request(body) {
-    if (invalidated) throw new Error('Your account changed. Reload this app before continuing.');
-    const response = await fetch(new URL('../api/auth', base), {
-      method: body ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store',
-      headers: body ? { 'Content-Type': 'application/json' } : {},
+  async function fetchAccount(endpoint, body) {
+    const headers = body ? { 'Content-Type': 'application/json' } : {};
+    if (pages) headers['X-Alphadyn-Session'] = localStorage.getItem(sessionKey) || '-';
+    const response = await fetch(new URL(endpoint, api), {
+      method: body ? 'POST' : 'GET', credentials: pages ? 'omit' : 'same-origin', cache: 'no-store',
+      headers,
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
-    if (response.status === 404) throw new Error('Shared sign-in requires the configured Vercel site, not a static preview.');
+    if (pages) {
+      const credential = response.headers.get('X-Alphadyn-Session');
+      if (credential) localStorage.setItem(sessionKey, credential);
+      else if (credential === '' || response.status === 401) localStorage.removeItem(sessionKey);
+    }
+    return response;
+  }
+  async function request(body) {
+    if (invalidated) throw new Error('Your account changed. Reload this app before continuing.');
+    const response = await fetchAccount('auth', body);
+    if (response.status === 404 && !response.headers.get('Content-Type')?.includes('application/json')) {
+      throw new Error('The shared sign-in API is unavailable. Check the site deployment.');
+    }
     const data = await response.json();
     if (invalidated) throw new Error('Your account changed. Reload this app before continuing.');
     if (!response.ok) {
@@ -93,11 +109,7 @@
     logout: () => change({ action: 'logout' }),
     updateProfile: profile => change({ action: 'profile', ...profile }),
     admin: async body => locked(async () => {
-      const response = await fetch(new URL('../api/auth-admin', base), {
-        method: body ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store',
-        headers: body ? { 'Content-Type': 'application/json' } : {},
-        ...(body ? { body: JSON.stringify(body) } : {}),
-      });
+      const response = await fetchAccount('auth-admin', body);
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || `Administration failed (${response.status}).`);
       return data;

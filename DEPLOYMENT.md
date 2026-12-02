@@ -4,18 +4,18 @@ This repository uses GitHub Pages for the portfolio site and a repository-root V
 
 ## Shared sign-on deployment
 
-The repository-root **Vercel site is the authenticated landing page and app
-origin**. GitHub Pages remains a static mirror and share-preview source, not a
-second sign-in origin. The landing page and existing account-based apps (Folio,
+**GitHub Pages is the landing page and app origin.** The repository-root Vercel
+project hosts the account API used by Pages. The landing page and existing account-based apps (Folio,
 People, Pulse, Experiences and Weight Tracker) use the shared account client,
-cookie-backed `/api/auth`, one Supabase project, and the same profile. Account-free
+`/api/auth`, one Supabase project, and the same profile. Account-free
 apps retain their original anonymous behavior and do not load the SSO client.
 
 Follow [auth/README.md](auth/README.md) for the required additive SQL migrations,
 server environment variables, disabling direct public signup, and the
 administrator-controlled migration of legacy accounts (including People's
 separate project). No database migration or Vercel configuration is applied
-automatically by deploying static files. Never expose the service-role key.
+automatically by deploying static files. Deploy the Vercel API before publishing
+the updated Pages client. Never expose the service-role key.
 
 ## GitHub Pages
 
@@ -33,7 +33,7 @@ Shared portfolio logos and social artwork are served from [assets/brand/](assets
 
 ## Folio collaborative workspace
 
-[Folio](folio/README.md) is available at `/folio/` on the shared Vercel origin.
+[Folio](folio/README.md) is available at `/apps/folio/` on GitHub Pages.
 Apply its additive [Supabase schema](folio/supabase-schema.sql), then the
 [shared account schema](auth/schema.sql) and [username invitation migration](auth/folio.sql).
 No SMTP, user email, additional Node build, or separate Vercel project is needed.

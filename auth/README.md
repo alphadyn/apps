@@ -3,7 +3,8 @@
 The landing page and the existing account-based apps (Folio, People, Pulse,
 Experiences and Weight Tracker) load the same account client and a small account
 button. Signing in or creating an account in these surfaces signs that browser
-into the other participating apps **on the same Vercel origin**. Apps remain usable
+into the other participating apps on the same origin. GitHub Pages uses the
+repository-root Vercel account API. Apps remain usable
 without an account wherever their existing permissions allow it. SSO does not
 grant Folio membership, administrator roles, or access to another user's data.
 Account-free apps, including Market Map, Fund Map, Photo Gallery, Nexus and
@@ -70,16 +71,17 @@ private. Do not put sensitive information in them.
    | `SSO_COOKIE_KEY` | 32 random bytes as 64 hex characters; generate with `openssl rand -hex 32` |
 
    Never commit these server values. Rotating the cookie key ends browser
-   sessions. Use separate secrets/project settings for previews. All apps must
-   use this same web origin, not independent app subdomains. The Supabase server
+   sessions. Use separate secrets/project settings for previews. Participating
+   apps must use the same web origin to share a session. The Supabase server
    variables are also used by existing root API routes; retain their tables
    and permissions when consolidating databases.
-6. Deploy the root site and `/api/auth` together. Link users to that site.
-   GitHub Pages remains a static mirror/share-preview source, **not an SSO
-   origin**; its cookies cannot be shared with Vercel. A plain Python static
-   server cannot run the account endpoint either and reports sign-in unavailable.
-   For working local authentication use Vercel's runtime with the environment
-   above and a trusted HTTPS local origin. Never disable Secure/HttpOnly cookies.
+6. Deploy the updated `/api/auth` and `/api/auth-admin` to the repository-root
+   Vercel project before publishing the Pages client. GitHub Pages at
+   `https://alphadyn.github.io/apps/` uses `https://ai-orcin-eta-15.vercel.app`
+   for these APIs. Other static previews are not allowed to use them. A plain
+   Python static server cannot run the account endpoint; for local authentication
+   use Vercel's runtime with the environment above and a trusted HTTPS local
+   origin. Never disable Secure/HttpOnly cookies for the Vercel site.
 7. Verify the acceptance checklist below before directing existing users to the
    new origin. Deployment does not apply database migrations automatically.
 
@@ -258,20 +260,29 @@ generation without any network requests. Node-based tests are not retained.
 [../api/auth.js](../api/auth.js) sets an encrypted, host-only `__Host-` cookie
 with Secure, HttpOnly, SameSite=Strict and Path=/. It is a browser-session cookie
 with an additional fixed eight-hour server deadline. It contains only the
-refresh token and deadline, never a password. Refresh tokens and service keys
-are not returned to JavaScript or stored in browser storage. The client keeps
+refresh token and deadline, never a password. On GitHub Pages, the API instead
+returns an encrypted bearer session credential stored in localStorage. It is
+shared across tabs and persists until sign-out or its fixed eight-hour deadline;
+it is not protected by HttpOnly and any script on the `alphadyn.github.io`
+origin can access it. A stolen credential can be used to impersonate the user
+until expiry or revocation; encryption does not prevent replay. Audit all content
+hosted on that origin and avoid untrusted scripts. The service key is never
+returned to the browser. The client keeps
 short-lived access tokens and the shared profile in memory. Web Locks serialize
 refresh operations across same-origin tabs where supported; other browsers use
 Supabase's refresh-token reuse interval. Leave the default reuse interval enabled.
 
-POST requests require the configured Origin and JSON content type; there is no
-cross-origin credential sharing. Login/signup are limited to 15 attempts per
+POST requests require the configured Vercel Origin or the explicitly allowed
+GitHub Pages origin and JSON content type. Pages requests use a session header,
+not cross-site cookies; CORS allows only `https://alphadyn.github.io`. The
+origin is shared by all pages under that hostname, not just `/apps/`.
+Login/signup are limited to 15 attempts per
 15 minutes per IP and per normalized username using an atomic private database
 counter (only hashed keys are stored). Apply platform/WAF abuse controls as well.
 The host must supply trustworthy client IP forwarding headers (Vercel does).
 Responses are not cacheable. Failures are explicit.
 
-Sign-out revokes the browser's Supabase refresh session and expires the cookie.
+Sign-out revokes the browser's Supabase refresh session and clears the credential.
 Other tabs reload on identity changes; returning from the browser back/forward
 cache also reloads. Other devices are not signed out. Already-issued Supabase
 access JWTs can remain valid until their configured expiry; this is not immediate
@@ -321,7 +332,7 @@ call `await AppAuth.login(username, password)` (or `signup`) and then restore th
 account. Profile updates use `AppAuth.updateProfile({ display_name, photo_url })`.
 Fetch `await AppAuth.session()` before database requests rather than persisting a
 token or retaining it indefinitely. Pass its current `access_token` as the bearer
-token. The same-origin cookie restores identity when switching apps; no password
+token. The shared session restores identity when switching apps; no password
 prompt is needed while the shared session remains valid. Preserve separate local
 encryption/room passwords and application authorization.
 

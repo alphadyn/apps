@@ -52,9 +52,7 @@ private. Do not put sensitive information in them.
    legacy profiles must be resolved by the administrator before migration.
    The account trigger handles metadata supplied at insertion or persisted later
    by Supabase Auth without resetting an existing profile. After applying the
-   schema, [the transactional regression check](tests/check-account-trigger.sql)
-   verifies both paths and rolls back all its test rows.
-   Then apply [admin.sql](admin.sql) for administration and app-access enforcement.
+   schema, apply [admin.sql](admin.sql) for administration and app-access enforcement.
    Reapply it after any app schema/RPC changes, including rerunning `folio.sql`.
 4. Configure Supabase Auth's Email/password provider, but **disable public
    signup** ("Allow new users to sign up"). Account creation goes exclusively
@@ -203,6 +201,13 @@ memberships. An administrator link appears on the shared profile page only for
 enabled SSO administrators. Existing app roles do not grant SSO administration.
 The API rechecks administrator status in the database on every request.
 
+The desktop screen pairs a searchable account directory with a detail editor.
+On mobile, selecting an account opens the editor with a **Back to users**
+control. Create-account, membership, password-reset, deletion and activity
+sections expand only when needed. Unsaved account edits prompt before switching
+users, refreshing or leaving the page. Mutations temporarily lock the dashboard
+to prevent overlapping requests or changing the target account mid-operation.
+
 After applying [admin.sql](admin.sql), run the one-time reviewed
 [bootstrap-admin.sql](bootstrap-admin.sql) in the SQL editor. For this rollout,
 it renames the existing `koadmin` account to `admin` and promotes that same
@@ -237,9 +242,9 @@ separately. Never expose the service role key or grant browser roles access to
 `app_admin_manage` or the private RPC implementation schema.
 
 Run [tests/check-admin.sql](tests/check-admin.sql) to check database authorization
-and app blocking in a rollback-only transaction. `auth/test_auth.py` also covers
-the administrator API, ordinary-user rejection, trusted actor IDs, disabled
-sessions, request validation and cross-origin rejection.
+and app blocking, including immediate/delayed account enrollment, in a single
+rollback-only suite. [test_auth.py](test_auth.py) checks reviewed legacy enrollment
+generation without any network requests. Node-based tests are not retained.
 
 ## Session and API contract
 
@@ -318,12 +323,11 @@ app-specific data keyed to `auth.uid()` and enforce access through RLS.
 
 ## Validation
 
-`./run_tests.sh auth/test_auth.py scripts/test_stage_pages.py pulse/test_namespace.py experiences/test_build_share_pages.py`
-requires Python test dependencies and Node 22+ (or `NODE_BINARY`). Auth tests use
-mocked Supabase responses and never contact production. They cover username
-boundaries/long names, cookies, CSRF, rate limits, profile/photo validation,
-expiry, browser request deduplication, logout, participating app entry points,
-and exclusion of account-free apps.
+`./run_tests.sh` requires only the existing Python test dependencies. The
+repository has at most ten test suites, including separately run browser and
+rollback-only SQL suites; no Node test runtime or CDN-dependent test is required.
+Python tests never contact production. They cover reviewed enrollment and
+staging checks, including exclusion of account-free apps from shared sign-in.
 
 Before rollout, use a staging database and HTTPS deployment:
 

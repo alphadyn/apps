@@ -6,7 +6,7 @@ from scripts.stage_pages import stage
 
 def test_staging_excludes_runtime_files_and_keeps_app_assets(tmp_path):
     source, output = tmp_path / "source", tmp_path / "public"
-    expected = {"index.html", "assets/responsive.css", "assets/brand/alphadyn-signika-mark.svg", "assets/brand/social-preview.png", "folio/index.html", "folio/app.js", "folio/styles.css", "folio/supabase-schema.sql"}
+    expected = {"index.html", "assets/responsive.css", "assets/brand/alphadyn-signika-mark.svg", "assets/brand/social-preview.png", "folio/index.html", "folio/app.js", "folio/styles.css", "auth/admin.html", "auth/admin.css", "auth/admin.js", "auth/README.md", "DEPLOYMENT.md"}
     excluded = {
         ".env", ".env.production", ".git/config", ".vscode/tasks.json",
         "nexus/cms_database.db", "nexus/cms_database.db-wal", "nexus/cms_database.db-shm",
@@ -14,6 +14,7 @@ def test_staging_excludes_runtime_files_and_keeps_app_assets(tmp_path):
         "folio/tests/workspace.test.js", "api/events.js", "scripts/stage_pages.py",
         "test_app.py", "run_tests.sh", "node_modules/dependency/index.js",
         ".pytest_cache/state", "app/__pycache__/module.pyc", "private.key",
+        "auth/admin.sql", "auth/bootstrap-admin.sql", "folio/supabase-schema.sql",
     }
     for relative in expected | excluded:
         path = source / relative
@@ -64,3 +65,19 @@ def test_staging_excludes_runtime_files_and_keeps_app_assets(tmp_path):
     assert "font-size: 16px" in responsive
     assert ":not([data-scaled-control])" in responsive
     assert "button.dataset.scaledControl" in (root / "market-map/app.js").read_text()
+
+    admin = (root / "auth/admin.html").read_text()
+    admin_ids = re.findall(r'\bid="([^"]+)"', admin)
+    assert len(admin_ids) == len(set(admin_ids)), "Administration has duplicate HTML IDs"
+    admin_js = (root / "auth/admin.js").read_text()
+    assert set(re.findall(r"\$\('#([^']+)'\)", admin_js)) <= set(admin_ids)
+    for asset in re.findall(r'(?:src|href)="([^"]+\.(?:js|css))"', admin):
+        assert (root / "auth" / asset).is_file()
+    account_apps = {"experiences", "folio", "people", "pulse", "weight-tracker"}
+    for entry in root.glob("*/index.html"):
+        if entry.parent.name == "auth":
+            continue
+        content = entry.read_text()
+        integrated = entry.parent.name in account_apps
+        assert ('src="../auth/client.js"' in content) == integrated, entry
+        assert ('src="../auth/widget.js"' in content) == integrated, entry

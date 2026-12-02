@@ -2,8 +2,6 @@ import os
 import copy
 from pathlib import Path
 import runpy
-import shutil
-import subprocess
 from unittest.mock import patch
 
 
@@ -76,14 +74,3 @@ def check_migration():
 
 def test_reviewed_enrollment():
     check_migration()
-
-
-def test_shared_authentication():
-    root = Path(__file__).resolve().parents[1]
-    node = os.environ.get("NODE_BINARY") or shutil.which("node")
-    assert node, "Shared authentication tests require Node.js 22+ (or NODE_BINARY)."
-    result = subprocess.run(
-        [node, str(root / "auth/tests/check-auth.mjs")],
-        cwd=root, capture_output=True, text=True,
-    )
-    assert result.returncode == 0, result.stdout + result.stderr

@@ -25,7 +25,7 @@ GitHub repository settings should use **Settings → Pages → Build and deploym
 
 The preview-page generation steps use public app configuration and do not need deployment secrets. Pulse and Experiences share previews read public data using the public Supabase configuration in their app directories.
 
-After the builds, [stage_pages.py](scripts/stage_pages.py) stages the site in an empty directory outside the source tree. Generated data, histories, and share pages are included. Hidden files (including `.env`), Git metadata, editor settings, caches, dependencies, tests, Python/shell source, serverless API source, private key files, and SQLite databases and sidecars are excluded. Symlinks are not published. Staging is regression-tested and refuses to overwrite an existing artifact. This does not remove files from Git history or previous deployments.
+After the builds, [stage_pages.py](scripts/stage_pages.py) stages the site in an empty directory outside the source tree. Generated data, histories, and share pages are included. Hidden files (including `.env`), Git metadata, editor settings, caches, dependencies, tests, SQL migrations, Python/shell source, serverless API source, private key files, and SQLite databases and sidecars are excluded. Documentation stays available for in-app help links; database scripts remain in GitHub for administrators. Symlinks are not published. Staging is regression-tested and refuses to overwrite an existing artifact. This does not remove files from Git history or previous deployments.
 
 The workflow retains its uploaded Pages artifacts for one day; GitHub expires older artifacts automatically. This retention applies to build artifacts, not deployment records or the currently published site.
 
@@ -54,7 +54,13 @@ Any custom CSP/network allowlist must permit scripts from `https://cdn.jsdelivr.
 
 Vercel projects can remain separate when an app needs its own frontend or runtime configuration. The repository-root project also provides API proxy routes for the GitHub Pages apps.
 
-The root [.vercelignore](.vercelignore) excludes local databases and sidecars, environment files, private keys, tests, caches, and Python/shell utilities from Vercel uploads. Unlike the Pages artifact, Vercel retains the root `api/` JavaScript routes and package manifest. Python apps remain local utilities or use their own documented hosting; this root deployment does not run them.
+The root [.vercelignore](.vercelignore) excludes local databases and sidecars, environment files, private keys, tests, SQL migrations, caches, unused lockfiles, and Python/shell utilities from Vercel uploads. Unlike the Pages artifact, Vercel retains the root `api/` JavaScript routes and ES-module package manifest. Python apps remain local utilities or use their own documented hosting; this root deployment does not run them.
+
+When cleaning Vercel history, verify the replacement deployment on the production
+alias first. Resolve the project's current production target immediately before
+deleting anything, keep it, and remove only older terminal deployments from this
+project. Do not delete building/queued deployments or active alias targets.
+Deleting history removes those rollback URLs, not database records or users.
 
 | App | Vercel Root Directory | Configuration |
 | --- | --- | --- |
@@ -79,7 +85,7 @@ Before changing deployment settings, run the repository tests:
 ./run_tests.sh
 ```
 
-Each top-level project directory is limited to two tests, with related checks grouped together. The wrapper counts Python tests and browser suites against the repository-wide maximum of 10 before running the Python suite. Browser suites run separately as described by their app; they are not executed by the deployment workflow. The GitHub Pages workflow runs the wrapper before building data snapshots or uploading the deployment artifact. A failed test run or data build blocks deployment, leaving the previous deployment live.
+Each top-level project directory is limited to two test suites. The wrapper counts Python tests, local browser suites and rollback-only SQL suites against the repository-wide maximum of 10 before running the six Python tests. Three browser suites and one SQL suite run separately as described by their app; they are not executed by the deployment workflow. Tests use no Node runtime or CDN downloads. The GitHub Pages workflow runs the wrapper before building data snapshots or uploading the deployment artifact. A failed test run or data build blocks deployment, leaving the previous deployment live.
 
 GitHub Actions validates the workflow when it runs. The static portfolio can be previewed locally from the repository root with:
 

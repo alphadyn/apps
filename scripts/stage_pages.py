@@ -9,7 +9,7 @@ EXCLUDED_DIRS = {
     ".git", ".github", ".vscode", ".venv", "venv", "node_modules",
     "__pycache__", ".pytest_cache", "tests", "api",
 }
-EXCLUDED_SUFFIXES = {".py", ".pyc", ".sh", ".db", ".sqlite", ".sqlite3", ".pem", ".key"}
+EXCLUDED_SUFFIXES = {".py", ".pyc", ".sh", ".sql", ".db", ".sqlite", ".sqlite3", ".pem", ".key"}
 EXCLUDED_FILES = {"package.json", "package-lock.json", "pytest.ini", "requirements-dev.txt"}
 
 

@@ -1,6 +1,32 @@
 -- Apply app schemas and auth/admin.sql first. Every test row/change rolls back.
 begin;
 do $$
+declare delayed_id uuid:=gen_random_uuid(); legacy_id uuid:=gen_random_uuid();
+  trigger_username text:='Trigger'||replace(delayed_id::text,'-','');
+begin
+  insert into auth.users(id,raw_app_meta_data,raw_user_meta_data)
+    values(delayed_id,'{}',jsonb_build_object('username',trigger_username));
+  if exists(select 1 from public.app_accounts where id=delayed_id) then
+    raise exception 'An unmarked identity must not be enrolled';
+  end if;
+  update auth.users set raw_app_meta_data='{"universal_account":true}' where id=delayed_id;
+  if not exists(select 1 from public.app_accounts a where a.id=delayed_id and a.username=trigger_username) then
+    raise exception 'Delayed metadata must enroll the account';
+  end if;
+  update public.app_accounts set display_name='Retained profile' where id=delayed_id;
+  update auth.users set raw_app_meta_data=raw_app_meta_data||'{"provider":"email"}' where id=delayed_id;
+  if not exists(select 1 from public.app_accounts where id=delayed_id and display_name='Retained profile') then
+    raise exception 'Metadata updates must preserve profiles';
+  end if;
+  insert into auth.users(id,raw_app_meta_data,raw_user_meta_data)
+    values(legacy_id,'{}','{"username":"UnenrolledLegacy"}');
+  update auth.users set raw_app_meta_data='{"provider":"email"}' where id=legacy_id;
+  if exists(select 1 from public.app_accounts where id=legacy_id) then
+    raise exception 'Legacy metadata must not silently enroll an account';
+  end if;
+end;
+$$;
+do $$
 declare admin_id uuid:=gen_random_uuid(); user_id uuid:=gen_random_uuid(); denied boolean:=false;
 begin
   insert into auth.users(id,raw_app_meta_data,raw_user_meta_data)

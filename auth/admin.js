@@ -2,52 +2,107 @@
   'use strict';
   const $ = selector => document.querySelector(selector);
   const apps = { folio: 'Folio', people: 'People', pulse: 'Pulse', experiences: 'Experiences', 'weight-tracker': 'Weight Tracker' };
+  const editForm = $('#edit');
   let users = [];
   let spaces = [];
   let selected = null;
-  function text(tag, value) {
+  let dirty = false;
+  let busy = false;
+
+  function text(tag, value, className) {
     const node = document.createElement(tag);
     node.textContent = value;
+    if (className) node.className = className;
     return node;
   }
+  function status(message, error = false) {
+    $('#status').textContent = message;
+    $('#status').dataset.error = String(error);
+  }
+  function setDirty(value) {
+    dirty = value;
+    $('#save-state').textContent = value ? 'Unsaved changes' : 'No unsaved changes';
+  }
+  function canDiscard() {
+    return !dirty || window.confirm('Discard unsaved account changes?');
+  }
   async function action(operation) {
-    const buttons = [...document.querySelectorAll('button')];
-    buttons.forEach(button => { button.disabled = true; });
-    $('#status').textContent = '';
-    try { await operation(); } catch (error) {
-      $('#status').textContent = error.message;
-    } finally { buttons.forEach(button => { if (button.isConnected) button.disabled = false; }); }
+    if (busy) return;
+    busy = true;
+    $('#dashboard').inert = true;
+    $('#dashboard').setAttribute('aria-busy', 'true');
+    status('Working...');
+    let focus;
+    try { focus = await operation(); } catch (error) {
+      status(error.message, true);
+    } finally {
+      busy = false;
+      $('#dashboard').inert = false;
+      $('#dashboard').removeAttribute('aria-busy');
+      focus?.focus();
+    }
   }
   function renderUsers() {
-    const query = $('#search').value.toLowerCase();
-    $('#users').replaceChildren();
-    users.filter(user => `${user.username} ${user.display_name}`.toLowerCase().includes(query)).forEach(user => {
-      const button = text('button', `${user.username} - ${user.display_name || 'No display name'}${user.is_admin ? ' (SSO admin)' : ''}${user.disabled ? ' (disabled)' : ''}`);
+    const query = $('#search').value.trim().toLowerCase();
+    const matches = users.filter(user => `${user.username} ${user.display_name}`.toLowerCase().includes(query));
+    $('#user-count').textContent = users.length;
+    $('#search-result').textContent = query ? `${matches.length} of ${users.length} accounts` : `${users.length} shared accounts`;
+    $('#users').replaceChildren(...matches.map(user => {
+      const button = document.createElement('button');
       button.type = 'button';
-      button.onclick = () => edit(user);
-      $('#users').append(button);
-    });
+      button.className = 'user-row';
+      button.setAttribute('aria-current', String(user.id === selected));
+      button.append(text('strong', user.username), text('span', user.display_name || 'No display name', 'user-meta'));
+      if (user.is_admin || user.disabled) {
+        const badges = document.createElement('span');
+        badges.className = 'user-badges';
+        if (user.is_admin) badges.append(text('span', 'SSO admin', 'badge'));
+        if (user.disabled) badges.append(text('span', 'Disabled', 'badge'));
+        button.append(badges);
+      }
+      button.onclick = () => {
+        if (!canDiscard()) return;
+        edit(user);
+        renderUsers();
+        $('#editing').focus();
+      };
+      return button;
+    }));
+    if (!matches.length) $('#users').append(text('p', 'No accounts match your search.', 'muted small'));
+  }
+  function closeEditor() {
+    selected = null;
+    setDirty(false);
+    $('#editor').hidden = true;
+    $('#empty-editor').hidden = false;
+    delete $('#dashboard').dataset.editing;
+    renderUsers();
   }
   function edit(user) {
+    const changed = selected !== user.id;
     selected = user.id;
+    setDirty(false);
     $('#editor').hidden = false;
-    $('#editing').textContent = `Editing ${user.username}`;
-    for (const name of ['username', 'display_name', 'pulse_role', 'experiences_role']) $('#edit').elements[name].value = user[name] || 'user';
-    for (const name of ['is_admin', 'disabled']) $('#edit').elements[name].checked = user[name];
-    $('#permissions').replaceChildren();
-    for (const [app, title] of Object.entries(apps)) {
+    $('#empty-editor').hidden = true;
+    $('#dashboard').dataset.editing = 'true';
+    $('#editing').textContent = user.username;
+    for (const name of ['username', 'display_name', 'pulse_role', 'experiences_role']) {
+      editForm.elements[name].value = user[name] ?? (name.endsWith('_role') ? 'user' : '');
+    }
+    for (const name of ['is_admin', 'disabled']) editForm.elements[name].checked = user[name];
+    $('#permissions').replaceChildren(...Object.entries(apps).map(([app, title]) => {
       const label = document.createElement('label');
+      label.className = 'check';
       const checkbox = document.createElement('input');
       checkbox.type = 'checkbox';
       checkbox.name = app;
       checkbox.checked = user.permissions[app] !== false;
-      label.append(checkbox, document.createTextNode(` Allow ${title}`));
-      $('#permissions').append(label);
-    }
+      label.append(checkbox, document.createTextNode(`Allow ${title}`));
+      return label;
+    }));
     $('#memberships').replaceChildren(...user.folio_memberships.map(m => text('li', `${m.name}: ${m.role}`)));
-    if (!user.folio_memberships.length) $('#memberships').append(text('li', 'No workspace memberships.'));
-    const workspace = $('#membership').elements.space_id;
-    workspace.replaceChildren(...spaces.map(space => {
+    if (!user.folio_memberships.length) $('#memberships').append(text('li', 'No workspace memberships.', 'muted small'));
+    $('#membership').elements.space_id.replaceChildren(...spaces.map(space => {
       const option = text('option', space.name);
       option.value = space.id;
       return option;
@@ -55,67 +110,103 @@
     $('#membership').hidden = !spaces.length;
     $('#password').reset();
     $('#delete').reset();
+    if (changed) $('#editor').querySelectorAll('details').forEach(section => { section.open = false; });
+  }
+  function renderAudit(rows) {
+    const labels = { created: 'Created account', update: 'Updated account', delete: 'Deleted account', password_requested: 'Requested password reset', bootstrap: 'Initialized administrator' };
+    const name = id => users.find(user => user.id === id)?.username || (id ? 'Deleted account' : 'System');
+    $('#audit').replaceChildren(...rows.map(row => {
+      const item = document.createElement('li');
+      const date = new Date(row.created_at);
+      const time = text('time', date.toLocaleString());
+      time.dateTime = date.toISOString();
+      const description = text('span', `${labels[row.action] || row.action} - ${name(row.target_id)} by ${name(row.actor_id)}`);
+      description.title = `Actor: ${row.actor_id || 'bootstrap'}; account: ${row.target_id || 'none'}`;
+      item.append(time, description);
+      return item;
+    }));
+    if (!rows.length) $('#audit').append(text('li', 'No administrator activity yet.', 'muted'));
   }
   async function load() {
     const data = await AppAuth.admin();
     users = data.users;
     spaces = data.spaces;
-    renderUsers();
-    $('#audit').replaceChildren(...data.audit.map(row => text('li', `${new Date(row.created_at).toLocaleString()} - ${row.action} - actor ${row.actor_id || 'bootstrap'} - user ${row.target_id || ''}`)));
     if (selected) {
       const user = users.find(user => user.id === selected);
       if (user) edit(user);
-      else { selected = null; $('#editor').hidden = true; }
+      else closeEditor();
     }
+    renderUsers();
+    renderAudit(data.audit);
+  }
+  async function save(changes, message) {
+    await AppAuth.admin({ action: 'update', id: selected, changes });
+    setDirty(false);
+    await load();
+    status(message);
   }
   $('#search').oninput = renderUsers;
-  $('#refresh').onclick = () => action(load);
+  editForm.oninput = () => setDirty(true);
+  $('#back').onclick = () => {
+    if (!canDiscard()) return;
+    closeEditor();
+    $('#search').focus();
+  };
+  $('#refresh').onclick = () => {
+    if (canDiscard()) action(async () => { await load(); status('Accounts refreshed.'); });
+  };
+  window.addEventListener('beforeunload', event => {
+    if (dirty) { event.preventDefault(); event.returnValue = ''; }
+  });
   $('#create').onsubmit = event => {
     event.preventDefault();
+    if (!canDiscard()) return;
     action(async () => {
       const data = new FormData(event.target);
-      await AppAuth.admin({ action: 'create', username: data.get('username'), password: data.get('password') });
+      const created = await AppAuth.admin({ action: 'create', username: data.get('username'), password: data.get('password') });
+      closeEditor();
+      selected = created.id;
+      setDirty(false);
       event.target.reset();
+      $('#create-panel').open = false;
       await load();
-      $('#status').textContent = 'Account created. Select it to edit privileges.';
+      status('Account created. You can now edit its privileges.');
+      return $('#editing');
     });
   };
-  $('#edit').onsubmit = event => {
+  editForm.onsubmit = event => {
     event.preventDefault();
-    action(async () => {
-      const form = event.target.elements;
-      const changes = Object.fromEntries(['username', 'display_name', 'pulse_role', 'experiences_role'].map(name => [name, form[name].value]));
-      changes.is_admin = form.is_admin.checked;
-      changes.disabled = form.disabled.checked;
-      changes.permissions = Object.fromEntries(Object.keys(apps).map(app => [app, form[app].checked]));
-      await AppAuth.admin({ action: 'update', id: selected, changes });
-      await load();
-      $('#status').textContent = 'Account and permissions saved.';
-    });
+    const form = editForm.elements;
+    const changes = Object.fromEntries(['username', 'display_name', 'pulse_role', 'experiences_role'].map(name => [name, form[name].value]));
+    changes.is_admin = form.is_admin.checked;
+    changes.disabled = form.disabled.checked;
+    changes.permissions = Object.fromEntries(Object.keys(apps).map(app => [app, form[app].checked]));
+    action(() => save(changes, 'Account and permissions saved.'));
   };
   $('#membership').onsubmit = event => {
     event.preventDefault();
-    action(async () => {
-      await AppAuth.admin({ action: 'update', id: selected, changes: { folio_membership: Object.fromEntries(new FormData(event.target)) } });
-      await load();
-      $('#status').textContent = 'Membership saved.';
-    });
+    if (!canDiscard()) return;
+    const membership = Object.fromEntries(new FormData(event.target));
+    action(() => save({ folio_membership: membership }, 'Membership saved.'));
   };
   $('#password').onsubmit = event => {
     event.preventDefault();
+    if (!canDiscard()) return;
     action(async () => {
       await AppAuth.admin({ action: 'password', id: selected, password: new FormData(event.target).get('password') });
       event.target.reset();
       await load();
-      $('#status').textContent = 'Account password reset. Existing journal encryption passwords are unchanged.';
+      status('Account password reset. Existing journal encryption passwords are unchanged.');
     });
   };
   $('#delete').onsubmit = event => {
     event.preventDefault();
     action(async () => {
       await AppAuth.admin({ action: 'delete', id: selected, confirm: new FormData(event.target).get('confirm') });
+      closeEditor();
       await load();
-      $('#status').textContent = 'Account permanently deleted.';
+      status('Account permanently deleted.');
+      return $('#search');
     });
   };
   action(async () => {
@@ -123,6 +214,6 @@
     if (!session?.profile.is_admin) throw new Error('Sign in with an enabled SSO administrator account to continue.');
     await load();
     $('#dashboard').hidden = false;
-    $('#status').textContent = 'Administrator access verified.';
+    status('Administrator access verified.');
   });
 })();

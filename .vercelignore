@@ -13,6 +13,7 @@ venv
 **/*.spec.*
 **/*.py
 **/*.pyc
+**/*.sql
 **/*.sh
 **/*.db
 **/*.db-wal
@@ -27,3 +28,4 @@ venv
 **/*.key
 **/requirements*.txt
 pytest.ini
+package-lock.json

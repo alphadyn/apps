@@ -13,61 +13,100 @@
 </head>
 <body>
   <main>
-    <nav><a href="index.html">Your account</a> <a href="../">Alphadyn Apps</a></nav>
-    <h1>Account administration</h1>
+    <header class="page-header">
+      <nav aria-label="Account navigation"><a href="index.html">Your account</a><a href="../">Alphadyn Apps</a></nav>
+      <h1>Account administration</h1>
+      <p class="muted">Manage shared accounts, app access and privileges.</p>
+    </header>
     <p id="status" role="status" aria-live="polite">Checking administrator access...</p>
     <div id="dashboard" hidden>
-      <section>
-        <h2>Create account</h2>
-        <form id="create">
-          <label>Username<input name="username" autocomplete="off" pattern="[A-Za-z0-9]{3,}" minlength="3" required></label>
-          <label>Initial password<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="1024" required></label>
-          <p><small>New accounts start with no administrator privileges and access to all participating apps.</small></p>
-          <button>Create account</button>
-        </form>
-      </section>
-      <section>
-        <h2>Users</h2>
-        <label>Find a user<input id="search" type="search" autocomplete="off"></label>
-        <button id="refresh" type="button">Refresh users</button>
-        <div id="users"></div>
-      </section>
-      <section id="editor" hidden>
-        <h2 id="editing"></h2>
-        <form id="edit">
-          <label>Username<input name="username" pattern="[A-Za-z0-9]{3,}" minlength="3" autocomplete="off" required></label>
-          <label>Display name<input name="display_name" maxlength="80"></label>
-          <label><input name="is_admin" type="checkbox"> SSO administrator</label>
-          <label><input name="disabled" type="checkbox"> Disable account</label>
-          <fieldset><legend>App access</legend><div id="permissions"></div></fieldset>
-          <fieldset><legend>App privileges</legend>
-            <label>Pulse role<select name="pulse_role"><option value="user">User</option><option value="admin">Administrator</option></select></label>
-            <label>Experiences role<select name="experiences_role"><option value="user">User</option><option value="admin">Administrator</option></select></label>
-            <p><small>App access never grants workspace membership or access to another person's private data. People and Weight Tracker retain ownership-based permissions.</small></p>
-          </fieldset>
-          <button>Save user and permissions</button>
-        </form>
-        <h3>Folio memberships</h3>
-        <ul id="memberships"></ul>
-        <form id="membership">
-          <label>Workspace<select name="space_id" required></select></label>
-          <label>Membership<select name="role"><option value="editor">Editor</option><option value="none">Remove membership</option></select></label>
-          <button>Update membership</button>
-        </form>
-        <h3>Reset account password</h3>
-        <p>This does not change or recover the encryption password for an existing Weight Tracker journal.</p>
-        <form id="password">
-          <label>New password<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="1024" required></label>
-          <button>Reset password</button>
-        </form>
-        <h3>Delete account permanently</h3>
-        <p>Deletes the account and its cascading app data, including its encrypted journal. This cannot be undone. Owned Folio workspaces must be transferred or deleted first to protect collaborators.</p>
-        <form id="delete">
-          <label>Type DELETE to confirm<input name="confirm" autocomplete="off" pattern="DELETE" required></label>
-          <button class="danger">Delete account permanently</button>
-        </form>
-      </section>
-      <section><h2>Recent administrator activity</h2><ul id="audit"></ul></section>
+      <div class="workspace">
+        <aside id="directory" class="panel" aria-labelledby="users-heading">
+          <div class="section-heading">
+            <h2 id="users-heading">Users <span id="user-count" class="badge">0</span></h2>
+            <button id="refresh" type="button" class="quiet">Refresh users</button>
+          </div>
+          <label for="search">Find a user</label>
+          <input id="search" type="search" autocomplete="off" placeholder="Username or display name">
+          <p id="search-result" class="muted small" role="status"></p>
+          <div id="users" aria-label="User accounts"></div>
+          <details id="create-panel" class="secondary">
+            <summary>Create account</summary>
+            <form id="create">
+              <label>Username<input name="username" autocomplete="off" autocapitalize="none" spellcheck="false" pattern="[A-Za-z0-9]{3,}" minlength="3" required></label>
+              <label>Initial password<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="1024" required></label>
+              <p class="muted small">New accounts have access to all participating apps, without administrator privileges.</p>
+              <button class="primary">Create account</button>
+            </form>
+          </details>
+        </aside>
+        <section id="empty-editor" class="panel empty-state" aria-labelledby="empty-heading">
+          <h2 id="empty-heading">Select an account</h2>
+          <p class="muted">Choose a user to manage their profile, app access and privileges, or create an account.</p>
+        </section>
+        <section id="editor" class="panel" aria-labelledby="editing" hidden>
+          <div class="editor-heading">
+            <button id="back" class="quiet" type="button">Back to users</button>
+            <div><p class="eyebrow">Account details</p><h2 id="editing" tabindex="-1"></h2></div>
+          </div>
+          <form id="edit">
+            <div class="field-grid">
+              <label>Username<input name="username" pattern="[A-Za-z0-9]{3,}" minlength="3" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+              <label>Display name<input name="display_name" maxlength="80"></label>
+            </div>
+            <div class="field-grid account-flags">
+              <label class="check"><input name="is_admin" type="checkbox"><span>SSO administrator<small>Manage all shared accounts.</small></span></label>
+              <label class="check"><input name="disabled" type="checkbox"><span>Disable account<small>Block sign-in and protected app access.</small></span></label>
+            </div>
+            <fieldset>
+              <legend>App access</legend>
+              <p class="muted small">Allow this account to use each app. Existing ownership rules still apply.</p>
+              <div id="permissions" class="permission-grid"></div>
+            </fieldset>
+            <fieldset>
+              <legend>App privileges</legend>
+              <div class="field-grid">
+                <label>Pulse role<select name="pulse_role"><option value="user">User</option><option value="admin">Administrator</option></select></label>
+                <label>Experiences role<select name="experiences_role"><option value="user">User</option><option value="admin">Administrator</option></select></label>
+              </div>
+              <p class="muted small">People and Weight Tracker keep ownership-based permissions. App access does not grant Folio membership or access to private data.</p>
+            </fieldset>
+            <div class="save-bar"><span id="save-state" class="muted small">No unsaved changes</span><button class="primary">Save user and permissions</button></div>
+          </form>
+          <details class="secondary">
+            <summary>Folio memberships</summary>
+            <ul id="memberships" class="plain-list"></ul>
+            <form id="membership">
+              <div class="field-grid">
+                <label>Workspace<select name="space_id" required></select></label>
+                <label>Membership<select name="role"><option value="editor">Editor</option><option value="none">Remove membership</option></select></label>
+              </div>
+              <button>Update membership</button>
+            </form>
+          </details>
+          <details class="secondary">
+            <summary>Reset password</summary>
+            <p class="muted small">This does not change or recover the encryption password for an existing Weight Tracker journal.</p>
+            <form id="password">
+              <label>New password<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="1024" required></label>
+              <button>Reset password</button>
+            </form>
+          </details>
+          <details class="secondary danger-zone">
+            <summary>Delete account permanently</summary>
+            <p>Deletes this account and its cascading app data, including its encrypted journal. This cannot be undone.</p>
+            <p class="muted small">Transfer or delete owned Folio workspaces first. You cannot delete yourself or the last enabled administrator.</p>
+            <form id="delete">
+              <label>Type DELETE to confirm<input name="confirm" autocomplete="off" autocapitalize="characters" spellcheck="false" pattern="DELETE" required></label>
+              <button class="danger">Delete account permanently</button>
+            </form>
+          </details>
+        </section>
+      </div>
+      <details class="panel activity">
+        <summary>Recent administrator activity</summary>
+        <ol id="audit" class="plain-list"></ol>
+      </details>
     </div>
   </main>
 </body>

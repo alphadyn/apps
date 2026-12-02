@@ -12,6 +12,7 @@ import re
 
 counts = Counter()
 browser_suites = []
+sql_suites = []
 for directory, dirs, files in os.walk('.'):
     dirs[:] = [name for name in dirs if name not in {'.git', '.venv', 'venv', 'node_modules', '__pycache__', '.pytest_cache'}]
     for name in files:
@@ -25,7 +26,8 @@ for directory, dirs, files in os.walk('.'):
                     if any('parametrize' in ast.unparse(decorator) for decorator in node.decorator_list):
                         raise SystemExit(f'{path}: parametrized tests can exceed the two-test limit; group checks instead')
                     counts[project] += 1
-        elif re.search(r'\.(?:test|spec)\.(?:js|mjs|cjs|ts|tsx|jsx)$', name):
+        elif path.suffix in {'.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx'} and (
+                'tests' in parts or re.search(r'\.(?:test|spec)\.', name) or name.startswith(('test_', 'check-'))):
             source = path.read_text(encoding='utf-8')
             suites = re.findall(r'export\s+(?:async\s+)?function\s+run\w+Tests\s*\(', source)
             node_runner = re.search(r"""(?:from\s*|import\s*\(|require\s*\()\s*['"](?:node:|assert|(?:@playwright/)?test(?:['"/])|vitest|jest|mocha)""", source)
@@ -33,6 +35,9 @@ for directory, dirs, files in os.walk('.'):
                 raise SystemExit(f'{path}: only browser test files exporting one run...Tests function are supported; Node tests are not allowed')
             counts[project] += 1
             browser_suites.append(str(path))
+        elif path.suffix == '.sql' and 'tests' in parts:
+            counts[project] += 1
+            sql_suites.append(str(path))
 excess = {project: count for project, count in counts.items() if count > 2}
 if excess:
     raise SystemExit('Projects exceed two tests: ' + ', '.join(f'{project} ({count})' for project, count in sorted(excess.items())))
@@ -42,6 +47,8 @@ if total > 10:
 print(f'Total tests: {total}/10 (' + ', '.join(f'{project} {count}/2' for project, count in sorted(counts.items())) + ')')
 if browser_suites:
     print('Browser suites (run separately in the app): ' + ', '.join(browser_suites))
+if sql_suites:
+    print('Database suites (run manually, rollback-only): ' + ', '.join(sql_suites))
 PY
 
 python3 -m pytest "$@"

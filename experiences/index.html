@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
+    <script src="../auth/client.js"></script>
+    <script defer src="../auth/widget.js"></script>
     <script defer src="/apps/analytics.js"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -26,6 +28,7 @@
     <link rel="icon" href="assets/experiences-favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="styles.css?v=20260925-share-preview" />
+    <link rel="stylesheet" href="../assets/responsive.css">
   </head>
   <body>
     <div class="page-shell">
@@ -52,7 +55,7 @@
           <h2 id="authModeLabel">Log in</h2>
         </div>
         <form id="authForm" class="auth-form">
-          <input id="authUsername" type="text" placeholder="Username" autocomplete="username" pattern="[A-Za-z0-9_.\-]{3,32}" required />
+          <input id="authUsername" type="text" placeholder="Username" autocomplete="username" pattern="[A-Za-z0-9]{3,}" required />
           <input id="authPassword" type="password" placeholder="Password" autocomplete="current-password" minlength="6" required />
           <button type="submit" id="authSubmitBtn" class="primary-btn">Log in</button>
         </form>
@@ -62,7 +65,8 @@
       <section id="profilePanel" class="panel profile-panel" hidden>
         <div class="section-heading profile-heading"><div><p class="panel-kicker">Account</p><h2>Profile</h2></div><div class="profile-heading-actions"><button type="submit" form="profileForm" class="primary-btn profile-save-btn">Save</button><button type="button" id="closeProfileBtn" class="secondary-btn icon-btn" aria-label="Close profile" title="Close profile">&times;</button></div></div>
         <form id="profileForm" class="profile-form">
-          <div class="profile-avatar-row"><img id="profileAvatarPreview" class="profile-avatar-preview" alt="Profile picture preview" /><label class="file-picker">Choose picture<input id="profileAvatarInput" type="file" accept="image/*" /></label></div>
+          <div class="profile-avatar-row"><img id="profileAvatarPreview" class="profile-avatar-preview" alt="Profile picture preview" /><label class="file-picker">Choose shared picture<input id="profileAvatarInput" type="file" accept="image/png,image/jpeg,image/webp" /></label></div>
+          <p>Name and photo are shared across Alphadyn apps. Use the account button to remove a photo.</p>
           <label>Username<input id="profileUsername" type="text" readonly /></label>
           <label>Name<input id="profileDisplayName" type="text" maxlength="80" placeholder="How should we display your name?" /></label>
           <label>Status<input id="profileStatusInput" type="text" maxlength="160" placeholder="What are you up to?" /></label>

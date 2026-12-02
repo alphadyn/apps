@@ -2,7 +2,6 @@ import {
   config
 } from "./supabase-config.js";
 
-const SESSION_KEY = "folio.session.v1";
 export const MAX_BYTES = 5 * 1024 * 1024;
 export const kinds = {
   folder: "Folder",
@@ -123,22 +122,9 @@ export class Client {
   configured = Boolean(config.url && config.key);
   refreshing = null;
 
-  restore() {
-    const stored = sessionStorage.getItem(SESSION_KEY);
-    if (!stored) return;
-    try {
-      const session = JSON.parse(stored);
-      if (!session.access_token || !session.refresh_token || !session.user?.id) throw new Error("Invalid saved session");
-      this.session = session;
-    } catch (error) {
-      sessionStorage.removeItem(SESSION_KEY);
-      throw new Error(`Your saved login could not be restored. Please log in again. ${error.message}`);
-    }
-  }
-
-  store(session) {
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
-    this.session = session;
+  async restore() {
+    sessionStorage.removeItem("folio.session.v1");
+    this.session = await window.AppAuth.session();
   }
 
   async request(path, {
@@ -149,6 +135,7 @@ export class Client {
     headers = {}
   } = {}) {
     if (!this.configured) throw new Error("Connect Supabase first. See the setup guide on the login screen.");
+    if (auth) this.session = await window.AppAuth.session();
     if (auth && !this.session) throw new Error("Please log in to continue.");
     const response = await fetch(`${config.url.replace(/\/$/, "")}${path}`, {
       method,
@@ -185,39 +172,17 @@ export class Client {
   }
 
   async refresh() {
-    if (!this.refreshing) {
-      this.refreshing = this.request("/auth/v1/token?grant_type=refresh_token", {
-        method: "POST",
-        auth: false,
-        body: {
-          refresh_token: this.session.refresh_token
-        },
-      }).then(session => this.store(session)).finally(() => {
-        this.refreshing = null;
-      });
-    }
-    return this.refreshing;
+    this.session = await window.AppAuth.session(true);
   }
 
-  async login(email, password, signup = false) {
-    const session = await this.request(signup ? "/auth/v1/signup" : "/auth/v1/token?grant_type=password", {
-      auth: false,
-      method: "POST",
-      body: {
-        email,
-        password
-      },
-    });
-    if (!session.access_token) return false;
-    this.store(session);
+  async login(username, password, signup = false) {
+    this.session = await window.AppAuth[signup ? "signup" : "login"](username, password);
     return true;
   }
 
   async logout() {
-    if (this.session) await this.request("/auth/v1/logout", {
-      method: "POST"
-    });
-    sessionStorage.removeItem(SESSION_KEY);
+    await window.AppAuth.logout();
+    sessionStorage.removeItem("folio.session.v1");
     this.session = null;
   }
 

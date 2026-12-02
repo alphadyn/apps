@@ -103,7 +103,7 @@ select:focus-visible {
 }
 
 .account-bar #createProfileBtn {
-  min-height: 2.45rem;
+  min-height: 44px;
   border: 0;
   background: var(--accent);
   color: #fff;

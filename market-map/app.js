@@ -199,6 +199,7 @@ function renderTiles() {
   }
   buttons = mapped.map((company) => {
     const button = node('button', undefined, 'tile');
+    button.dataset.scaledControl = '';
     button.type = 'button';
     button.dataset.id = company.id;
     button.style.background = upsideColor(company.upside);

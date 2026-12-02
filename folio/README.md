@@ -6,8 +6,8 @@ A collaborative content desktop for invitation-only teams. Folio is an independe
 
 ## What you can do
 
-- Sign up, confirm your email, log in, and log out using Supabase Auth.
-- Create private spaces and invite collaborators by verified email. Owners add invitations under **Members & invites**, then share the app URL themselves. Folio does not send invitation emails. Invitees sign in (or select Refresh if already signed in) to accept their invitations.
+- Use the repository's shared username/password sign-in, with no email or verification. A landing-page session is accepted automatically.
+- Create private spaces and invite collaborators by shared username. Owners add invitations under **Members & invites**, then share the app URL themselves. Invitees sign in (or select Refresh if already signed in) to accept their invitations.
 - Organize files in nested folders; search titles and descriptions; switch between grid and list views.
 - Write plain text, or rich-text documents with headings, emphasis, lists, indentation, typefaces, sizes, and undo/redo. Formatting buttons show the state at the selection or caret. Increase or decrease indentation on paragraphs and list items; indentation is retained in Folio and HTML but may be lost in other exports. Select text, choose or enter a typeface and select **Apply font**, or choose a size; with a caret, formatting applies to subsequent text. The suggested fonts are not bundled: any entered font must be installed on the viewing device, otherwise the browser substitutes another. Import Word, OpenDocument, RTF, Markdown, and HTML into the document editor.
 - Edit spreadsheets in a dedicated paginated cell grid with multiple sheets, common same-sheet formulas, rectangular clipboard paste, and editable sheet names. Drag row/column header edges to resize them. The + controls stay pinned at the right end of the column headers and after the last row in the row-header gutter while scrolling; the row control is available on the last page. Click to append one row or column, or drag to add/remove trailing rows/columns (contracting removes their contents). Click row/column headers to select them; clicking outside the spreadsheet clears its selection. Select a range with Shift-click or Shift+arrow keys, then apply a value or formula to every selected cell; relative formula references adjust from the range's anchor cell.
@@ -25,12 +25,12 @@ Every member can view, edit, and delete items in their space. Only owners can in
 
 ## Backend setup
 
-1. Create a Supabase project, or use an existing project you administer.
+1. Use the repository's shared Supabase project. Follow the [shared account deployment and migration guide](../auth/README.md).
 2. Run [supabase-schema.sql](supabase-schema.sql) in its SQL Editor. The script is transactional, additive, and rerunnable. It creates only `folio_*` objects; it does not touch other apps' tables or storage.
-3. Enable **Email** authentication and **Confirm email**. Configure your production SMTP provider and auth rate limits before inviting a team.
-4. Set Supabase **Site URL** to `https://alphadyn.github.io/apps/folio/` (or your deployed app URL). Allow that URL and your local development URL in Auth redirect URLs.
-5. Add the public project URL and publishable/anon key to [supabase-config.js](supabase-config.js). **Never use a service-role key.** The configuration intentionally ships empty, so Folio will not connect to another app's database accidentally.
-6. Serve the repository and open `/folio/`. Create two verified accounts. Create a space as the first, invite the second account's email, and sign in as the second in a separate browser profile. Confirm both can edit the same document, while an uninvited third account cannot access it.
+3. Apply [../auth/schema.sql](../auth/schema.sql), then [../auth/folio.sql](../auth/folio.sql). The latter replaces email-based authorization RPCs with shared-account membership and username invitations. Reapply it after rerunning the base Folio schema.
+4. Configure the repository-root Vercel account endpoint as documented in the shared guide. SMTP and user email verification are not needed.
+5. [supabase-config.js](supabase-config.js) reads the shared public configuration. **Never use a service-role key in the browser.**
+6. On the shared Vercel origin, open `/folio/`. Create two shared accounts. Create a space as the first, invite the second username, and sign in as the second in a separate browser profile. Confirm both can edit the same document, while an uninvited third account cannot access it.
 
 The header brand returns to Folio's entry URL. Leaving with unsaved edits triggers a browser confirmation.
 
@@ -38,7 +38,7 @@ The header brand returns to Folio's entry URL. Leaving with unsaved edits trigge
 
 Content is stored in the `folio_entries` Postgres table, including images and PDFs as data URLs. Uploads are limited to 5 MB per file; this simple architecture suits small editorial teams, not large asset libraries. Database constraints also cap stored content. No Storage bucket or external document service is needed. PDF previews render locally using Mozilla's Apache-2.0-licensed PDF.js (`pdfjs-dist` 6.5.438), loaded on demand from jsDelivr with its worker/font resources. Internet access to that CDN is needed for previews; documents themselves are never sent there. A page is rendered at a time with a four-megapixel canvas limit. Temporary local Blob URLs and PDF worker resources are released when switching items, closing the editor, or logging out.
 
-**Existing installations:** rerun [supabase-schema.sql](supabase-schema.sql) to enable file moves, including destination validation and folder-cycle prevention, and before uploading Apple files or creating/importing spreadsheets or presentations (or PDFs on older installs). It adds the `iwork`, `spreadsheet`, and `presentation` kinds without changing existing records, membership, or revisions. Spreadsheet and slide models are versioned JSON stored in the same table and use the same membership, revision checks, folders, and CMS workflow as documents.
+**Existing installations:** rerun [supabase-schema.sql](supabase-schema.sql) to enable file moves, including destination validation and folder-cycle prevention, and before uploading Apple files or creating/importing spreadsheets or presentations (or PDFs on older installs). Then reapply the shared auth migrations above. The base schema adds the `iwork`, `spreadsheet`, and `presentation` kinds without changing existing records, membership, or revisions. Spreadsheet and slide models are versioned JSON stored in the same table and use the same membership, revision checks, folders, and CMS workflow as documents.
 
 ## Format compatibility
 
@@ -125,7 +125,7 @@ Typeface and text size are retained in Folio documents and HTML exports. Other d
 
 The workspace checks for changes every 12 seconds while visible and supports manual refresh. Open editors are never silently replaced. Saves and deletes compare the revision originally opened with the server revision; a database trigger increments revisions atomically. If someone else saves first, the later save is rejected. Export your edits, then **Load latest** and reconcile them manually. This is shared, conflict-safe editing, **not** simultaneous character-by-character co-authoring, CRDT merging, presence, or edit history.
 
-Workspace rows are protected by authenticated membership RLS, not UI-only filters. Membership/invitation writes are restricted to narrowly scoped server functions. Invitation acceptance checks the confirmed email against `auth.users`. No anonymous access is granted.
+Workspace rows are protected by authenticated membership RLS, not UI-only filters. Membership/invitation writes are restricted to narrowly scoped server functions. Invitation acceptance resolves the authenticated shared account's immutable username, not email or client-supplied identity. No anonymous access is granted.
 
 Login credentials are not retained. Auth tokens are stored in tab-scoped `sessionStorage` to restore a refresh and removed after successful server logout. A failed logout stays visible and does not pretend the server session ended. Closing a tab clears its locally stored session. There is no cross-tab token synchronization.
 

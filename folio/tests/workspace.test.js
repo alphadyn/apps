@@ -809,6 +809,7 @@ export async function runWorkspaceTests() {
   passwordPreview.clear();
 
   const originalFetch = window.fetch;
+  const originalAuth = window.AppAuth;
   const originalConfig = {
     ...config
   };
@@ -824,6 +825,17 @@ export async function runWorkspaceTests() {
       id: "member-a"
     }
   };
+  let sharedSession = client.session;
+  window.AppAuth = {
+    async session(force = false) {
+      if (force) {
+        refreshing++;
+        sharedSession = { ...sharedSession, access_token: "refreshed" };
+      }
+      return sharedSession;
+    },
+    async logout() { sharedSession = null; },
+  };
   const savedSession = sessionStorage.getItem("folio.session.v1");
   config.url = "https://folio.test";
   config.key = "public-test";
@@ -833,16 +845,6 @@ export async function runWorkspaceTests() {
       options
     });
     const parsed = new URL(url);
-    if (parsed.pathname === "/auth/v1/token") {
-      refreshing++;
-      return Response.json({
-        access_token: "refreshed",
-        refresh_token: "new-refresh",
-        user: {
-          id: "member-a"
-        }
-      });
-    }
     if (parsed.pathname.endsWith("/folio_entries") && options.method === "PATCH") {
       const expected = Number(parsed.searchParams.get("revision").replace("eq.", ""));
       return Response.json(expected === revision ? [{
@@ -852,9 +854,6 @@ export async function runWorkspaceTests() {
       }] : []);
     }
     if (parsed.pathname.endsWith("/folio_entries") && options.method === "DELETE") return Response.json([]);
-    if (parsed.pathname === "/auth/v1/logout") return new Response(null, {
-      status: 204
-    });
     if (parsed.pathname === "/expired") return options.headers.Authorization === "Bearer refreshed" ? Response.json({
       ok: true
     }) : Response.json({
@@ -912,6 +911,7 @@ export async function runWorkspaceTests() {
     assert(client.session === null && sessionStorage.getItem("folio.session.v1") === null, "Logout must clear the local session");
   } finally {
     window.fetch = originalFetch;
+    window.AppAuth = originalAuth;
     Object.assign(config, originalConfig);
     if (savedSession === null) sessionStorage.removeItem("folio.session.v1");
     else sessionStorage.setItem("folio.session.v1", savedSession);

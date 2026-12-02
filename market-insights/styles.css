@@ -676,6 +676,8 @@ body.detail-open { overflow: hidden; }
   .filter-grid { grid-template-columns: 1fr; }
   main, .appbar-inner { width: calc(100% - 28px); }
   .appbar-inner { gap: 8px; }
+  .appbar-nav { min-width: 0; }
+  .data-status { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
   .hero { padding: 24px 0 16px; }
   .lede { font-size: .93rem; }
   .kpi { padding: 12px 14px; }
@@ -688,7 +690,7 @@ body.detail-open { overflow: hidden; }
   .filter-title-row { justify-content: space-between; }
   .filter-panel-actions { align-self: flex-start; }
 
-  .input-wrap { height: 38px; }
+  .input-wrap { height: auto; min-height: 72px; }
   .input-wrap input, .search input, .table-toolbar select { font-size: 16px; }
   .filter-chip { padding: 5px 10px; font-size: .8rem; min-height: 32px; }
   .preset-chip { padding: 6px 10px; font-size: .78rem; min-height: 34px; }

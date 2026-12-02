@@ -23,6 +23,11 @@ def check_web_home_and_capture_status_routes():
 
     assert page.status_code == 200
     assert b"Headlines" in page.data
+    assert b'href="/assets/responsive.css"' in page.data
+    with client.get("/assets/responsive.css") as styles:
+        assert styles.status_code == 200
+        assert styles.mimetype == "text/css"
+        assert styles.data == (Path(__file__).resolve().parents[1] / "assets/responsive.css").read_bytes()
     assert status.status_code == 200
     assert status.json["status"] in {"idle", "running", "complete", "error"}
     assert isinstance(status.json["news"], list)

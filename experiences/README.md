@@ -33,21 +33,24 @@ Select the Experiences logo in the header to reload the app's entry page. The ap
 - Clear status messages if a typed location can't be found or a photo has no embedded GPS data
 
 ## Run it
-This app loads Leaflet, the CARTO basemap tiles, and the EXIF-parsing library from public CDNs, so an
-internet connection is required. Open [index.html](index.html) directly in a browser, or serve the
-folder locally:
+This app loads Leaflet, CARTO basemap tiles and the EXIF library from CDNs.
+For authenticated use, follow the [shared account setup](../auth/README.md) and
+open `/experiences/` on the repository-root Vercel origin. The existing landing
+session is accepted automatically; signup/login use the same shared usernames.
+Name/photo edits synchronize across apps; status and URL remain app-specific.
+A static-only visual preview can be served from the repository root:
 
 ```bash
-cd experiences
 python3 -m http.server 8000
 ```
 
-Then open http://localhost:8000 in your browser.
+Then open http://localhost:8000/experiences/ in your browser. The static server
+does not provide `/api/auth` and will report sign-in unavailable.
 
 ## Deploy mobile share previews
 Public Experience share links use generated GitHub Pages URLs at `/experiences/share/<experience-id>/`. The Pages build creates one HTML page per public Experience with its title, description, and first available photo, then forwards visitors to the app's `?experience=<id>` view. GitHub Pages serves the same HTML for every query-string URL, so share the generated `/share/<id>/` link for an experience-specific preview. Generated pages refresh on each successful Pages build; the workflow also runs every five minutes. A new share link can take up to five minutes to publish, and messaging apps may cache older preview metadata. Previously distributed Vercel preview links continue to work.
 
-The Pages build reads the public Supabase URL and anon key from [supabase-config.js](supabase-config.js). Public experience, location, and media row-level security policies ensure private content is not included. To build locally, run `python3 experiences/build_share_pages.py` from the repository root.
+The Pages build reads the central public Supabase URL/key from [../auth/client.js](../auth/client.js). Public experience, location, and media row-level security policies ensure private content is not included. To build locally, run `python3 experiences/build_share_pages.py` from the repository root.
 
 ## How to use
 1. Open the app to view the welcome screen. Choose **Log in** or **Sign up** before starting a trip or exploring Experiences, then choose an existing trip or create a new one. Type a known location (e.g. "Paris, France" or "350 Fifth Avenue, New York") into the check-in box
@@ -68,14 +71,12 @@ The Pages build reads the public Supabase URL and anon key from [supabase-config
 ## Notes
 - Check-in locations are stored in Supabase, and media files are stored in the configured Supabase Storage bucket.
 - Run [supabase-schema.sql](supabase-schema.sql) in the Supabase SQL editor before using the app.
-- Re-run that schema after app updates; it uses idempotent migrations for fields such as `avatar_url`.
+- Re-run that schema after app updates, then reapply the shared auth migrations; it uses idempotent migrations for fields such as `avatar_url`.
 - Existing deployments can add Experiences and Events without resetting data by running [experiences-migration.sql](experiences-migration.sql) in the Supabase SQL editor, then refreshing the app. Re-run it after Experience updates to apply idempotent fields and policies such as `event_name`, collection ordering, public Event creation, and attachment permissions.
-- Set the project URL and anon key in [supabase-config.js](supabase-config.js).
-- Enable email/password authentication in Supabase Auth. Promote the first administrator by changing their
+- The public project settings in [supabase-config.js](supabase-config.js) come from the shared account client.
+- Follow the shared account provider/signup settings. Promote the first administrator by changing their
   profile `role` to `admin` in `checkin_map_profiles`.
-- Username login uses an internal Supabase Auth identity, so enable the Supabase Email provider and disable
-  mandatory email confirmation for this username-only flow in the Supabase Auth settings. Users still enter
-  only a username in the app.
+- Shared username login needs no user email or verification. Existing app-specific aliases require the explicit migration in the shared guide.
 - The schema includes a backfill for users that existed before the profile trigger was installed.
 - Location search (turning a typed place name into coordinates) uses the free
   [Nominatim](https://nominatim.org/) API.

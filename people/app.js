@@ -3,6 +3,7 @@
   const $ = (selector) => document.querySelector(selector);
   const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
   const safeUrl = (value) => {
+    if (/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value || '')) return value;
     try {
       const url = new URL(value);
       return ['http:', 'https:'].includes(url.protocol) ? url.href : '';
@@ -36,7 +37,10 @@
   ];
   const config = window.PEOPLE_CONFIG || {};
   const configured = Boolean(config.url && config.anonKey);
-  const client = configured && window.supabase ? supabase.createClient(config.url, config.anonKey) : null;
+  const client = configured && window.supabase ? supabase.createClient(config.url, config.anonKey, {
+    accessToken: async () => (await AppAuth.session())?.access_token || null,
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  }) : null;
   const state = { user: null, own: null, profiles: configured ? [] : sampleProfiles, gallery: [], view: 'profile', selected: null, thread: null, messages: [], search: '', communities: [], communityId: null, communityMembers: [], communityPosts: [] };
   const content = $('#content');
   const dialog = $('#dialog');
@@ -63,21 +67,21 @@
     const signup = mode === 'signup';
     openDialog(signup ? 'Join People' : 'Welcome back', `<form id="auth-form" class="form-grid">
       ${signup ? '<label class="field full">Your name<input name="name" required maxlength="100" autocomplete="name"></label>' : ''}
-      <label class="field full">Email<input type="email" name="email" required autocomplete="email"></label>
-      <label class="field full">Password<input type="password" name="password" required minlength="6" autocomplete="${signup ? 'new-password' : 'current-password'}"></label>
+      <label class="field full">Username<input name="username" required pattern="[A-Za-z0-9]{3,}" autocomplete="username"></label>
+      <label class="field full">Password<input type="password" name="password" required minlength="8" autocomplete="${signup ? 'new-password' : 'current-password'}"></label>
       <div class="field full"><p class="form-help">${signup ? 'Create your account and start using People right away.' : 'Sign in to edit your profile and message people.'}</p><p class="dialog-error" role="alert"></p><div class="form-actions"><button class="button primary" type="submit">${signup ? 'Create account' : 'Sign in'}</button><button class="form-switch" type="button" data-auth-switch="${signup ? 'signin' : 'signup'}">${signup ? 'Already a member? Sign in' : 'New here? Create an account'}</button></div></div>
     </form>`, 'YOUR PROFESSIONAL HOME');
   }
   function profileForm(profile = {}) {
     const field = (label, name, max, options = {}) => `<label class="field ${options.full ? 'full' : ''}">${label}${options.textarea ? `<textarea name="${name}" maxlength="${max}">${escape(profile[name] || '')}</textarea>` : `<input name="${name}" maxlength="${max}" value="${escape(profile[name] || '')}" ${options.required ? 'required' : ''} ${options.type ? `type="${options.type}"` : ''}>`}</label>`;
     openDialog('Tell your story', `<form id="profile-form" class="form-grid">
-      ${field('Full name', 'name', 100, { required: true })}${field('Headline', 'headline', 180)}
-      ${field('Location', 'location', 120)}${field('Profile photo URL', 'avatar_url', 2000, { type: 'url' })}
+      <p class="field full">Name and photo come from your shared account. <button type="button" class="form-switch" data-action="shared-profile">Edit shared profile</button></p>${field('Headline', 'headline', 180)}
+      ${field('Location', 'location', 120)}
       ${field('About', 'about', 3000, { full: true, textarea: true })}${field('Skills (comma separated)', 'skills', 500, { full: true })}
       ${field('Experience', 'experience', 5000, { full: true, textarea: true })}${field('Education', 'education', 3000, { full: true, textarea: true })}
       ${field('Resume / CV URL', 'cv_url', 2000, { type: 'url' })}${field('Public contact email', 'contact_email', 254, { type: 'email' })}
       ${field('Public phone number', 'contact_phone', 40)}
-      <div class="field full"><p class="form-help">Your profile, gallery, contact email, and phone number are public. Leave contact fields blank to keep them private. Use a public HTTP(S) link for your photo and CV.</p><p class="dialog-error" role="alert"></p><div class="form-actions"><button class="button primary" type="submit">Save profile</button></div></div>
+      <div class="field full"><p class="form-help">Your profile, gallery, contact email, and phone number are public. Leave contact fields blank to keep them private. Use a public HTTP(S) link for your CV.</p><p class="dialog-error" role="alert"></p><div class="form-actions"><button class="button primary" type="submit">Save profile</button></div></div>
     </form>`, 'YOUR PROFILE');
   }
   function galleryForm() {
@@ -228,7 +232,7 @@
   async function initialize() {
     $('#year').textContent = new Date().getFullYear();
     if (client) {
-      state.user = check(await client.auth.getSession()).session?.user ?? null;
+      state.user = (await AppAuth.session())?.user ?? null;
       await loadProfiles();
       await loadGallery();
     } else if (configured) notice('The Supabase library could not be loaded. Check your connection and reload.', true);
@@ -246,6 +250,7 @@
       else if (target.dataset.thread) { state.thread = target.dataset.thread; render(); document.querySelector('.messages')?.scrollTo(0, 1000000); }
       else if (target.dataset.authSwitch) authDialog(target.dataset.authSwitch);
       else if (target.dataset.action === 'signin') authDialog();
+      else if (target.dataset.action === 'shared-profile') AppAuth.open();
       else if (target.dataset.action === 'edit') { if (state.user) profileForm(state.own || { name: state.user.user_metadata?.name || '' }); else authDialog(); }
       else if (target.dataset.action === 'add-gallery') galleryForm();
       else if (target.dataset.action === 'create-community') { if (requireProfile()) communityForm(); }
@@ -271,7 +276,7 @@
       } else if (target.id === 'close-dialog') dialog.close();
       else if (target.id === 'account-button') {
         if (!state.user) authDialog();
-        else { check(await client.auth.signOut()); state.user = null; state.own = null; state.thread = null; await loadProfiles(); await navigate('profile'); notice('You are signed out.'); }
+        else { await AppAuth.logout(); state.user = null; state.own = null; state.thread = null; await loadProfiles(); await navigate('profile'); notice('You are signed out.'); }
       }
     } catch (error) { showError(error); }
   });
@@ -286,17 +291,15 @@
       if (form.id === 'search-form') { state.search = values.search || $('#search-input').value; await navigate('discover'); }
       else if (form.id === 'auth-form') {
         if (values.name !== undefined) {
-          const result = check(await client.auth.signUp({ email: values.email, password: values.password, options: { data: { name: values.name.trim() } } }));
-          if (!result.session) { dialog.close(); notice('Account created, but email confirmation is still enabled in Supabase. Disable Confirm email in Authentication → Providers → Email to sign in immediately.', true); return; }
+          const result = await AppAuth.signup(values.username, values.password);
+          await AppAuth.updateProfile({ display_name: values.name.trim(), photo_url: '' });
           state.user = result.user;
-        } else state.user = check(await client.auth.signInWithPassword({ email: values.email, password: values.password })).user;
+        } else state.user = (await AppAuth.login(values.username, values.password)).user;
         await loadProfiles(); dialog.close(); await navigate('profile');
         if (!state.own) profileForm({ name: state.user.user_metadata?.name || '' });
       } else if (form.id === 'profile-form') {
-        values.name = values.name.trim();
-        if (!values.name) throw new Error('Please enter your name.');
-        for (const key of ['avatar_url', 'cv_url']) if (values[key] && !safeUrl(values[key])) throw new Error('Photo and CV links must use HTTP or HTTPS.');
-        check(await client.from('people_profiles').upsert({ ...values, id: state.user.id }));
+        if (values.cv_url && !safeUrl(values.cv_url).startsWith('http')) throw new Error('CV links must use HTTP or HTTPS.');
+        check(await client.from('people_profiles').update(values).eq('id', state.user.id));
         await loadProfiles(); dialog.close(); await navigate('profile'); notice('Your profile has been saved.');
       } else if (form.id === 'gallery-form') {
         if (!safeUrl(values.image_url)) throw new Error('The image link must use HTTP or HTTPS.');

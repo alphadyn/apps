@@ -42,7 +42,7 @@ def plain_text(value):
     return ' '.join(' '.join(extractor.parts).split())
 
 
-def public_config(path=ROOT / 'supabase-config.js'):
+def public_config(path=ROOT.parent / 'auth' / 'client.js'):
     config = path.read_text()
     values = {}
     for key in ('url', 'anonKey'):

@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <script src="../auth/client.js"></script>
+  <script defer src="../auth/widget.js"></script>
   <script defer src="/apps/analytics.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -30,6 +32,7 @@
 <link rel="preconnect" href="https://vftmcftccahjlxbxcnsf.supabase.co" crossorigin>
 <link rel="preload" href="styles.css" as="style">
 <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="../assets/responsive.css">
 </head>
 <body>
 <header class="topbar">
@@ -140,7 +143,7 @@
     </header>
     <p class="muted small" id="auth-modal-sub">Registered users can post under their name and vote once per item.</p>
     <label>Username
-      <input type="text" id="auth-username" required minlength="3" maxlength="32" autocomplete="username">
+      <input type="text" id="auth-username" required minlength="3" pattern="[A-Za-z0-9]{3,}" autocomplete="username">
     </label>
     <label>Password
       <input type="password" id="auth-password" required minlength="8" autocomplete="current-password">

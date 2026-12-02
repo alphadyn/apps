@@ -1,0 +1,275 @@
+# Shared Alphadyn accounts
+
+The landing page and the existing account-based apps (Folio, People, Pulse,
+Experiences and Weight Tracker) load the same account client and a small account
+button. Signing in or creating an account in these surfaces signs that browser
+into the other participating apps **on the same Vercel origin**. Apps remain usable
+without an account wherever their existing permissions allow it. SSO does not
+grant Folio membership, administrator roles, or access to another user's data.
+Account-free apps, including Market Map, Fund Map, Photo Gallery, Nexus and
+Signal, do not load the account client/widget, request a session, or use the
+shared profile. Their existing public database access remains independent.
+Room passwords and local file encryption are not user-account login features.
+Expanded account messages can be minimized by clicking elsewhere or pressing
+Escape; the account button remains available to reopen them.
+
+Usernames contain three or more ASCII letters/numbers, are case-insensitive,
+and have no application or database character-count maximum. Requests have a
+1 MiB transport limit. A SHA-256-derived internal Auth address avoids email
+length limits and is never presented as a user's email address. No mailbox,
+email verification, SMTP, or email recovery is required. Passwords are 8-1024
+characters; Supabase's configured password policy may impose stricter rules.
+Usernames are immutable in this first version.
+
+Supabase Auth stores credentials and hashes passwords. The simple
+`public.app_accounts` table holds the stable Auth UUID, username, display name,
+and optional photo. The shared profile editor accepts PNG/JPEG/WebP photos up to
+250 KiB, stored as data URLs in that row. Name/photo changes synchronize to
+People, Pulse and Experiences while retaining app-specific fields and roles.
+These apps have **public** profiles: shared names/photos/usernames are not
+private. Do not put sensitive information in them.
+
+## Provisioning and rollout
+
+1. Back up both existing projects before changing anything. Use the existing
+   `vftmcftccahjlxbxcnsf` project (or change the single public configuration in
+   [client.js](client.js)). All app wrappers and preview builders use it.
+2. Ensure the target contains the needed app tables. Run the additive Folio,
+   People (including communities), Experiences and Weight Tracker schemas.
+   For **fresh Pulse installations only**, run its initial schema. **Never
+   rerun Pulse's initial schema on existing data**: it drops its tables.
+   Use Pulse's existing additive migrations when appropriate.
+3. Apply [schema.sql](schema.sql), then [folio.sql](folio.sql). Both are
+   transactional, additive and rerunnable. Run them **after app schema changes**:
+   older app schemas can reinstall obsolete auth triggers or Folio email RPCs.
+   The shared migration replaces automatic app-specific signup triggers and
+   removes raw username btree uniqueness limits. Case-insensitive collisions in
+   legacy profiles must be resolved by the administrator before migration.
+4. Configure Supabase Auth's Email/password provider, but **disable public
+   signup** ("Allow new users to sign up"). Account creation goes exclusively
+   through the server's Admin API, which activates the internal identity without
+   sending an email. Email confirmation may remain enabled for unrelated legacy
+   accounts. Configure Auth rate limits and the desired JWT lifetime.
+5. In the **repository-root Vercel project**, set:
+
+   | Server variable | Value |
+   | --- | --- |
+   | `SUPABASE_URL` | Same project URL as the shared public client configuration |
+   | `SUPABASE_PUBLIC_KEY` | Its public publishable/anon key |
+   | `SUPABASE_SERVICE_ROLE_KEY` | Its legacy service-role JWT key; server only |
+   | `SSO_ORIGIN` | Exact public HTTPS origin, e.g. `https://your-site.vercel.app`, no trailing slash/path |
+   | `SSO_COOKIE_KEY` | 32 random bytes as 64 hex characters; generate with `openssl rand -hex 32` |
+
+   Never commit these server values. Rotating the cookie key ends browser
+   sessions. Use separate secrets/project settings for previews. All apps must
+   use this same web origin, not independent app subdomains. The Supabase server
+   variables are also used by existing root API routes; retain their tables
+   and permissions when consolidating databases.
+6. Deploy the root site and `/api/auth` together. Link users to that site.
+   GitHub Pages remains a static mirror/share-preview source, **not an SSO
+   origin**; its cookies cannot be shared with Vercel. A plain Python static
+   server cannot run the account endpoint either and reports sign-in unavailable.
+   For working local authentication use Vercel's runtime with the environment
+   above and a trusted HTTPS local origin. Never disable Secure/HttpOnly cookies.
+7. Verify the acceptance checklist below before directing existing users to the
+   new origin. Deployment does not apply database migrations automatically.
+
+### Existing identities and data
+
+There is deliberately **no automatic merge by username or unverified email**:
+that would let someone claim another user's data. Existing Pulse, Experiences,
+Folio and Weight Tracker account aliases differ and will not authenticate through
+the new alias until an administrator explicitly migrates them.
+
+For an existing identity in the shared project:
+
+- Establish ownership out of band and agree on an available alphanumeric username.
+- Preserve its Auth UUID. Calculate the internal address using
+  `usernameIdentity` exported by [../api/auth.js](../api/auth.js), and use the
+  Supabase Admin API to update that user's email to it, confirm that internal
+  address, and set `app_metadata.universal_account = true`. Preserve other app
+  metadata; do not promote roles from user-editable metadata. Keep the existing
+  password hash/account rather than registering a replacement.
+- As a database administrator, insert its UUID/username/display name into
+  `app_accounts`. The profile sync trigger initializes or updates app profiles,
+  preserving their roles and extra data. Choose a display name up to 80
+  characters and upload a supported photo through the shared editor.
+- Rerun [folio.sql](folio.sql) to backfill member usernames. Reissue outstanding
+  email invitations as username invitations: old invites are preserved but never
+  silently interpreted as username authorization.
+- Existing private content remains attached to the same UUID. Migrating two
+  separate identities to one requires an explicit reviewed reassignment of their
+  app-owned rows and role decisions; do not delete the old Auth user first.
+
+People previously used `calbzkipxxvhzbfzzyjt`. Move its Auth identities, People
+tables/relationships and any associated files to the shared project using
+administrator-controlled Supabase migration tooling **before** switching traffic.
+Preserve UUIDs/password hashes where supported; otherwise create a reviewed ID
+mapping and migrate every foreign key together. This repository change does not
+copy live databases or prove ownership. Keep the original project and backups
+until migration and authorization checks have passed.
+
+For Weight Tracker, retain the previous account password as the **journal
+password**. Shared sign-in restores identity automatically, but cannot derive a
+private encryption key. The journal password is entered locally and is never
+sent to the account API. A user can also export an encrypted backup from the old
+deployment and restore it under a new shared account using the old journal
+password. Account password changes do not decrypt or re-encrypt journals.
+
+### Read-only inventory and reviewed enrollment tool
+
+[migrate_users.py](migrate_users.py) uses Python's standard library. It does not
+execute migrations, merge accounts, export password hashes, or write service
+keys to its output. Supply administrator credentials through environment
+variables, never command-line arguments or committed files:
+
+```sh
+# Set SHARED_SUPABASE_URL / SHARED_SUPABASE_SERVICE_ROLE_KEY and
+# PEOPLE_SUPABASE_URL / PEOPLE_SUPABASE_SERVICE_ROLE_KEY securely first.
+python3 auth/migrate_users.py inventory --project SHARED --project PEOPLE \
+  --target SHARED --output /private/path/accounts.json
+```
+
+The inventory includes every Supabase Auth identity, including users with no
+app profile, with UUIDs, modification timestamps and suggested usernames.
+Treat it as private personal data. Output files are created with owner-only
+permissions and are never overwritten. Take the inventory during a maintenance
+window: the paginated Admin API is not a transactional snapshot.
+
+Review each identity against app records and establish ownership. Assign an
+available alphanumeric `username`, choose a `display_name`, and set `approved`
+to `true` only for reviewed target-project identities. Same-looking names,
+emails or UUIDs in different projects are **not** merge approval. Already-shared
+identities need no enrollment. Do not approve them again.
+
+If existing photos are present, set `photo_source` to `pulse_profiles`,
+`checkin_map_profiles` or `people_profiles` to explicitly select the photo to
+preserve. Remote photo URLs must first be converted to supported PNG/JPEG/WebP
+data URLs under 250 KiB using an administrator-controlled process; the tool
+blocks unsupported photos rather than fetching arbitrary URLs or erasing them.
+
+```sh
+python3 auth/migrate_users.py sql --plan /private/path/accounts.json \
+  --output /private/path/enroll.sql
+```
+
+Review the SQL and run it in the **target project's SQL editor**, after backups
+and the shared schema. Test on a database clone first. It runs in one transaction,
+locks identities/accounts against concurrent enrollment, checks each inventory
+timestamp, preserves UUIDs/password hashes and metadata, updates email-provider
+identity records, and inserts shared profiles using the existing sync trigger.
+OAuth-only or passwordless accounts are blocked until an administrator establishes
+an ownership-verified password/email-provider identity through Supabase tooling.
+Uniqueness, existing-profile and stale-inventory errors abort the transaction.
+Approved duplicate usernames are rejected; there is no automatic rename or merge.
+Reapply [folio.sql](folio.sql) afterward and verify permissions for each migrated
+identity. Unapproved users remain unchanged and cannot use shared login yet.
+
+Cross-project migration is deliberately blocked by the SQL generator: first use
+administrator-controlled Supabase tooling to copy Auth identities, every app
+foreign key and associated files, resolving UUID/name collisions without merging
+people. Then take a fresh inventory of the target and review those identities
+there. The tool does not copy People data or infer a safe reassignment of private
+content. Consolidation is not complete until these steps and acceptance checks
+have passed for **every** existing identity.
+
+## Session and API contract
+
+[../api/auth.js](../api/auth.js) sets an encrypted, host-only `__Host-` cookie
+with Secure, HttpOnly, SameSite=Strict and Path=/. It is a browser-session cookie
+with an additional fixed eight-hour server deadline. It contains only the
+refresh token and deadline, never a password. Refresh tokens and service keys
+are not returned to JavaScript or stored in browser storage. The client keeps
+short-lived access tokens and the shared profile in memory. Web Locks serialize
+refresh operations across same-origin tabs where supported; other browsers use
+Supabase's refresh-token reuse interval. Leave the default reuse interval enabled.
+
+POST requests require the configured Origin and JSON content type; there is no
+cross-origin credential sharing. Login/signup are limited to 15 attempts per
+15 minutes per IP and per normalized username using an atomic private database
+counter (only hashed keys are stored). Apply platform/WAF abuse controls as well.
+The host must supply trustworthy client IP forwarding headers (Vercel does).
+Responses are not cacheable. Failures are explicit.
+
+Sign-out revokes the browser's Supabase refresh session and expires the cookie.
+Other tabs reload on identity changes; returning from the browser back/forward
+cache also reloads. Other devices are not signed out. Already-issued Supabase
+access JWTs can remain valid until their configured expiry; this is not immediate
+JWT revocation. No account-recovery, deletion, or password-change UI is provided.
+Administrators must verify ownership before performing these operations.
+
+For an app with user-account functionality, load the shared scripts before app
+code. Do not add these scripts to account-free apps:
+
+```html
+<script src="../auth/client.js"></script>
+<script defer src="../auth/widget.js"></script>
+```
+
+```js
+const session = await AppAuth.session();
+// session?.user.id is the stable identity; session?.profile is the shared profile.
+// Send session.access_token to this same Supabase project's RLS-protected APIs.
+AppAuth.open();         // shared sign-in/profile page, returns to this app
+AppAuth.open('signup'); // shared account creation
+// App-owned credential forms may call AppAuth.login/signup(username, password).
+```
+
+Keep the app's existing layout and credential form: replace only its auth calls,
+not its UI. After loading the client, the minimal adapter is:
+
+```js
+async function restoreAccount() {
+  try {
+    const session = await AppAuth.session();
+    if (session) {
+      // Use your existing authenticated startup path and app-specific records.
+      await startApp(session.user.id, session.profile);
+    } else {
+      showExistingLogin();
+    }
+  } catch (error) {
+    showExistingError(error.message);
+  }
+}
+await restoreAccount();
+```
+
+Here `startApp`, `showExistingLogin` and `showExistingError` represent the app's
+existing UI functions, not additional SDK methods. An existing submit handler can
+call `await AppAuth.login(username, password)` (or `signup`) and then restore the
+account. Profile updates use `AppAuth.updateProfile({ display_name, photo_url })`.
+Fetch `await AppAuth.session()` before database requests rather than persisting a
+token or retaining it indefinitely. Pass its current `access_token` as the bearer
+token. The same-origin cookie restores identity when switching apps; no password
+prompt is needed while the shared session remains valid. Preserve separate local
+encryption/room passwords and application authorization.
+
+Do not treat display names or client-supplied UUIDs as authorization. Keep
+app-specific data keyed to `auth.uid()` and enforce access through RLS.
+
+## Validation
+
+`./run_tests.sh auth/test_auth.py scripts/test_stage_pages.py pulse/test_namespace.py experiences/test_build_share_pages.py`
+requires Python test dependencies and Node 22+ (or `NODE_BINARY`). Auth tests use
+mocked Supabase responses and never contact production. They cover username
+boundaries/long names, cookies, CSRF, rate limits, profile/photo validation,
+expiry, browser request deduplication, logout, participating app entry points,
+and exclusion of account-free apps.
+
+Before rollout, use a staging database and HTTPS deployment:
+
+- Create a three-character account and an account with a username over 3,000
+  characters; verify case-insensitive duplicate rejection and no email prompts.
+- Sign in on the landing page. Open Folio, People, Pulse, Experiences and Weight
+  Tracker without signing in again. Verify the same UUID/profile everywhere.
+- Open account-free apps such as Market Map, Fund Map, Photo Gallery, Nexus and
+  Signal. Verify no account control, account SDK or `/api/auth` requests.
+- Create an account from an app; open a different app and verify its identity.
+- Change/remove the photo and change the name; verify app profiles and other tabs.
+- Invite a second username to a Folio space. Confirm it can edit, a third
+  uninvited account cannot read it, and old email invites do not grant access.
+- Verify People messages, private trips and encrypted journals are isolated
+  between accounts. Weight Tracker must ask only for its local journal password.
+- Sign out, switch accounts, test expiry and browser Back in multiple tabs; no
+  previous user's private content should remain displayed.

@@ -199,7 +199,7 @@ function render() {
   $("fileGrid").replaceChildren(...entries.map(card));
   $("empty").hidden = entries.length > 0;
   $("empty").querySelector("h2").textContent = state.spaces.length ? (query || status ? "Nothing here just yet" : "A little room for your next idea") : "A new space for a fresh start";
-  $("empty").querySelector("p").textContent = state.spaces.length ? "Create an item, upload a file, or try a different filter." : "Create your first space, or ask a space owner to invite your email address.";
+  $("empty").querySelector("p").textContent = state.spaces.length ? "Create an item, upload a file, or try a different filter." : "Create your first space, or ask a space owner to invite your username.";
   $("resultCount").textContent = `${entries.length} ${entries.length === 1 ? "item" : "items"}`;
   $("footerCount").textContent = `${state.entries.filter(entry => entry.kind !== "folder").length} files · ${state.entries.filter(entry => entry.kind === "folder").length} folders`;
 }
@@ -332,7 +332,7 @@ async function start(demo = false) {
   }
   $("spaceSelect").replaceChildren(...state.spaces.map(space => new Option(space.name, space.id)));
   if (!state.spaces.length) $("spaceSelect").append(new Option("No spaces yet", ""));
-  const email = demo ? "Alex Morgan" : client.session.user.email;
+  const email = demo ? "Alex Morgan" : client.session.profile.display_name || client.session.profile.username;
   $("accountName").textContent = email;
   $("avatar").textContent = $("memberBadge").textContent = email.slice(0, 2).toUpperCase();
   $("accountMode").textContent = demo ? "Exploring Folio" : "Signed in";
@@ -648,17 +648,17 @@ async function showTeam() {
   if (!state.space) throw new Error("Create a space first.");
   const owner = state.demo || state.space.owner_id === client.session.user.id;
   const members = state.demo ? [{
-    email: "alex@studionorth.example",
+    username: "AlexMorgan",
     role: "owner"
-  }] : await client.request(`/rest/v1/folio_members?space_id=eq.${state.space.id}&select=email,role&order=email`);
-  const invites = state.demo ? [] : await client.request(`/rest/v1/folio_invites?space_id=eq.${state.space.id}&select=email&order=email`);
+  }] : await client.request(`/rest/v1/folio_members?space_id=eq.${state.space.id}&select=username,role&order=username`);
+  const invites = state.demo ? [] : await client.request(`/rest/v1/folio_account_invites?space_id=eq.${state.space.id}&select=username&order=username`);
   const rows = [...members, ...invites.map(invite => ({
     ...invite,
     role: "invited"
   }))];
   $("memberList").replaceChildren(...rows.map(member => {
     const row = element("div", "member-row");
-    row.append(element("span", "", member.email), element("small", "", member.role));
+    row.append(element("span", "", member.username || "Existing member"), element("small", "", member.role));
     return row;
   }));
   $("inviteForm").hidden = !owner;
@@ -676,10 +676,10 @@ async function authenticate(signup) {
     $("authMessage").textContent = "";
     const form = new FormData($("authForm"));
     try {
-      if (await client.login(form.get("email").trim(), form.get("password"), signup)) {
+      if (await client.login(form.get("username"), form.get("password"), signup)) {
         $("authForm").reset();
         await start();
-      } else $("authMessage").textContent = "Check your inbox to confirm your email, then return here to log in. If you already have an account, log in instead.";
+      }
     } catch (error) {
       $("authMessage").textContent = error.message;
     }
@@ -755,9 +755,9 @@ $("inviteForm").addEventListener("submit", event => {
   event.preventDefault();
   run(async () => {
     if (state.demo) throw new Error("Invitations are available after you log in to a shared space.");
-    await client.rpc("invite_member", {
+    await client.rpc("invite_user", {
       target_space: state.space.id,
-      invite_email: new FormData(event.target).get("email").trim()
+      invite_username: new FormData(event.target).get("username")
     });
     event.target.reset();
     $("teamDialog").close();
@@ -1114,7 +1114,7 @@ setInterval(async () => {
 }, 12000);
 $("setupNotice").hidden = client.configured;
 try {
-  client.restore();
+  await client.restore();
   if (client.session) run(() => start());
 } catch (error) {
   $("authMessage").textContent = error.message;

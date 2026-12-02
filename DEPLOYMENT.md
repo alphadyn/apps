@@ -2,6 +2,21 @@
 
 This repository uses GitHub Pages for the portfolio site and a repository-root Vercel project for server-side API routes. Keep the GitHub Actions workflow in its host-required location; this guide is the central reference for configuring deployments.
 
+## Shared sign-on deployment
+
+The repository-root **Vercel site is the authenticated landing page and app
+origin**. GitHub Pages remains a static mirror and share-preview source, not a
+second sign-in origin. The landing page and existing account-based apps (Folio,
+People, Pulse, Experiences and Weight Tracker) use the shared account client,
+cookie-backed `/api/auth`, one Supabase project, and the same profile. Account-free
+apps retain their original anonymous behavior and do not load the SSO client.
+
+Follow [auth/README.md](auth/README.md) for the required additive SQL migrations,
+server environment variables, disabling direct public signup, and the
+administrator-controlled migration of legacy accounts (including People's
+separate project). No database migration or Vercel configuration is applied
+automatically by deploying static files. Never expose the service-role key.
+
 ## GitHub Pages
 
 The [deploy-pages.yml](.github/workflows/deploy-pages.yml) workflow builds and publishes the repository to GitHub Pages. It runs on pushes to `main`, hourly, and on manual dispatch. Before uploading the Pages artifact, it runs the Python test suite, refreshes the Market Insights and Fund Map data, builds the Signal news snapshot, and generates Pulse and Experiences share-preview pages.
@@ -18,7 +33,12 @@ Shared portfolio logos and social artwork are served from [assets/brand/](assets
 
 ## Folio collaborative workspace
 
-[Folio](folio/README.md) is deployed at `/apps/folio/` with the same static Pages artifact; no additional Node build, application server, or Vercel project is needed. Apply its additive [Supabase schema](folio/supabase-schema.sql), enable confirmed-email authentication, configure SMTP and redirect URLs, and set only the public URL/key in [supabase-config.js](folio/supabase-config.js). The configuration ships empty, so authentication/shared saves require this administrator setup. The clearly labeled in-memory demo works without it.
+[Folio](folio/README.md) is available at `/folio/` on the shared Vercel origin.
+Apply its additive [Supabase schema](folio/supabase-schema.sql), then the
+[shared account schema](auth/schema.sql) and [username invitation migration](auth/folio.sql).
+No SMTP, user email, additional Node build, or separate Vercel project is needed.
+Public Supabase configuration comes from the shared client. The clearly labeled
+in-memory demo still works without backend setup.
 
 Before going live, verify two invited users can save the same document, stale saves are rejected, and an uninvited account cannot read the space. Published is an internal editorial status, not public website access. See the app guide for file limits and supported formats.
 
@@ -44,7 +64,10 @@ Set the `ai-orcin-eta-15` Vercel project's Root Directory to the repository root
 
 Market Insights also uses this root project for `/api/market-quotes`, a public Yahoo Finance batch-quote proxy with no API-key requirement. Deploy the API and updated frontend once to enable it. Thereafter the frontend checks quotes every 60 seconds while visible, independently of Pages builds. Successful batches are CDN-cached for up to 60 seconds; upstream failures return explicit errors rather than stale success responses. Quotes may be delayed or rate-limited. Constituents, earnings, historical returns, and chart histories still use the Pages-built snapshot.
 
-Weight Tracker uses Supabase Auth and an encrypted per-user journal table, not a Vercel API. Configure its public project settings and run its schema before deploying the Pages app; see the [Weight Tracker server setup](weight-tracker/README.md#server-setup).
+Weight Tracker accepts shared sign-in through `/api/auth` and stores its encrypted
+per-user journal directly in Supabase. Run its additive schema and the shared
+setup; the separate local journal password is never sent to either server. See
+the [Weight Tracker server setup](weight-tracker/README.md#server-setup).
 
 The same endpoint supports `?marketCaps=1` to recover stock valuations directly from the complete Nasdaq screener, cached for up to one hour. Runtime failures remain explicit; quote updates retain their last valuation basis. During Pages builds, Nasdaq outages can use dated, visibly flagged market caps from the existing snapshot instead of erasing valuations. If market-cap coverage is still below 80% of stocks, the build fails before deployment.
 

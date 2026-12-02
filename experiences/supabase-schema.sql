@@ -24,7 +24,7 @@ create trigger checkin_map_on_auth_user_created after insert on auth.users for e
 alter table public.checkin_map_profiles add column if not exists username text;
 update public.checkin_map_profiles p set username = lower(split_part(u.email, '@', 1)) from auth.users u where p.id = u.id and p.username is null;
 alter table public.checkin_map_profiles alter column username set not null;
-create unique index if not exists checkin_map_profiles_username_idx on public.checkin_map_profiles(username);
+create unique index if not exists checkin_map_profiles_username_idx on public.checkin_map_profiles ((md5(lower(username))));
 
 insert into public.checkin_map_profiles (id, username, display_name)
 select id, lower(split_part(email, '@', 1)), coalesce(raw_user_meta_data->>'display_name', '') from auth.users

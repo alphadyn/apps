@@ -1,15 +1,3 @@
-export async function usernameIdentity(username) {
-  if (typeof username !== "string" || !username.trim() || username.length > 80) {
-    throw new Error("Name must be 1–80 characters.");
-  }
-  const bytes = new TextEncoder().encode(username);
-  const hex = data => Array.from(data, byte => byte.toString(16).padStart(2, "0")).join("");
-  const identity = `wt-${hex(bytes)}@weight-tracker.invalid`;
-  if (identity.length <= 254) return identity;
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-  return `wt-h-${hex(digest)}@weight-tracker.invalid`;
-}
-
 export class JournalServer {
   constructor(config, fetcher = (...args) => fetch(...args)) {
     this.url = config.url.replace(/\/$/, "");
@@ -41,42 +29,14 @@ export class JournalServer {
     return result;
   }
 
-  setSession(result) {
-    if (!result?.access_token || !result.refresh_token || !result.user?.id) {
-      throw new Error("The server did not return a valid sign-in session.");
-    }
-    this.session = { ...result, expiresAt: Date.now() + (result.expires_in || 3600) * 1000 };
-  }
-
-  async signIn(username, password) {
-    const result = await this.request("/auth/v1/token?grant_type=password", {
-      method: "POST", body: { email: await usernameIdentity(username), password },
-    });
-    this.setSession(result);
-  }
-
-  async signUp(username, password) {
-    const result = await this.request("/auth/v1/signup", {
-      method: "POST", body: {
-        email: await usernameIdentity(username),
-        password,
-        data: { username: `wt-${crypto.randomUUID()}`, name: "Weight Tracker user" },
-      },
-    });
-    if (!result?.access_token) {
-      throw new Error("Account was not activated. The server must have email confirmation disabled; contact the administrator.");
-    }
-    this.setSession(result);
+  async restore() {
+    this.session = await window.AppAuth.session();
+    return this.session;
   }
 
   async token() {
+    await this.restore();
     if (!this.session) throw new Error("Please sign in again.");
-    if (Date.now() >= this.session.expiresAt - 60000) {
-      const result = await this.request("/auth/v1/token?grant_type=refresh_token", {
-        method: "POST", body: { refresh_token: this.session.refresh_token },
-      });
-      this.setSession(result);
-    }
     return this.session.access_token;
   }
 
@@ -104,10 +64,7 @@ export class JournalServer {
 
   async signOut() {
     try {
-      const token = await this.token();
-      await this.request("/auth/v1/logout?scope=local", { method: "POST", token });
-    } catch (error) {
-      throw new Error(`Logged out on this device, but the server session could not be revoked: ${error.message}`, { cause: error });
+      await window.AppAuth.logout();
     } finally {
       this.session = null;
     }

@@ -14,6 +14,44 @@ App header brand and icon controls are app-specific: some reload or return to an
 
 Deployment configuration and host-specific setup are documented in [DEPLOYMENT.md](DEPLOYMENT.md).
 
+## Desktop and mobile layouts
+
+The landing page and all app entry points load [assets/responsive.css](assets/responsive.css)
+after their app styles. Each app keeps its own desktop layout and mobile navigation.
+The shared rules provide 44px button targets on narrow screens/touch devices and
+16px text-entry controls to avoid focus zoom on mobile Safari. Small-screen
+tables remain locally scrollable rather than squeezing their columns or hiding data.
+
+Controls whose dimensions encode data (such as market treemap tiles) declare
+`data-scaled-control` to retain their computed geometry. SVG editing controls
+retain their app-specific sizing and gesture handling. File inputs, checkboxes,
+radio buttons and range sliders retain native sizing; give them appropriately
+sized labels or enclosing controls instead. The shared account control supports
+safe-area insets, bounded long names/messages, and keyboard focus.
+
+When adding an app, include the shared stylesheet after app-specific styles.
+Check at 320px, 375px, 768px and 1440px widths, with touch input and landscape
+orientation, including dialogs and expanded navigation. Avoid hiding page overflow
+to conceal an oversized layout; constrain the responsible grid/flex child or use
+a local scroll container for wide content.
+
+## Shared sign-in
+
+The landing page and the apps that already had user accounts (Folio, People,
+Pulse, Experiences and Weight Tracker) share one unobtrusive Alphadyn account
+control on the repository-root Vercel site. Account-free apps do not load or use
+SSO, show an account control, or access the shared profile.
+Use a case-insensitive alphanumeric username
+(at least three characters), with no email address or verification. Shared
+profiles include a name and optional photo; apps retain their own permissions
+and additional data. Existing authentication forms call the same service.
+Weight Tracker still requires a local journal password for encryption.
+
+See [shared account setup and migration](auth/README.md) before deployment.
+Existing identities are not automatically merged. GitHub Pages/static previews
+cannot host the secure cookie-backed endpoint; use the configured Vercel origin
+for sign-in and signed-in app navigation.
+
 ## Top apps
 
 1. [Market Map](market-map/) — See the S&P 500 in one market-cap-weighted treemap, colored by implied DCF upside and downside

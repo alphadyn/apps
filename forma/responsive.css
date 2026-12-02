@@ -50,6 +50,9 @@ body.navigation-open { overflow: hidden; }
 .site-resize-handle:focus { outline: none; }
 .site-resize-handle:focus rect { stroke: #e4a95c; stroke-width: 3; }
 .pan-mode .site-resize-handle { pointer-events: none; }
+@media (max-width: 780px), (pointer: coarse) {
+  #canvas-floor-list button, #canvas-building-list button, #canvas-add-floor { min-height: 44px; }
+}
 @media (min-width: 1600px) {
   .inspector { max-height: 710px; }
 }
@@ -108,7 +111,6 @@ body.navigation-open { overflow: hidden; }
     scrollbar-color: #708b78 #222b25;
   }
   #canvas-floor-list button, #canvas-building-list button { flex: 0 0 auto; max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #canvas-floor-list button, #canvas-building-list button, #canvas-add-floor { min-height: 44px; }
   .scope-switch, .view-switch { min-width: 0; }
   .scope-switch button, .view-switch button { min-width: 44px; min-height: 44px; font-size: 12px; padding: 7px 10px; }
   .editor-body { display: flex; flex-direction: column; }

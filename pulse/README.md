@@ -10,16 +10,16 @@ Pulse is a Reddit/Hacker-News-style social news aggregator. Anyone can post,
 anyone can comment, and registered users get persistent identity, voting
 history, and (for admins) moderation tools.
 
-**Pulse has a static frontend** (`index.html` / `styles.css` / `app.js`) —
-there is no custom application server to run. Supabase provides the backend. The browser talks directly to a Supabase
-project over HTTPS using the public "anon" key, the same pattern used by
-other Supabase-backed apps in this repo. Authentication is handled by
-Supabase Auth, and every authorization rule (who can post, vote, delete,
+**Pulse has a static frontend** (`index.html` / `styles.css` / `app.js`).
+The repository's shared Vercel `/api/auth` supplies username/password sign-in
+and accepts an existing landing-page session. Supabase provides the data backend.
+The browser talks directly to the shared Supabase project using its public key
+and short-lived shared access token. Every authorization rule (who can post, vote, delete,
 moderate, etc.) is enforced by Postgres Row Level Security policies defined
 in [`supabase-schema.sql`](supabase-schema.sql). UI controls complement those
-database policies; hiding a button alone does not enforce authorization. This also means
-Pulse can be hosted anywhere that serves static files, including GitHub
-Pages.
+database policies; hiding a button alone does not enforce authorization.
+Use the repository-root Vercel origin for authenticated use; GitHub Pages is a
+static mirror, not a second shared-session origin.
 
 Select the Pulse brand in the header to return to the app entry page and feed. Opening it from a post or profile clears that selected view.
 
@@ -29,7 +29,7 @@ Select the Pulse brand in the header to return to the app entry page and feed. O
 - **Anonymous browsing and posting** — no account required to read, post, comment, or vote.
 - **Registered users** (`user` role) post and comment under a persistent username, managed via Supabase Auth.
 - **Administrators** (`admin` role) can moderate posts and comments, manage user roles, and restore legacy soft-deleted content. Permanently deleted posts cannot be restored.
-- **Profiles**: registered users can open their profile screen to edit their username, display name, status, profile URL, and picture (PNG/JPEG/GIF/WEBP/SVG, up to 256KB). The picture is shown as a small icon next to their username, their posts, their comments, and in the admin Users table. Anonymous authors and users without an avatar get a generated initial icon instead.
+- **Profiles**: the username is the immutable shared account username. Display name and picture (PNG/JPEG/WebP, up to 250 KiB) synchronize across apps; status and profile URL remain Pulse-specific. The picture appears beside posts/comments and in the admin Users table.
 - Usernames and avatars link to public profile screens at `index.html?user=<user-id>`, so anyone can view a user's name, status, picture, and URL.
 - The search box also searches public profiles by username and links directly to matching profile screens.
 
@@ -68,16 +68,10 @@ Select the Pulse brand in the header to return to the app entry page and feed. O
   If an administrator can log in but the Admin screen still says `Admin access required.`, run [`admin-role-migration.sql`](admin-role-migration.sql). It preserves existing data and updates the admin helper used by the app and RLS policies.
   To store new attachments as files instead of base64 inside post rows (much faster feeds), run [`storage-attachments-migration.sql`](storage-attachments-migration.sql) once. It creates a public `pulse-attachments` Storage bucket and an upload policy. Until it is run, the app keeps saving inline data URLs, and existing posts keep working either way.
   To move attachments on existing posts/comments into that bucket, run `SUPABASE_SERVICE_KEY=<service-role key> python3 migrate_attachments_to_storage.py` (dry run), then add `--apply`. Never commit the service-role key.
-3. **Turn off email confirmation**: Authentication → Providers → Email → disable **"Confirm email"**. Pulse signs people up with a synthetic `username@pulse.local` address (so nobody needs a real inbox just to use a demo forum) — with confirmation left on, nobody could ever confirm that address and sign-ups would be stuck forever.
-4. In Project Settings → API, copy the **Project URL** and the **public `anon` key** (not the `service_role` secret key — never put that in client-side code).
-5. Edit [`supabase-config.js`](supabase-config.js):
-   ```js
-   window.PULSE_SUPABASE = {
-     url: 'https://your-project.supabase.co',
-     anonKey: 'your-anon-public-key'
-   };
-   ```
-6. From the repository root, run `cd pulse && python3 -m http.server 8000`, then open <http://localhost:8000>. The same frontend can be deployed to GitHub Pages or another static host after the Supabase setup.
+3. Apply the [shared account migrations and Vercel setup](../auth/README.md) **after** the app schemas. Disable direct public signup; the shared Admin API creates activated username-only accounts without requiring user email.
+4. [supabase-config.js](supabase-config.js) reads the central public configuration in [../auth/client.js](../auth/client.js). Never put server secrets in browser code.
+5. Deploy at `/pulse/` on the same Vercel origin as the landing page. Existing Pulse aliases need explicit administrator migration before shared login works; they are not silently merged.
+6. A plain static server can preview markup but cannot provide shared sign-in. Use the configured root Vercel runtime for account flows.
 
 ### Link previews for shared posts
 

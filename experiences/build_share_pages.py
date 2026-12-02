@@ -19,7 +19,7 @@ BATCH_SIZE = 100
 SHARE_KEY_PATTERN = re.compile(r'^[a-zA-Z0-9_-]{1,180}$')
 
 
-def public_config(path=ROOT / 'supabase-config.js'):
+def public_config(path=ROOT.parent / 'auth' / 'client.js'):
     config = path.read_text(encoding='utf-8')
     values = {}
     for key in ('url', 'anonKey'):

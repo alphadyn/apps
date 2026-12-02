@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="same-origin">
+  <title>Your Alphadyn account</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="client.js"></script>
+  <script defer src="page.js"></script>
+  <link rel="stylesheet" href="../assets/responsive.css">
+</head>
+<body>
+  <main>
+    <a href="../">Alphadyn Apps</a>
+    <h1>One account. All your apps.</h1>
+    <p>Use your username and password. No email address needed.</p>
+    <form id="credentials">
+      <label>Username<input name="username" autocomplete="username" pattern="[A-Za-z0-9]{3,}" minlength="3" required></label>
+      <small>Three or more letters or numbers. Usernames are case-insensitive.</small>
+      <label>Password<input name="password" type="password" autocomplete="current-password" minlength="8" maxlength="1024" required></label>
+      <button id="submit">Sign in</button>
+      <button id="switch" type="button">Create an account</button>
+    </form>
+    <form id="profile" hidden>
+      <p id="username"></p>
+      <img id="photo" alt="Your profile photo" hidden width="80" height="80">
+      <label>Display name<input name="display_name" maxlength="80" autocomplete="name"></label>
+      <label>Profile photo<input name="photo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+      <label><input name="remove" type="checkbox"> Remove photo</label>
+      <button>Save profile</button>
+      <button id="logout" type="button">Sign out of all apps on this browser</button>
+    </form>
+    <p id="status" role="status" aria-live="polite"></p>
+    <a id="return" href="../">Continue to app</a>
+    <p><small>Keep your password safe. There is no email-based recovery. Sessions last up to eight hours or until you sign out.</small></p>
+  </main>
+</body>
+</html>

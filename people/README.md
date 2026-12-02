@@ -8,10 +8,10 @@ People is a professional community with public profiles, searchable skills and e
 
 ## Set up the live platform
 
-1. Create a Supabase project. In its SQL editor, run [supabase-schema.sql](supabase-schema.sql), then [communities-schema.sql](communities-schema.sql). Both create namespaced tables and row-level security policies without deleting existing records. Existing People deployments should run the communities script to add this feature.
-2. In [config.js](config.js), set `url` to the project URL and `anonKey` to the **publishable or anon** key from the project's API settings. These are public client credentials. **Never use a service-role or secret key in this file.**
-3. In Supabase Auth, configure the site URL and redirect URLs for your deployment, then go to **Authentication → Providers → Email** and disable **Confirm email** so new accounts can sign in immediately without email verification. This is a Supabase project setting and cannot be changed by the static app. For production, configure appropriate authentication and rate-limit settings in Supabase.
-4. Serve the repository, for example `python3 -m http.server 8000`, and open <http://localhost:8000/people/>. The app can also be hosted as static files. If moving from the old URL, update Supabase Auth's site and redirect URLs for the new location.
+1. Follow the [shared account deployment and migration guide](../auth/README.md). People previously used a different Supabase project; migrate its identities and data explicitly before switching users.
+2. In the shared project's SQL editor, run [supabase-schema.sql](supabase-schema.sql), then [communities-schema.sql](communities-schema.sql). Both preserve existing records. Apply the shared account schema afterward.
+3. [config.js](config.js) reads the repository's single public project configuration. **Never put a service-role or secret key in browser code.**
+4. Serve People at `/people/` on the repository-root Vercel origin with the shared account endpoint configured. Sign-in/create-account use alphanumeric usernames without email; existing landing-page sessions are accepted automatically. Shared name/photo changes are made with the account control; People retains professional details, communities, gallery and messages.
 
 Existing deployments using `kinship_*` tables must run [rename-kinship-to-people.sql](rename-kinship-to-people.sql) before deploying this version. The migration renames tables and associated objects in place, preserving data and access policies. Back up the database first and coordinate the migration with deployment: older app versions cannot use the renamed tables. It stops if both old and new table names already exist.
 

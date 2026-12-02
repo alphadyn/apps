@@ -12,7 +12,6 @@ const MEDIA_TABLE = "checkin_map_media";
 const TRIPS_TABLE = "checkin_map_trips";
 const PROFILES_TABLE = "checkin_map_profiles";
 const EXPERIENCES_TABLE = "checkin_map_experiences";
-const AUTH_SESSION_KEY = "checkin-map-app:auth-session";
 
 const checkInForm = document.getElementById("checkInForm");
 const locationInput = document.getElementById("locationInput");
@@ -222,10 +221,6 @@ const publicTripSlug = pageParams.get("trip");
 const isPublicTrip = Boolean(publicTripSlug);
 let isPublicExperience = false;
 
-function normalizeUsername(value) {
-  return value.trim().toLowerCase();
-}
-
 function lockTripPageScroll() {
   if (tripPageScrollY !== null) return;
   tripPageScrollY = window.scrollY;
@@ -240,10 +235,6 @@ function unlockTripPageScroll() {
   document.body.classList.remove("trips-open");
   document.body.style.removeProperty("--trip-page-scroll-y");
   window.scrollTo(0, scrollY);
-}
-
-function authIdentityForUsername(username) {
-  return `${normalizeUsername(username)}@users.checkin-map.invalid`;
 }
 
 function createId() {
@@ -262,6 +253,7 @@ async function supabaseRequest(path, options = {}) {
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
     throw new Error("Supabase is not configured. Add credentials to supabase-config.js.");
   }
+  if (session) session = await AppAuth.session();
   try {
     return await fetch(`${SUPABASE_URL.replace(/\/$/, "")}${path}`, {
       ...options,
@@ -278,44 +270,13 @@ async function supabaseRequest(path, options = {}) {
   }
 }
 
-async function authRequest(path, body) {
-  const response = await fetch(`${SUPABASE_URL.replace(/\/$/, "")}/auth/v1/${path}`, {
-    method: "POST",
-    credentials: "omit",
-    headers: { apikey: SUPABASE_ANON_KEY, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (!response.ok) {
-    const message = await getSupabaseError(response, `Authentication failed (HTTP ${response.status}).`);
-    if (/email.*(sign.?ups?|provider).*(disabled|off)|provider.*disabled/i.test(message)) {
-      throw new Error("Account creation is disabled in Supabase. Enable Authentication > Providers > Email, then try again.");
-    }
-    throw new Error(message);
-  }
-  return response.json();
-}
-
-function storeSession(nextSession) {
-  localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(nextSession));
-}
-
 function clearStoredSession() {
-  localStorage.removeItem(AUTH_SESSION_KEY);
+  localStorage.removeItem("checkin-map-app:auth-session");
 }
 
 async function restoreSession() {
-  const stored = localStorage.getItem(AUTH_SESSION_KEY);
-  if (!stored) return null;
-  try {
-    const previousSession = JSON.parse(stored);
-    if (!previousSession.refresh_token) return null;
-    const refreshedSession = await authRequest("token?grant_type=refresh_token", { refresh_token: previousSession.refresh_token });
-    storeSession(refreshedSession);
-    return refreshedSession;
-  } catch {
-    clearStoredSession();
-    return null;
-  }
+  clearStoredSession();
+  return AppAuth.session();
 }
 
 async function loadProfile() {
@@ -2157,16 +2118,15 @@ function closeWelcome() {
 }
 
 async function uploadAvatar(file) {
-  const extension = file.name.split(".").pop().replace(/[^a-z0-9]/gi, "") || "jpg";
-  const storagePath = `avatars/${session.user.id}.${extension}`;
-  const encodedPath = storagePath.split("/").map(encodeURIComponent).join("/");
-  const response = await supabaseRequest(`/storage/v1/object/${encodeURIComponent(STORAGE_BUCKET)}/${encodedPath}`, {
-    method: "POST",
-    headers: { "Content-Type": file.type || "image/jpeg", "x-upsert": "true" },
-    body: file,
+  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 250 * 1024) {
+    throw new Error("Choose a PNG, JPEG or WebP photo under 250 KB.");
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("Could not read the selected photo."));
+    reader.readAsDataURL(file);
   });
-  if (!response.ok) throw new Error(await getSupabaseError(response, "Could not upload your avatar."));
-  return `${SUPABASE_URL.replace(/\/$/, "")}/storage/v1/object/public/${encodeURIComponent(STORAGE_BUCKET)}/${encodedPath}?v=${Date.now()}`;
 }
 
 async function saveProfile(event) {
@@ -2177,10 +2137,11 @@ async function saveProfile(event) {
   const avatarFile = profileAvatarInput.files[0];
   let avatarUrl = profile.avatar_url || null;
   if (avatarFile) avatarUrl = await uploadAvatar(avatarFile);
+  session = await AppAuth.updateProfile({ display_name: displayName, photo_url: avatarUrl || "" });
   const response = await supabaseRequest(`/rest/v1/${PROFILES_TABLE}?id=eq.${encodeURIComponent(session.user.id)}`, {
     method: "PATCH",
     headers: { Prefer: "return=minimal" },
-    body: JSON.stringify({ display_name: displayName, status, profile_url: profileUrl || null, avatar_url: avatarUrl }),
+    body: JSON.stringify({ status, profile_url: profileUrl || null }),
   });
   if (!response.ok) {
     const error = await getSupabaseError(response, "Could not save your profile.");
@@ -2253,13 +2214,8 @@ async function handleAuthSubmit(event) {
   event.preventDefault();
   authSubmitBtn.disabled = true;
   try {
-    const username = normalizeUsername(authUsername.value);
-    if (!/^[a-z0-9_.-]{3,32}$/.test(username)) throw new Error("Use 3–32 letters, numbers, dots, dashes, or underscores.");
-    const data = authMode === "signin"
-      ? await authRequest("token?grant_type=password", { email: authIdentityForUsername(username), password: authPassword.value })
-      : await authRequest("signup", { email: authIdentityForUsername(username), password: authPassword.value, data: { username } });
-    if (!data.access_token) throw new Error("Account created. Confirm your email, then sign in.");
-    storeSession(data);
+    const data = await AppAuth[authMode === "signin" ? "login" : "signup"](authUsername.value, authPassword.value);
+    authPassword.value = "";
     await enterApp(data);
     setStatus(authStatus, "Signed in.", "success");
   } catch (error) {
@@ -2392,7 +2348,8 @@ experienceEventEditContent.addEventListener("change", (event) => {
 });
 backFromExperienceEventEditBtn.addEventListener("click", closeExperienceEventEdit);
 authForm.addEventListener("submit", handleAuthSubmit);
-signOutBtn.addEventListener("click", () => {
+signOutBtn.addEventListener("click", async () => {
+  try { await AppAuth.logout(); } catch (error) { setStatus(authStatus, error.message, "error"); return; }
   clearStoredSession();
   session = null;
   profile = null;
@@ -2580,6 +2537,7 @@ async function initializeApp() {
       profile = null;
       setAuthUi(false, { keepAppVisible: true });
       setLoggedOutPreview(true);
+      setStatus(authStatus, error.message, "error");
     }
     return;
   }
@@ -2599,4 +2557,4 @@ async function initializeApp() {
   setLoggedOutPreview(true);
 }
 
-initializeApp();
+initializeApp().catch(error => setStatus(authStatus, error.message, "error"));

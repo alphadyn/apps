@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <script src="../auth/client.js"></script>
+  <script defer src="../auth/widget.js"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#31765a">
@@ -26,6 +28,7 @@
   <link rel="icon" href="icon.svg?v=2" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css?v=10">
   <script type="module" src="app.js?v=11"></script>
+  <link rel="stylesheet" href="../assets/responsive.css">
 </head>
 <body>
   <header class="header">
@@ -36,15 +39,16 @@
     <section id="account-gate" class="gate card" aria-labelledby="account-title">
       <span class="eyebrow">YOUR PERSONAL JOURNAL</span>
       <h1 id="account-title">Welcome to<br>Weight Tracker.</h1>
-      <p>Sign in to save your encrypted journal to your account and access it on your devices.</p>
-      <p class="hint">Accounts share authentication with other Alphadyn apps and create public profiles there with a random identifier.</p>
-      <form id="account-form">
-        <label>Account name<input id="account-username" type="text" autocomplete="username" maxlength="80" required></label>
-        <label>Account password<input id="account-password" type="password" minlength="8" autocomplete="current-password" required></label>
-        <button class="primary wide" type="submit">Sign in <span aria-hidden="true">→</span></button>
-        <button id="sign-up" class="text-button" type="button">Create an account</button>
+      <p id="account-description">Use your shared Alphadyn account, then unlock your private encrypted journal.</p>
+      <p class="hint">Your shared name and photo may be public in community apps. Your journal remains private.</p>
+      <button id="shared-signin" class="primary wide" type="button">Sign in with Alphadyn</button>
+      <button id="sign-up" class="text-button" type="button">Create an account</button>
+      <form id="account-form" hidden>
+        <label>Shared username<input id="account-username" type="text" autocomplete="username" readonly></label>
+        <label>Journal password<input id="account-password" type="password" minlength="8" autocomplete="off" required></label>
+        <button class="primary wide" type="submit">Unlock or create journal <span aria-hidden="true">→</span></button>
       </form>
-      <p class="hint">Account names are case-sensitive. Your account password also encrypts your journal and backups.</p>
+      <p class="hint">Your journal password encrypts your journal and backups and never leaves this browser. For an existing journal, use its previous account password. For a new journal, choose a strong password and keep it safe.</p>
     </section>
     <section id="gate" class="gate card" aria-labelledby="gate-title" hidden>
       <span id="gate-eyebrow" class="eyebrow">ACCOUNT SIGNED IN</span>
@@ -57,7 +61,7 @@
       </form>
       <form id="legacy-unlock" hidden>
         <label>Previous journal password<input id="legacy-password" type="password" autocomplete="current-password" required></label>
-        <p class="hint">This existing journal was encrypted before login-based encryption. Enter its old password once to migrate it to your account password.</p>
+        <p class="hint">Enter this existing journal's old password once to migrate it to your chosen journal password.</p>
         <button class="primary wide" type="submit">Migrate and open journal <span aria-hidden="true">→</span></button>
       </form>
       <label id="local-password-label" hidden>Previous browser-journal password<input id="local-password" type="password" autocomplete="current-password"></label>
@@ -67,7 +71,7 @@
     <section id="locked-view" class="gate card" aria-labelledby="locked-title" hidden>
       <span class="eyebrow">YOUR PERSONAL JOURNAL</span>
       <h1 id="locked-title">Your journal is locked.</h1>
-      <p>Unlock it with the key created from your signed-in account password.</p>
+      <p>Unlock it with the key retained from your journal password. Reloading clears that key.</p>
       <button id="unlock-journal" class="primary wide" type="button">Unlock my journal <span aria-hidden="true">→</span></button>
     </section>
 
@@ -113,7 +117,7 @@
         <p id="history-empty" class="empty">Your first check-in is a fresh start. Add it above.</p>
         <button id="show-more" hidden>Show more check-ins</button>
       </section>
-      <section class="backup-bar"><div><h3>Your journal, in your hands.</h3><p>Download an encrypted JSON backup regularly. It uses your account password.</p></div><div class="backup-actions"><button class="restore-trigger">Restore backup</button><button id="backup">Download backup</button></div></section>
+      <section class="backup-bar"><div><h3>Your journal, in your hands.</h3><p>Download an encrypted JSON backup regularly. It uses your journal password.</p></div><div class="backup-actions"><button class="restore-trigger">Restore backup</button><button id="backup">Download backup</button></div></section>
     </div>
     <section id="profile-view" class="gate card" aria-labelledby="profile-title" hidden>
       <span class="eyebrow">YOUR PERSONAL JOURNAL</span>
@@ -144,7 +148,7 @@
   <dialog id="restore-dialog">
     <form id="restore-form">
       <span class="eyebrow">BRING YOUR JOURNAL BACK</span><h2>Restore a backup</h2>
-      <p>This replaces the journal saved in your account. Download a backup of your current journal first. New backups use your account password automatically.</p>
+      <p>This replaces the journal saved in your account. Download a backup first. New backups use your journal password automatically.</p>
       <label>Encrypted JSON file<input id="restore-file" type="file" accept=".json,application/json" required></label>
       <label id="restore-legacy-label" hidden>Previous backup password (older backups only)<input id="restore-password" type="password" autocomplete="current-password"></label>
       <label class="confirmation"><input id="restore-confirm" type="checkbox" required> I understand this replaces the current journal.</label>

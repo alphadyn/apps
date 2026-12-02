@@ -20,7 +20,7 @@ def test_pulse_uses_namespaced_supabase_objects():
     assert 'functionCandidates' in app_js
     assert 'authUserToUser' in app_js
     assert 'Could not find the table' in app_js or 'schema cache' in app_js
-    assert 'ensureProfileRow(id, state.user.username)' in app_js
+    assert 'ensureProfileRow(id)' in app_js
     assert 'state.user = await pulse.me()' in app_js
     assert "normalizeRole(metadata.role || metadata.user_role || appMetadata.role || appMetadata.user_role || 'user')" in app_js
     assert 'role: normalizeRole(profile.role)' in app_js
@@ -40,9 +40,9 @@ def test_pulse_uses_namespaced_supabase_objects():
     assert "grant execute on function public.pulse_is_admin()" in admin_migration
     assert "prefer: 'return=minimal'" in app_js
     assert 'const updated = await fetchProfile(session.user_id)' in app_js
-    assert 'user-${String(userId).slice(0, 8)}' in app_js
+    assert 'await AppAuth.updateProfile({ display_name: shared.profile.display_name, photo_url: shared.profile.photo_url })' in app_js
     assert 'profile-row-migration.sql' not in app_js
-    assert 'Profile could not be created: ${lastError ? lastError.message' in app_js
+    assert 'Your shared app profile is missing.' in app_js
     assert "const names = [namespacedName(value), value]" not in app_js
     assert 'drop table if exists public.profiles' not in schema
     assert 'drop table if exists public.posts' not in schema

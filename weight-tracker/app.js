@@ -98,7 +98,7 @@ function showGate() {
   $("#gate-eyebrow").textContent = legacyMigration ? "ONE-TIME MIGRATION" : "ACCOUNT SIGNED IN";
   $("#gate-title").textContent = legacyMigration ? "Migrate your journal." : "Set up your journal.";
   $("#gate-description").textContent = legacyMigration
-    ? "You are signed in. This journal needs its previous password once to migrate to your account password."
+    ? "You are signed in. This journal needs its previous password once to migrate to your journal password."
     : "You are signed in. Choose a journal name and preferred unit to continue.";
   $("#open-journal").textContent = "Create my journal";
 }
@@ -293,7 +293,7 @@ async function enterAccount(accountPassword) {
   try {
     ({ data, key, salt } = await unlockDataWithMaterial(saved, accountMaterial));
     showDashboard();
-    notify("Signed in. Journal unlocked with your account password.");
+    notify("Journal unlocked.");
   } catch (error) {
     if (!(error instanceof DecryptionError)) throw error;
     salt = crypto.getRandomValues(new Uint8Array(16));
@@ -308,22 +308,14 @@ $("#account-form").addEventListener("submit", event => {
   event.preventDefault();
   action(async () => {
     const accountPassword = $("#account-password").value;
-    await server.signIn($("#account-username").value, accountPassword);
+    if (!await server.restore()) throw new Error("Sign in with your shared Alphadyn account first.");
     $("#account-password").value = "";
     await enterAccount(accountPassword);
   });
 });
 
-$("#sign-up").addEventListener("click", () => {
-  if (!$("#account-form").reportValidity()) return;
-  action(async () => {
-    const accountPassword = $("#account-password").value;
-    await server.signUp($("#account-username").value, accountPassword);
-    $("#account-password").value = "";
-    await enterAccount(accountPassword);
-    if (data) notify("Account created. Your journal is ready.");
-  });
-});
+$("#sign-up").addEventListener("click", () => window.AppAuth.open("signup"));
+$("#shared-signin").addEventListener("click", () => window.AppAuth.open());
 
 $("#profile-form").addEventListener("submit", event => {
   event.preventDefault();
@@ -334,7 +326,7 @@ $("#profile-form").addEventListener("submit", event => {
     if (!name) throw new Error("Please enter your name.");
     await persist({ version: 1, name, unit: $("#initial-unit").value, entries: [] });
     showDashboard();
-    notify("Journal created and encrypted with your account password.");
+    notify("Journal created and encrypted with your journal password.");
   });
 });
 
@@ -346,7 +338,7 @@ $("#legacy-unlock").addEventListener("submit", event => {
     await persist(unlocked.data, key, salt);
     legacyMigration = false;
     showDashboard();
-    notify("Journal migrated to encryption with your account password.");
+    notify("Journal migrated to encryption with your journal password.");
   });
 });
 
@@ -371,7 +363,7 @@ $("#import-local").addEventListener("click", () => action(async () => {
   }
   await persist(unlocked.data, key, salt);
   showDashboard();
-  notify("Browser journal imported and encrypted with your account password. The original remains in this browser.");
+  notify("Browser journal imported and encrypted with your journal password. The original remains in this browser.");
 }));
 
 $("#entry-form").addEventListener("submit", event => {
@@ -428,7 +420,7 @@ $("#edit-profile-form").addEventListener("submit", event => {
     $("#dashboard").hidden = false;
     $("#display-unit").value = data.unit;
     render();
-    notify("Profile saved and encrypted with your account password.");
+    notify("Profile saved and encrypted with your journal password.");
   });
 });
 
@@ -489,7 +481,7 @@ $("#logout").addEventListener("click", () => action(async () => {
 $("#backup").addEventListener("click", () => action(async () => {
   const envelope = await encryptData(data, key, salt);
   download(new Blob([JSON.stringify(envelope, null, 2)], { type: "application/json" }), `weight-tracker-backup-${today()}.json`);
-  notify("Encrypted backup downloaded. It uses your account password.");
+  notify("Encrypted backup downloaded. It uses your journal password.");
 }));
 
 $("#export-chart").addEventListener("click", () => action(async () => {
@@ -543,8 +535,19 @@ $("#restore-form").addEventListener("submit", event => {
     await persist(unlocked.data, key, salt);
     $("#restore-dialog").close();
     showDashboard();
-    notify("Backup restored and encrypted with your account password.");
+    notify("Backup restored and encrypted with your journal password.");
   });
 });
 
 showAccountGate();
+action(async () => {
+  const session = await server.restore();
+  $("#account-form").hidden = !session;
+  $("#shared-signin").hidden = Boolean(session);
+  $("#sign-up").hidden = Boolean(session);
+  if (session) {
+    $("#account-username").value = session.profile.username;
+    $("#logout").hidden = false;
+    $("#account-description").textContent = `Signed in as ${session.profile.display_name || session.profile.username}. Enter your journal password to unlock or create your encrypted journal.`;
+  }
+});

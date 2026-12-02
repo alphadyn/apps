@@ -6,7 +6,7 @@ from scripts.stage_pages import stage
 
 def test_staging_excludes_runtime_files_and_keeps_app_assets(tmp_path):
     source, output = tmp_path / "source", tmp_path / "public"
-    expected = {"index.html", "assets/brand/alphadyn-signika-mark.svg", "assets/brand/social-preview.png", "folio/index.html", "folio/app.js", "folio/styles.css", "folio/supabase-schema.sql"}
+    expected = {"index.html", "assets/responsive.css", "assets/brand/alphadyn-signika-mark.svg", "assets/brand/social-preview.png", "folio/index.html", "folio/app.js", "folio/styles.css", "folio/supabase-schema.sql"}
     excluded = {
         ".env", ".env.production", ".git/config", ".vscode/tasks.json",
         "nexus/cms_database.db", "nexus/cms_database.db-wal", "nexus/cms_database.db-shm",
@@ -51,3 +51,16 @@ def test_staging_excludes_runtime_files_and_keeps_app_assets(tmp_path):
             assert (root / relative).is_file(), f"{page} references missing brand asset: {relative}"
     assert not list(root.glob("alphadyn-signika-*")), "Shared branding belongs in assets/brand"
     assert not (root / "social-preview.png").exists(), "Portfolio preview belongs in assets/brand"
+
+    entries = [root / "index.html", *root.glob("*/index.html")]
+    for entry in entries:
+        content = entry.read_text()
+        assert re.search(r'<meta\s+name="viewport"\s+content="width=device-width,\s*initial-scale=1(?:\.0)?(?:,|")', content), entry
+        styles = re.findall(r'<link[^>]+href="([^"]+\.css)"', content)
+        assert styles[-1].endswith("assets/responsive.css"), entry
+        assert (entry.parent / styles[-1]).is_file(), entry
+    responsive = (root / "assets/responsive.css").read_text()
+    assert "min-height: 44px" in responsive
+    assert "font-size: 16px" in responsive
+    assert ":not([data-scaled-control])" in responsive
+    assert "button.dataset.scaledControl" in (root / "market-map/app.js").read_text()

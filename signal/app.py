@@ -23,6 +23,11 @@ capture_state: dict[str, object] = {
 }
 
 
+@app.get("/assets/responsive.css")
+def responsive_styles():
+    return send_file(Path(__file__).resolve().parents[1] / "assets" / "responsive.css")
+
+
 def extract_news_items(records: list[dict[str, object]], base_url: str) -> list[dict[str, object]]:
     """Normalize extracted Google News article cards into a stable JSON schema."""
     items: list[dict[str, object]] = []

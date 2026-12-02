@@ -2,12 +2,8 @@
 
 /* Pulse — social news aggregator frontend (vanilla JS, no build step). */
 
-/* Pulse talks directly to Supabase (PostgREST + Auth) over HTTPS — there is
- * no custom backend. Row Level Security in supabase-schema.sql enforces who
- * can read/write what; this module just wraps the raw REST/Auth calls. */
+/* Shared sign-in supplies identity; Supabase RLS still enforces app access. */
 const CONFIG = window.PULSE_SUPABASE || {};
-const EMAIL_DOMAIN = 'pulse.local';
-const SESSION_KEY = 'pulse_session';
 const TABLE_PREFIX = 'pulse_';
 const MAX_POST_ATTACHMENTS = 4;
 const MAX_ATTACHMENT_TOTAL_BYTES = 5 * 1024 * 1024;
@@ -41,58 +37,19 @@ function isMissingSchemaObjectError(message, candidate) {
   );
 }
 
-function usernameToEmail(username) {
-  return `${username.trim().toLowerCase()}@${EMAIL_DOMAIN}`;
-}
-
 function normalizeRole(value) {
   const text = String(value ?? 'user').trim().toLowerCase();
   return text === 'admin' ? 'admin' : 'user';
 }
 
 function getSession() {
-  try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (_) { return null; }
-}
-
-function saveSession(data) {
-  const user = data && data.user ? data.user : {};
-  const metadata = user.user_metadata || {};
-  const appMetadata = user.app_metadata || {};
-  const session = {
-    access_token: data.access_token,
-    refresh_token: data.refresh_token,
-    expires_at: Date.now() + (data.expires_in || 3600) * 1000,
-    user_id: (data.user && data.user.id) || null,
-    email: (data.user && data.user.email) || null,
-    username: ((data.user && data.user.user_metadata && data.user.user_metadata.username) || ((data.user && data.user.email) ? data.user.email.split('@')[0] : null) || null),
-    role: normalizeRole(metadata.role || metadata.user_role || appMetadata.role || appMetadata.user_role || 'user'),
-  };
-  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-  return session;
-}
-
-function clearSession() {
-  localStorage.removeItem(SESSION_KEY);
+  const data = AppAuth.current;
+  return data ? { ...data, user_id: data.user.id, username: data.profile.username,
+    role: normalizeRole(data.user.app_metadata?.role) } : null;
 }
 
 async function getAccessToken() {
-  const session = getSession();
-  if (!session) return null;
-  if (session.expires_at - 30000 > Date.now()) return session.access_token;
-  if (!session.refresh_token) { clearSession(); return null; }
-  try {
-    const res = await fetch(`${CONFIG.url}/auth/v1/token?grant_type=refresh_token`, {
-      method: 'POST',
-      headers: { apikey: CONFIG.anonKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh_token: session.refresh_token }),
-    });
-    if (!res.ok) { clearSession(); return null; }
-    const data = await res.json();
-    return saveSession(data).access_token;
-  } catch (_) {
-    clearSession();
-    return null;
-  }
+  return (await AppAuth.session())?.access_token || null;
 }
 
 async function currentVoterKey() {
@@ -107,20 +64,6 @@ async function currentVoterKey() {
 function parseResponseBody(text) {
   if (!text) return null;
   try { return JSON.parse(text); } catch (_) { return text; }
-}
-
-async function authFetch(path, body) {
-  const res = await fetch(`${CONFIG.url}/auth/v1/${path}`, {
-    method: 'POST',
-    headers: { apikey: CONFIG.anonKey, 'Content-Type': 'application/json' },
-    body: JSON.stringify(body || {}),
-  });
-  const data = parseResponseBody(await res.text());
-  if (!res.ok) {
-    const message = (data && (data.msg || data.error_description || data.message)) || `Request failed (${res.status})`;
-    throw new Error(message);
-  }
-  return data;
 }
 
 async function restFetch(method, table, { params, body, prefer, headers } = {}) {
@@ -245,32 +188,15 @@ async function fetchProfile(userId) {
   return (data && data[0]) || null;
 }
 
-async function ensureProfileRow(userId, fallbackUsername) {
+async function ensureProfileRow(userId) {
   let profile = await fetchProfile(userId);
   if (profile) return profile;
-
-  const username = (fallbackUsername || `user-${String(userId).slice(0, 8)}`).trim();
-  let lastError = null;
-  const candidates = [username, `user-${String(userId).slice(0, 8)}`];
-  for (const candidate of [...new Set(candidates)]) {
-    try {
-      const { data } = await restFetch('POST', 'profiles', {
-        body: {
-          id: userId,
-          username: candidate,
-          name: candidate,
-        },
-        prefer: 'return=representation',
-      });
-      profile = (data && data[0]) || null;
-      if (profile) return profile;
-    } catch (err) {
-      lastError = err;
-      profile = await fetchProfile(userId);
-      if (profile) return profile;
-    }
-  }
-  throw new Error(`Profile could not be created: ${lastError ? lastError.message : 'the database returned no row'}`);
+  const shared = await AppAuth.session();
+  if (!shared || shared.user.id !== userId) throw new Error('Sign in with this shared account before creating its app profile.');
+  await AppAuth.updateProfile({ display_name: shared.profile.display_name, photo_url: shared.profile.photo_url });
+  profile = await fetchProfile(userId);
+  if (!profile) throw new Error('Your shared app profile is missing. Ask the administrator to reapply auth/schema.sql.');
+  return profile;
 }
 
 async function fetchAvatars(ids) {
@@ -340,56 +266,41 @@ async function buildCommentTree(rows) {
 
 const pulse = {
   async register(username, password) {
-    username = username.trim();
-    if (!/^[A-Za-z0-9_.-]{3,32}$/.test(username)) throw new Error('Username must be 3-32 characters (letters, numbers, _ . -).');
-    if (password.length < 8) throw new Error('Password must be at least 8 characters.');
-    const data = await authFetch('signup', { email: usernameToEmail(username), password, data: { username } });
-    if (!data.access_token) {
-      throw new Error('Sign-up succeeded but no session was returned. Ask the site owner to disable "Confirm email" in Supabase Auth settings (see README).');
-    }
-    saveSession(data);
+    const data = await AppAuth.signup(username, password);
     const profile = await fetchProfile(data.user.id);
     if (profile) return toUser(profile);
-    const ensured = await ensureProfileRow(data.user.id, username);
+    const ensured = await ensureProfileRow(data.user.id);
     return toUser(ensured) || authUserToUser(data.user);
   },
 
   async login(username, password) {
-    const data = await authFetch('token?grant_type=password', { email: usernameToEmail(username), password });
-    saveSession(data);
+    const data = await AppAuth.login(username, password);
     const profile = await fetchProfile(data.user.id);
     if (profile) return toUser(profile);
-    const ensured = await ensureProfileRow(data.user.id, username);
+    const ensured = await ensureProfileRow(data.user.id);
     return toUser(ensured) || authUserToUser(data.user);
   },
 
   async logout() {
-    const session = getSession();
-    if (session && session.access_token) {
-      try {
-        await fetch(`${CONFIG.url}/auth/v1/logout`, {
-          method: 'POST',
-          headers: { apikey: CONFIG.anonKey, Authorization: `Bearer ${session.access_token}` },
-        });
-      } catch (_) { /* best effort */ }
-    }
-    clearSession();
+    await AppAuth.logout();
   },
 
   async me() {
+    localStorage.removeItem('pulse_session');
+    await AppAuth.session();
     const session = getSession();
     if (!session || !session.user_id) return null;
     const token = await getAccessToken();
     if (!token) return null;
     let profile = await fetchProfile(session.user_id);
     if (!profile) {
-      profile = await ensureProfileRow(session.user_id, session.username || (session.email ? session.email.split('@')[0] : null));
+      profile = await ensureProfileRow(session.user_id);
     }
     if (profile) return toUser(profile);
     if (session.role === 'admin') {
       return authUserToUser({
         id: session.user_id,
-        email: session.email || `${session.username || 'user'}@${EMAIL_DOMAIN}`,
+        email: '',
         user_metadata: { username: session.username || 'user', role: 'admin' },
       });
     }
@@ -411,17 +322,11 @@ const pulse = {
     const session = getSession();
     if (!session || !session.user_id) throw new Error('Log in to set a profile picture.');
     if (avatarDataUrl) {
-      if (!/^data:image\/(png|jpeg|jpg|gif|webp|svg\+xml);base64,/.test(avatarDataUrl)) {
-        throw new Error('Avatar must be a PNG, JPEG, GIF, WEBP, or SVG image.');
+      if (!/^data:image\/(png|jpeg|webp);base64,/.test(avatarDataUrl)) {
+        throw new Error('Avatar must be a PNG, JPEG or WebP image.');
       }
-      if ((avatarDataUrl.length * 3) / 4 > 256 * 1024) throw new Error('Avatar image must be smaller than 256KB.');
     }
-    await ensureProfileRow(session.user_id, session.username || (session.email ? session.email.split('@')[0] : null));
-    await restFetch('PATCH', 'profiles', {
-      params: { id: `eq.${session.user_id}` },
-      body: { avatar_data_url: avatarDataUrl },
-      prefer: 'return=minimal',
-    });
+    await AppAuth.updateProfile({ display_name: AppAuth.current.profile.display_name, photo_url: avatarDataUrl || '' });
   },
 
   async updateProfile({ username, name, status, profileUrl, avatar }) {
@@ -431,9 +336,7 @@ const pulse = {
     name = (name || '').trim();
     status = (status || '').trim();
     profileUrl = (profileUrl || '').trim();
-    if (!/^[A-Za-z0-9_.-]{3,32}$/.test(username)) {
-      throw new Error('Username must be 3-32 characters (letters, numbers, _ . -).');
-    }
+    if (username !== session.username) throw new Error('Your shared username cannot be changed here.');
     if (name.length > 80) throw new Error('Display name must be 80 characters or fewer.');
     if (status.length > 160) throw new Error('Status must be 160 characters or fewer.');
     if (profileUrl) {
@@ -442,15 +345,15 @@ const pulse = {
       if (!['http:', 'https:'].includes(parsedUrl.protocol)) throw new Error('Profile URL must use http or https.');
       if (profileUrl.length > 2000) throw new Error('Profile URL must be 2000 characters or fewer.');
     }
-    if (avatar && (!/^data:image\/(png|jpeg|jpg|gif|webp|svg\+xml);base64,/.test(avatar)
-      || (avatar.length * 3) / 4 > 256 * 1024)) {
-      throw new Error('Avatar must be a supported image smaller than 256KB.');
+    if (avatar && !/^data:image\/(png|jpeg|webp);base64,/.test(avatar)) {
+      throw new Error('Avatar must be a PNG, JPEG or WebP image up to 250KB.');
     }
-    const existing = await ensureProfileRow(session.user_id, session.username || (session.email ? session.email.split('@')[0] : null));
+    const existing = await ensureProfileRow(session.user_id);
     if (!existing) throw new Error('Profile could not be created. Refresh the page and try again.');
+    await AppAuth.updateProfile({ display_name: name, photo_url: avatar || '' });
     await restFetch('PATCH', 'profiles', {
       params: { id: `eq.${session.user_id}` },
-      body: { username, name, status, profile_url: profileUrl || null, avatar_data_url: avatar || null },
+      body: { status, profile_url: profileUrl || null },
       prefer: 'return=minimal',
     });
     const updated = await fetchProfile(session.user_id);
@@ -813,8 +716,10 @@ async function refreshMe() {
     if (state.user && state.user.role !== 'admin' && await pulse.isAdmin()) {
       state.user.role = 'admin';
     }
-  } catch (_) {
+  } catch (error) {
     state.user = null;
+    console.error('Pulse shared sign-in:', error);
+    toast(error.message || 'Shared sign-in could not be restored.');
   }
   renderAuthNav();
 }
@@ -870,7 +775,7 @@ function openAvatarModal() {
     const file = fileInput.files[0];
     if (!file) return;
     if (!file.type.startsWith('image/')) { errorEl.textContent = 'Please choose an image file.'; errorEl.hidden = false; return; }
-    if (file.size > 256 * 1024) { errorEl.textContent = 'Image must be smaller than 256KB.'; errorEl.hidden = false; return; }
+    if (file.size > 250 * 1024) { errorEl.textContent = 'Image must be 250KB or smaller.'; errorEl.hidden = false; return; }
     errorEl.hidden = true;
     pendingDataUrl = await readFileAsDataUrl(file);
     refreshPreview();
@@ -1603,7 +1508,7 @@ async function openPublicProfile(id, { updateUrl = true } = {}) {
   try {
     let profile = await fetchProfile(id);
     if (!profile && state.user && state.user.id === id) {
-      profile = await ensureProfileRow(id, state.user.username);
+      profile = await ensureProfileRow(id);
     }
     if (!profile) throw new Error('Profile not found.');
     const user = toUser(profile);
@@ -1647,8 +1552,8 @@ function renderProfileView() {
         </div>
       </div>
       <form id="profile-form" class="profile-form">
-        <label>Username <span class="muted small">(3-32 letters, numbers, _ . -)</span>
-          <input type="text" id="profile-username" value="${escapeHtml(user.username)}" required minlength="3" maxlength="32" autocomplete="username">
+        <label>Shared username
+          <input type="text" id="profile-username" value="${escapeHtml(user.username)}" readonly autocomplete="username">
         </label>
         <label>Name
           <input type="text" id="profile-name" value="${escapeHtml(user.name === user.username ? '' : user.name)}" maxlength="80" autocomplete="name" placeholder="Optional">
@@ -1660,8 +1565,8 @@ function renderProfileView() {
           <input type="url" id="profile-url" value="${escapeHtml(user.profileUrl)}" maxlength="2000" placeholder="https://example.com/you">
         </label>
         <label>Profile picture
-          <input type="file" id="profile-avatar" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml">
-          <span class="muted small">PNG, JPEG, GIF, WEBP, or SVG up to 256KB.</span>
+          <input type="file" id="profile-avatar" accept="image/png,image/jpeg,image/webp">
+          <span class="muted small">PNG, JPEG or WebP up to 250KB. Name and photo are shared across apps.</span>
         </label>
         <div class="profile-avatar-preview" id="profile-avatar-preview">${avatarHtml(user.avatar, user.username, 'avatar-lg')}</div>
         <button type="button" class="btn ghost profile-remove-avatar" id="profile-remove-avatar">Remove picture</button>
@@ -1679,7 +1584,7 @@ function renderProfileView() {
     const file = avatarInput.files[0];
     if (!file) return;
     if (!file.type.startsWith('image/')) { toast('Please choose an image file.'); avatarInput.value = ''; return; }
-    if (file.size > 256 * 1024) { toast('Image must be smaller than 256KB.'); avatarInput.value = ''; return; }
+    if (file.size > 250 * 1024) { toast('Image must be 250KB or smaller.'); avatarInput.value = ''; return; }
     pendingAvatar = await readFileAsDataUrl(file);
     preview.innerHTML = avatarHtml(pendingAvatar, user.username, 'avatar-lg');
   };

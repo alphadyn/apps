@@ -21,7 +21,7 @@
   }
   function setDirty(value) {
     dirty = value;
-    $('#save-state').textContent = value ? 'Unsaved changes' : 'No unsaved changes';
+    $('#save-state').textContent = value ? 'Unsaved changes' : '';
   }
   function canDiscard() {
     return !dirty || window.confirm('Discard unsaved account changes?');
@@ -72,6 +72,9 @@
   }
   function closeEditor() {
     selected = null;
+    editForm.elements.initial_password.value = '';
+    $('#password').reset();
+    $('#delete').reset();
     setDirty(false);
     $('#editor').hidden = true;
     $('#empty-editor').hidden = false;
@@ -79,13 +82,23 @@
     renderUsers();
   }
   function edit(user) {
-    const changed = selected !== user.id;
-    selected = user.id;
+    const creating = !user.id;
+    const changed = creating || selected !== user.id;
+    selected = user.id || null;
     setDirty(false);
     $('#editor').hidden = false;
     $('#empty-editor').hidden = true;
     $('#dashboard').dataset.editing = 'true';
-    $('#editing').textContent = user.username;
+    $('#editing').textContent = creating ? 'New account' : user.username;
+    $('#save-account').textContent = creating ? 'Create account' : 'Save changes';
+    $('#display-name-field').hidden = creating;
+    $('#initial-password-field').hidden = !creating;
+    editForm.elements.initial_password.disabled = !creating;
+    editForm.elements.initial_password.required = creating;
+    editForm.elements.initial_password.value = '';
+    $('#new-account-note').hidden = !creating;
+    $('#access-settings').hidden = creating;
+    $('#existing-account-actions').hidden = creating;
     for (const name of ['username', 'display_name', 'pulse_role', 'experiences_role']) {
       editForm.elements[name].value = user[name] ?? (name.endsWith('_role') ? 'user' : '');
     }
@@ -152,36 +165,47 @@
     closeEditor();
     $('#search').focus();
   };
+  $('#cancel').onclick = $('#back').onclick;
+  $('#new-account').onclick = () => {
+    if (!canDiscard()) return;
+    edit({ username: '', display_name: '', is_admin: false, disabled: false, permissions: {}, folio_memberships: [] });
+    renderUsers();
+    editForm.elements.username.focus();
+  };
   $('#refresh').onclick = () => {
-    if (canDiscard()) action(async () => { await load(); status('Accounts refreshed.'); });
+    if (canDiscard()) action(async () => {
+      if (!selected) closeEditor();
+      await load();
+      status('Accounts refreshed.');
+    });
   };
   window.addEventListener('beforeunload', event => {
     if (dirty) { event.preventDefault(); event.returnValue = ''; }
   });
-  $('#create').onsubmit = event => {
-    event.preventDefault();
-    if (!canDiscard()) return;
-    action(async () => {
-      const data = new FormData(event.target);
-      const created = await AppAuth.admin({ action: 'create', username: data.get('username'), password: data.get('password') });
-      closeEditor();
-      selected = created.id;
-      setDirty(false);
-      event.target.reset();
-      $('#create-panel').open = false;
-      await load();
-      status('Account created. You can now edit its privileges.');
-      return $('#editing');
-    });
-  };
   editForm.onsubmit = event => {
     event.preventDefault();
     const form = editForm.elements;
+    if (!selected) {
+      action(async () => {
+        const created = await AppAuth.admin({ action: 'create', username: form.username.value, password: form.initial_password.value });
+        form.initial_password.value = '';
+        form.initial_password.disabled = true;
+        form.initial_password.required = false;
+        selected = created.id;
+        setDirty(false);
+        $('#initial-password-field').hidden = true;
+        $('#save-account').textContent = 'Save changes';
+        await load();
+        status('Account created. Ready to use in all apps.');
+        return $('#editing');
+      });
+      return;
+    }
     const changes = Object.fromEntries(['username', 'display_name', 'pulse_role', 'experiences_role'].map(name => [name, form[name].value]));
     changes.is_admin = form.is_admin.checked;
     changes.disabled = form.disabled.checked;
     changes.permissions = Object.fromEntries(Object.keys(apps).map(app => [app, form[app].checked]));
-    action(() => save(changes, 'Account and permissions saved.'));
+    action(() => save(changes, 'Changes saved.'));
   };
   $('#membership').onsubmit = event => {
     event.preventDefault();
@@ -214,6 +238,6 @@
     if (!session?.profile.is_admin) throw new Error('Sign in with an enabled SSO administrator account to continue.');
     await load();
     $('#dashboard').hidden = false;
-    status('Administrator access verified.');
+    status('');
   });
 })();

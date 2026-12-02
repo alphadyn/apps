@@ -73,6 +73,11 @@ def test_staging_excludes_runtime_files_and_keeps_app_assets(tmp_path):
     assert set(re.findall(r"\$\('#([^']+)'\)", admin_js)) <= set(admin_ids)
     for asset in re.findall(r'(?:src|href)="([^"]+\.(?:js|css))"', admin):
         assert (root / "auth" / asset).is_file()
+    account = (root / "auth/index.html").read_text()
+    account_ids = re.findall(r'\bid="([^"]+)"', account)
+    assert len(account_ids) == len(set(account_ids)), "Account screen has duplicate HTML IDs"
+    account_js = (root / "auth/page.js").read_text()
+    assert set(re.findall(r"\$\('#([\w-]+)'\)", account_js)) <= set(account_ids)
     account_apps = {"experiences", "folio", "people", "pulse", "weight-tracker"}
     for entry in root.glob("*/index.html"):
         if entry.parent.name == "auth":

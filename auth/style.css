@@ -1,4 +1,4 @@
-:root { color-scheme: dark; font: 16px/1.5 system-ui, sans-serif; background: #090e1b; color: #f4f7ff; }
+:root { color-scheme: dark; font: 16px/1.5 system-ui, sans-serif; background: #0a101c; color: #eef2fa; }
 body { margin: 0; padding: 32px 16px; }
 main { max-width: 430px; margin: 5vh auto; }
 h1 { font-size: 1.8rem; }
@@ -7,6 +7,44 @@ label { display: block; margin: 18px 0 8px; }
 input:not([type=checkbox]) { box-sizing: border-box; display: block; width: 100%; padding: 12px; margin-top: 6px; border: 1px solid #536078; border-radius: 6px; background: #121b2d; color: inherit; font: inherit; }
 button { padding: 10px 14px; margin: 16px 6px 6px 0; border: 1px solid #536078; border-radius: 6px; background: #182b36; color: inherit; font: inherit; cursor: pointer; }
 button:disabled { opacity: .6; cursor: wait; }
+.muted { color: #9daec6; }
+.brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: #eef2fa; font-size: 1.05rem; font-weight: 650; letter-spacing: -.025em; }
+.brand img { border-radius: 0; }
+.account-page { background: radial-gradient(ellipse at top, #17253a 0, transparent 65%); min-height: 100svh; box-sizing: border-box; padding: 48px 20px; }
+.account-card { max-width: 400px; margin: 3vh auto; padding: 32px; border: 1px solid #2e3b51; border-radius: 16px; background: #0e1625; box-shadow: 0 24px 80px #0003; }
+.account-heading { margin: 28px 0 24px; }
+.account-heading h1 { margin: 0 0 6px; font-size: 1.65rem; letter-spacing: -.035em; }
+.account-heading p { margin: 0; font-size: .95rem; }
+.account-card label { font-size: .9rem; font-weight: 500; margin: 20px 0 6px; }
+.account-card input:not([type=checkbox]) { min-height: 46px; border-color: #3a4b64; border-radius: 8px; background: #111d2f; }
+.account-card input[type=file] { padding: 10px; font-size: .85rem; }
+.account-card input::file-selector-button { border: 0; border-radius: 4px; background: #293d54; color: inherit; padding: 5px 8px; margin-right: 8px; font: inherit; cursor: pointer; }
+.account-card button { min-height: 44px; margin: 0; border-radius: 8px; font-size: .9rem; }
+.account-card button.primary { background: #6ee7d2; border-color: #6ee7d2; color: #092027; font-weight: 650; margin-top: 24px; }
+.account-card button.primary:hover:not(:disabled) { background: #93f0e0; }
+.account-card button.quiet { background: transparent; border-color: transparent; color: #a9bad1; }
+.account-card button.quiet:hover:not(:disabled) { color: #eef2fa; background: #1b2a40; }
+.full-width { width: 100%; }
+.account-card .full-width + .full-width { margin-top: 8px; }
+.field-help { font-size: .78rem; color: #9daec6; margin: 6px 0 0; }
+.password-input { position: relative; }
+.account-card .password-input input { padding-right: 72px; }
+.account-card .password-input button { position: absolute; right: 3px; top: 3px; bottom: 3px; padding: 6px 12px; min-height: 40px; }
+.profile-identity { display: flex; align-items: center; gap: 14px; padding-bottom: 20px; border-bottom: 1px solid #2e3b51; }
+.profile-identity #username { margin: 0; font-weight: 600; }
+.avatar { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; background: #203d42; color: #8cebd9; font-size: 1.25rem; }
+.profile-identity img { flex-shrink: 0; }
+.account-card .checkbox-label { display: flex; gap: 8px; align-items: center; min-height: 44px; margin-top: 4px; font-size: .85rem; }
+.checkbox-label input { width: 16px; height: 16px; accent-color: #6ee7d2; }
+.account-card #status { margin: 0 0 18px; padding: 10px 12px; border-radius: 8px; background: #172a35; font-size: .85rem; }
+.account-card #status:empty { display: none; }
+.account-card #status[data-error=true] { color: #ffc0c5; background: #321d2b; }
+.account-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 16px; border-top: 1px solid #2e3b51; margin-top: 24px; padding-top: 20px; font-size: .85rem; }
+.account-links a { text-decoration: none; }
+.account-links a:hover { text-decoration: underline; }
+.session-note { color: #91a1b9; text-align: center; font-size: .75rem; margin: 20px 0 0; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid #6ee7d2; outline-offset: 3px; }
+@media (max-width: 480px) { .account-page { padding: 20px 12px; } .account-card { padding: 24px 20px; margin: 0 auto; } }
 small { color: #a4b1ca; }
 #status { overflow-wrap: anywhere; }
 #username { overflow-wrap: anywhere; }

@@ -203,8 +203,13 @@ The API rechecks administrator status in the database on every request.
 
 The desktop screen pairs a searchable account directory with a detail editor.
 On mobile, selecting an account opens the editor with a **Back to users**
-control. Create-account, membership, password-reset, deletion and activity
-sections expand only when needed. Unsaved account edits prompt before switching
+control. **New account** opens the same editor with just a username and password;
+new accounts start with ordinary privileges and access to all participating apps.
+Existing accounts show their username and display name first, with **Access &
+permissions**, membership, password-reset, deletion and activity sections
+collapsed until needed. Sign-in, signup and profile screens share the same visual
+style, with an explicit password visibility control on sign-in/signup.
+Unsaved account edits prompt before switching
 users, refreshing or leaving the page. Mutations temporarily lock the dashboard
 to prevent overlapping requests or changing the target account mid-operation.
 

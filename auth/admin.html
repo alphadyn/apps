@@ -14,9 +14,8 @@
 <body>
   <main>
     <header class="page-header">
-      <nav aria-label="Account navigation"><a href="index.html">Your account</a><a href="../">Alphadyn Apps</a></nav>
+      <nav aria-label="Account navigation"><a class="brand" href="../"><img src="../assets/brand/alphadyn-signika-mark.svg" width="28" height="28" alt="">Alphadyn</a><a href="index.html">Your account</a></nav>
       <h1>Account administration</h1>
-      <p class="muted">Manage shared accounts, app access and privileges.</p>
     </header>
     <p id="status" role="status" aria-live="polite">Checking administrator access...</p>
     <div id="dashboard" hidden>
@@ -24,43 +23,38 @@
         <aside id="directory" class="panel" aria-labelledby="users-heading">
           <div class="section-heading">
             <h2 id="users-heading">Users <span id="user-count" class="badge">0</span></h2>
-            <button id="refresh" type="button" class="quiet">Refresh users</button>
+            <button id="refresh" type="button" class="quiet">Refresh</button>
           </div>
+          <button id="new-account" type="button" class="primary">New account</button>
           <label for="search">Find a user</label>
           <input id="search" type="search" autocomplete="off" placeholder="Username or display name">
           <p id="search-result" class="muted small" role="status"></p>
           <div id="users" aria-label="User accounts"></div>
-          <details id="create-panel" class="secondary">
-            <summary>Create account</summary>
-            <form id="create">
-              <label>Username<input name="username" autocomplete="off" autocapitalize="none" spellcheck="false" pattern="[A-Za-z0-9]{3,}" minlength="3" required></label>
-              <label>Initial password<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="1024" required></label>
-              <p class="muted small">New accounts have access to all participating apps, without administrator privileges.</p>
-              <button class="primary">Create account</button>
-            </form>
-          </details>
         </aside>
         <section id="empty-editor" class="panel empty-state" aria-labelledby="empty-heading">
           <h2 id="empty-heading">Select an account</h2>
-          <p class="muted">Choose a user to manage their profile, app access and privileges, or create an account.</p>
+          <p class="muted">Choose a user or select New account.</p>
         </section>
         <section id="editor" class="panel" aria-labelledby="editing" hidden>
           <div class="editor-heading">
             <button id="back" class="quiet" type="button">Back to users</button>
-            <div><p class="eyebrow">Account details</p><h2 id="editing" tabindex="-1"></h2></div>
+            <h2 id="editing" tabindex="-1"></h2>
           </div>
           <form id="edit">
             <div class="field-grid">
               <label>Username<input name="username" pattern="[A-Za-z0-9]{3,}" minlength="3" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
-              <label>Display name<input name="display_name" maxlength="80"></label>
+              <label id="display-name-field">Display name<input name="display_name" maxlength="80"></label>
+              <label id="initial-password-field" hidden>Password<input name="initial_password" type="password" autocomplete="new-password" minlength="8" maxlength="1024" disabled></label>
             </div>
+            <p id="new-account-note" class="muted small" hidden>Use at least three letters or numbers and a password of at least eight characters. No email needed. New accounts can use all apps; permissions can be changed after creation.</p>
+            <details id="access-settings" class="secondary">
+              <summary>Access &amp; permissions</summary>
             <div class="field-grid account-flags">
-              <label class="check"><input name="is_admin" type="checkbox"><span>SSO administrator<small>Manage all shared accounts.</small></span></label>
-              <label class="check"><input name="disabled" type="checkbox"><span>Disable account<small>Block sign-in and protected app access.</small></span></label>
+              <label class="check"><input name="is_admin" type="checkbox"><span>Administrator<small>Manage shared accounts.</small></span></label>
+              <label class="check"><input name="disabled" type="checkbox"><span>Disable account<small>Block protected app access.</small></span></label>
             </div>
             <fieldset>
               <legend>App access</legend>
-              <p class="muted small">Allow this account to use each app. Existing ownership rules still apply.</p>
               <div id="permissions" class="permission-grid"></div>
             </fieldset>
             <fieldset>
@@ -69,10 +63,12 @@
                 <label>Pulse role<select name="pulse_role"><option value="user">User</option><option value="admin">Administrator</option></select></label>
                 <label>Experiences role<select name="experiences_role"><option value="user">User</option><option value="admin">Administrator</option></select></label>
               </div>
-              <p class="muted small">People and Weight Tracker keep ownership-based permissions. App access does not grant Folio membership or access to private data.</p>
+              <p class="muted small">App access does not grant workspace membership or access to someone else's private data.</p>
             </fieldset>
-            <div class="save-bar"><span id="save-state" class="muted small">No unsaved changes</span><button class="primary">Save user and permissions</button></div>
+            </details>
+            <div class="save-bar"><span id="save-state" class="muted small"></span><div class="form-actions"><button id="cancel" type="button" class="quiet">Cancel</button><button id="save-account" class="primary">Save changes</button></div></div>
           </form>
+          <div id="existing-account-actions">
           <details class="secondary">
             <summary>Folio memberships</summary>
             <ul id="memberships" class="plain-list"></ul>
@@ -101,6 +97,7 @@
               <button class="danger">Delete account permanently</button>
             </form>
           </details>
+          </div>
         </section>
       </div>
       <details class="panel activity">

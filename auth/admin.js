@@ -3,6 +3,8 @@
   const $ = selector => document.querySelector(selector);
   const apps = { folio: 'Folio', people: 'People', pulse: 'Pulse', experiences: 'Experiences', 'weight-tracker': 'Weight Tracker' };
   const editForm = $('#edit');
+  const accountFields = ['username', 'display_name', 'pulse_role', 'experiences_role'];
+  const accountFlags = ['is_admin', 'disabled'];
   let users = [];
   let spaces = [];
   let selected = null;
@@ -68,7 +70,9 @@
       };
       return button;
     }));
-    if (!matches.length) $('#users').append(text('p', 'No accounts match your search.', 'muted small'));
+    if (!matches.length) {
+      $('#users').append(text('p', query ? 'No accounts match your search.' : 'No accounts yet.', 'muted small'));
+    }
   }
   function closeEditor() {
     selected = null;
@@ -99,10 +103,10 @@
     $('#new-account-note').hidden = !creating;
     $('#access-settings').hidden = creating;
     $('#existing-account-actions').hidden = creating;
-    for (const name of ['username', 'display_name', 'pulse_role', 'experiences_role']) {
+    for (const name of accountFields) {
       editForm.elements[name].value = user[name] ?? (name.endsWith('_role') ? 'user' : '');
     }
-    for (const name of ['is_admin', 'disabled']) editForm.elements[name].checked = user[name];
+    for (const name of accountFlags) editForm.elements[name].checked = user[name];
     $('#permissions').replaceChildren(...Object.entries(apps).map(([app, title]) => {
       const label = document.createElement('label');
       label.className = 'check';
@@ -160,12 +164,13 @@
   }
   $('#search').oninput = renderUsers;
   editForm.oninput = () => setDirty(true);
-  $('#back').onclick = () => {
+  function cancelEdit() {
     if (!canDiscard()) return;
     closeEditor();
     $('#search').focus();
-  };
-  $('#cancel').onclick = $('#back').onclick;
+  }
+  $('#back').onclick = cancelEdit;
+  $('#cancel').onclick = cancelEdit;
   $('#new-account').onclick = () => {
     if (!canDiscard()) return;
     edit({ username: '', display_name: '', is_admin: false, disabled: false, permissions: {}, folio_memberships: [] });
@@ -188,22 +193,19 @@
     if (!selected) {
       action(async () => {
         const created = await AppAuth.admin({ action: 'create', username: form.username.value, password: form.initial_password.value });
-        form.initial_password.value = '';
-        form.initial_password.disabled = true;
-        form.initial_password.required = false;
-        selected = created.id;
-        setDirty(false);
-        $('#initial-password-field').hidden = true;
-        $('#save-account').textContent = 'Save changes';
+        edit({
+          id: created.id, username: form.username.value,
+          display_name: form.username.value.slice(0, 80),
+          is_admin: false, disabled: false, permissions: {}, folio_memberships: [],
+        });
         await load();
         status('Account created. Ready to use in all apps.');
         return $('#editing');
       });
       return;
     }
-    const changes = Object.fromEntries(['username', 'display_name', 'pulse_role', 'experiences_role'].map(name => [name, form[name].value]));
-    changes.is_admin = form.is_admin.checked;
-    changes.disabled = form.disabled.checked;
+    const changes = Object.fromEntries(accountFields.map(name => [name, form[name].value]));
+    for (const name of accountFlags) changes[name] = form[name].checked;
     changes.permissions = Object.fromEntries(Object.keys(apps).map(app => [app, form[app].checked]));
     action(() => save(changes, 'Changes saved.'));
   };

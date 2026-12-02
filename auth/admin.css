@@ -1,29 +1,17 @@
-:root { --border: #2e3b51; --muted: #a4b1ca; --accent: #6ee7d2; }
 body { padding: 28px 24px; }
 main { max-width: 1200px; margin: 0 auto; }
 nav, .section-heading, .save-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 nav { justify-content: flex-start; gap: 24px; flex-wrap: wrap; }
 .page-header { margin-bottom: 24px; }
 .page-header h1 { margin: 24px 0 4px; font-size: clamp(1.5rem, 3vw, 2rem); letter-spacing: -.025em; }
-.page-header p { margin: 0; }
-.muted { color: var(--muted); }
 .small, small { font-size: .85rem; }
 #status { position: sticky; top: 8px; z-index: 2; min-height: 24px; margin: 16px 0; padding: 10px 14px; background: #101c2b; border: 1px solid var(--border); border-radius: 8px; }
 #status[data-error="true"] { color: #ffbaba; border-left: 3px solid #ef8585; }
-#status:empty { display: none; }
 .workspace { display: grid; grid-template-columns: minmax(260px, 320px) minmax(0, 1fr); align-items: start; gap: 24px; }
-.panel { min-width: 0; padding: 24px; border: 1px solid var(--border); border-radius: 12px; background: #0e1625; }
+.panel { min-width: 0; padding: 24px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
 h2 { margin: 0; font-size: 1.15rem; overflow-wrap: anywhere; }
 p { overflow-wrap: anywhere; }
-button { min-height: 44px; margin: 0; border-color: #42536d; background: #1b2a3e; font-size: .9rem; }
-button:hover:not(:disabled) { background: #263b51; }
-button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-button.primary { background: #6ee7d2; border-color: #6ee7d2; color: #081c21; font-weight: 650; }
-button.primary:hover:not(:disabled) { background: #97f2e2; }
-button.quiet { background: transparent; padding: 8px 10px; }
-label { margin: 16px 0 0; font-size: .9rem; }
-input:not([type=checkbox]), select { min-height: 44px; border-color: #42536d; background: #121e30; }
-select { box-sizing: border-box; display: block; width: 100%; margin-top: 6px; padding: 12px; border: 1px solid #42536d; border-radius: 6px; color: inherit; font: inherit; }
+button.quiet { padding: 8px 10px; }
 input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); flex-shrink: 0; margin: 0; }
 .check { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 10px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
 .check small { display: block; margin-top: 4px; font-weight: normal; }

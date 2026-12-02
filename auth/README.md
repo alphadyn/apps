@@ -209,6 +209,8 @@ Existing accounts show their username and display name first, with **Access &
 permissions**, membership, password-reset, deletion and activity sections
 collapsed until needed. Sign-in, signup and profile screens share the same visual
 style, with an explicit password visibility control on sign-in/signup.
+Both screens reuse the same control styles and color tokens. Account forms are
+locked during requests so a pending save cannot overwrite further typing.
 Unsaved account edits prompt before switching
 users, refreshing or leaving the page. Mutations temporarily lock the dashboard
 to prevent overlapping requests or changing the target account mid-operation.

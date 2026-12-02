@@ -36,6 +36,10 @@ private. Do not put sensitive information in them.
    [client.js](client.js)). All app wrappers and preview builders use it.
 2. Ensure the target contains the needed app tables. Run the additive Folio,
    People (including communities), Experiences and Weight Tracker schemas.
+   If the target still contains `kinship_*` tables, first run
+   [People's rename migration](../people/rename-kinship-to-people.sql). It
+   preserves existing rows and relationships and refuses old/new table conflicts;
+   do not create empty parallel People tables instead.
    For **fresh Pulse installations only**, run its initial schema. **Never
    rerun Pulse's initial schema on existing data**: it drops its tables.
    Use Pulse's existing additive migrations when appropriate.
@@ -108,6 +112,14 @@ Preserve UUIDs/password hashes where supported; otherwise create a reviewed ID
 mapping and migrate every foreign key together. This repository change does not
 copy live databases or prove ownership. Keep the original project and backups
 until migration and authorization checks have passed.
+
+An administrator may explicitly approve a **new-account-only cutover** before
+legacy migration. In that mode, keep both source projects and all legacy users
+and data intact, but explain that old credentials and private app data will not
+be available through shared sign-in yet. New accounts are separate identities,
+not replacements for old accounts, even if their names match. Existing-user
+enrollment, ownership review and any cross-project data copy remain outstanding;
+a successful new-account deployment does not complete those migration steps.
 
 For Weight Tracker, retain the previous account password as the **journal
 password**. Shared sign-in restores identity automatically, but cannot derive a

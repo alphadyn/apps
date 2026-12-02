@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="same-origin">
+  <title>Account administration - Alphadyn</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="admin.css">
+  <link rel="stylesheet" href="../assets/responsive.css">
+  <script defer src="client.js"></script>
+  <script defer src="admin.js"></script>
+</head>
+<body>
+  <main>
+    <nav><a href="index.html">Your account</a> <a href="../">Alphadyn Apps</a></nav>
+    <h1>Account administration</h1>
+    <p id="status" role="status" aria-live="polite">Checking administrator access...</p>
+    <div id="dashboard" hidden>
+      <section>
+        <h2>Create account</h2>
+        <form id="create">
+          <label>Username<input name="username" autocomplete="off" pattern="[A-Za-z0-9]{3,}" minlength="3" required></label>
+          <label>Initial password<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="1024" required></label>
+          <p><small>New accounts start with no administrator privileges and access to all participating apps.</small></p>
+          <button>Create account</button>
+        </form>
+      </section>
+      <section>
+        <h2>Users</h2>
+        <label>Find a user<input id="search" type="search" autocomplete="off"></label>
+        <button id="refresh" type="button">Refresh users</button>
+        <div id="users"></div>
+      </section>
+      <section id="editor" hidden>
+        <h2 id="editing"></h2>
+        <form id="edit">
+          <label>Username<input name="username" pattern="[A-Za-z0-9]{3,}" minlength="3" autocomplete="off" required></label>
+          <label>Display name<input name="display_name" maxlength="80"></label>
+          <label><input name="is_admin" type="checkbox"> SSO administrator</label>
+          <label><input name="disabled" type="checkbox"> Disable account</label>
+          <fieldset><legend>App access</legend><div id="permissions"></div></fieldset>
+          <fieldset><legend>App privileges</legend>
+            <label>Pulse role<select name="pulse_role"><option value="user">User</option><option value="admin">Administrator</option></select></label>
+            <label>Experiences role<select name="experiences_role"><option value="user">User</option><option value="admin">Administrator</option></select></label>
+            <p><small>App access never grants workspace membership or access to another person's private data. People and Weight Tracker retain ownership-based permissions.</small></p>
+          </fieldset>
+          <button>Save user and permissions</button>
+        </form>
+        <h3>Folio memberships</h3>
+        <ul id="memberships"></ul>
+        <form id="membership">
+          <label>Workspace<select name="space_id" required></select></label>
+          <label>Membership<select name="role"><option value="editor">Editor</option><option value="none">Remove membership</option></select></label>
+          <button>Update membership</button>
+        </form>
+        <h3>Reset account password</h3>
+        <p>This does not change or recover the encryption password for an existing Weight Tracker journal.</p>
+        <form id="password">
+          <label>New password<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="1024" required></label>
+          <button>Reset password</button>
+        </form>
+        <h3>Delete account permanently</h3>
+        <p>Deletes the account and its cascading app data, including its encrypted journal. This cannot be undone. Owned Folio workspaces must be transferred or deleted first to protect collaborators.</p>
+        <form id="delete">
+          <label>Type DELETE to confirm<input name="confirm" autocomplete="off" pattern="DELETE" required></label>
+          <button class="danger">Delete account permanently</button>
+        </form>
+      </section>
+      <section><h2>Recent administrator activity</h2><ul id="audit"></ul></section>
+    </div>
+  </main>
+</body>
+</html>

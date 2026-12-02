@@ -3,10 +3,10 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:
 const COOKIE = '__Host-alphadyn_session';
 const SESSION_MS = 8 * 60 * 60 * 1000;
 const MAX_BODY = 1024 * 1024;
-class AuthError extends Error {
+export class AuthError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
-function configuration() {
+export function configuration() {
   const { SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: serviceKey,
     SUPABASE_PUBLIC_KEY: publicKey, SSO_COOKIE_KEY: cookieKey, SSO_ORIGIN: origin } = process.env;
   if (!url || !serviceKey || !publicKey || !/^[a-f0-9]{64}$/i.test(cookieKey || '') || !origin) {
@@ -39,7 +39,7 @@ function open(value, secret) {
 function setCookie(response, value) {
   response.setHeader('Set-Cookie', `${COOKIE}=${value}; Path=/; HttpOnly; Secure; SameSite=Strict${value ? '' : '; Max-Age=0'}`);
 }
-async function supabase(config, path, { method = 'GET', body, token, admin = false } = {}) {
+export async function supabase(config, path, { method = 'GET', body, token, admin = false } = {}) {
   const key = admin ? config.serviceKey : config.publicKey;
   const response = await fetch(`${config.url}${path}`, {
     method, signal: AbortSignal.timeout(15000),
@@ -54,12 +54,18 @@ async function supabase(config, path, { method = 'GET', body, token, admin = fal
     if (response.status === 409 || data?.code === '23505' || data?.error_code === 'email_exists') {
       throw new AuthError(409, 'That username is unavailable.');
     }
+    if (data?.code === '42501') throw new AuthError(403, data.message);
+    if (data?.code === 'P0002') throw new AuthError(404, data.message);
+    if (data?.code === '23503') throw new AuthError(409, 'This account still owns referenced app data. Transfer or delete it before deleting the account.');
+    if (data?.code === 'P0001' || data?.code === '23514' || data?.code === '22P02') {
+      throw new AuthError(400, data.message);
+    }
     console.error('Shared auth upstream error:', response.status, data?.code || data?.error_code || 'unknown');
     throw new AuthError(502, 'The account service could not complete the request. Please try again.');
   }
   return data;
 }
-function bodyOf(request) {
+export function bodyOf(request) {
   const raw = typeof request.body === 'string' ? request.body : JSON.stringify(request.body || {});
   if (Buffer.byteLength(raw) > MAX_BODY) throw new AuthError(413, 'Account request is too large.');
   let body;
@@ -67,10 +73,25 @@ function bodyOf(request) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new AuthError(400, 'Invalid account request.');
   return body;
 }
-async function profileFor(config, user) {
-  const rows = await supabase(config, `/rest/v1/app_accounts?id=eq.${encodeURIComponent(user.id)}&select=id,username,display_name,photo_url`, { admin: true });
+export async function profileFor(config, user) {
+  const rows = await supabase(config, `/rest/v1/app_accounts?id=eq.${encodeURIComponent(user.id)}&select=id,username,display_name,photo_url,is_admin,disabled`, { admin: true });
   if (!rows?.[0]) throw new AuthError(403, 'This account has not been migrated to shared sign-in. Contact the administrator.');
-  return rows[0];
+  if (rows[0].disabled) throw new AuthError(403, 'This account is disabled. Contact the administrator.');
+  const permissions = await supabase(config, `/rest/v1/app_permissions?user_id=eq.${encodeURIComponent(user.id)}&select=app,allowed`, { admin: true });
+  return { ...rows[0], permissions: Object.fromEntries(permissions.map(row => [row.app, row.allowed])) };
+}
+export async function readSession(config, request, response) {
+  const cookie = (request.headers.cookie || '').split(';').map(part => part.trim()).find(part => part.startsWith(`${COOKIE}=`));
+  if (!cookie) return null;
+  const stored = open(cookie.slice(COOKIE.length + 1), config.cookieKey);
+  if (!stored.refresh || !Number.isFinite(stored.deadline) || stored.deadline <= Date.now()) {
+    throw new AuthError(401, 'Your session has expired. Please sign in again.');
+  }
+  const session = await supabase(config, '/auth/v1/token?grant_type=refresh_token', {
+    method: 'POST', body: { refresh_token: stored.refresh },
+  });
+  setCookie(response, seal({ refresh: session.refresh_token, deadline: stored.deadline }, config.cookieKey));
+  return { session, deadline: stored.deadline };
 }
 function result(session, profile, deadline) {
   return {
@@ -124,26 +145,19 @@ export default async function handler(request, response) {
       return;
     }
     if (!['session', 'logout', 'profile'].includes(action)) throw new AuthError(400, 'Unknown account action.');
-    const cookie = (request.headers.cookie || '').split(';').map(part => part.trim()).find(part => part.startsWith(`${COOKIE}=`));
-    if (!cookie) {
+    const restored = await readSession(config, request, response);
+    if (!restored) {
       if (action === 'session' || action === 'logout') { response.status(200).json(null); return; }
       throw new AuthError(401, 'Please sign in first.');
     }
-    const stored = open(cookie.slice(COOKIE.length + 1), config.cookieKey);
-    if (!stored.refresh || !Number.isFinite(stored.deadline) || stored.deadline <= Date.now()) {
-      throw new AuthError(401, 'Your session has expired. Please sign in again.');
-    }
-    const session = await supabase(config, '/auth/v1/token?grant_type=refresh_token', {
-      method: 'POST', body: { refresh_token: stored.refresh },
-    });
-    // Keep refresh rotation even if revocation or a profile update fails.
-    setCookie(response, seal({ refresh: session.refresh_token, deadline: stored.deadline }, config.cookieKey));
+    const { session, deadline } = restored;
     if (action === 'logout') {
       await supabase(config, '/auth/v1/logout?scope=local', { method: 'POST', token: session.access_token });
       setCookie(response, '');
       response.status(200).json(null);
       return;
     }
+    await profileFor(config, session.user);
     if (action === 'profile') {
       const { display_name: displayName, photo_url: photo } = body;
       if (typeof displayName !== 'string' || displayName.length > 80 || typeof photo !== 'string' ||
@@ -161,7 +175,7 @@ export default async function handler(request, response) {
         method: 'PATCH', admin: true, body: { display_name: displayName.trim(), photo_url: photo },
       });
     }
-    response.status(200).json(result(session, await profileFor(config, session.user), stored.deadline));
+    response.status(200).json(result(session, await profileFor(config, session.user), deadline));
   } catch (error) {
     if (error.status === 401) setCookie(response, '');
     if (!error.status) console.error('Shared auth request failed:', error.name);

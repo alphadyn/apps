@@ -22,10 +22,10 @@ def test_pulse_uses_namespaced_supabase_objects():
     assert 'Could not find the table' in app_js or 'schema cache' in app_js
     assert 'ensureProfileRow(id)' in app_js
     assert 'state.user = await pulse.me()' in app_js
-    assert "normalizeRole(metadata.role || metadata.user_role || appMetadata.role || appMetadata.user_role || 'user')" in app_js
+    assert 'metadata.role ||' not in app_js
     assert 'role: normalizeRole(profile.role)' in app_js
     assert "rpcFetch('is_admin', {})" in app_js
-    assert "if (session.role === 'admin') return true" in app_js
+    assert "if (session.role === 'admin')" not in app_js
     assert "state.user.role = 'admin'" in app_js
     assert "state.user.role === 'admin' ? '<button class=\"btn ghost\" id=\"admin-nav-btn\" type=\"button\">Admin</button>' : ''" in app_js
     assert 'async function hasAdminAccess()' in app_js

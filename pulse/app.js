@@ -44,8 +44,7 @@ function normalizeRole(value) {
 
 function getSession() {
   const data = AppAuth.current;
-  return data ? { ...data, user_id: data.user.id, username: data.profile.username,
-    role: normalizeRole(data.user.app_metadata?.role) } : null;
+  return data ? { ...data, user_id: data.user.id, username: data.profile.username } : null;
 }
 
 async function getAccessToken() {
@@ -155,7 +154,6 @@ function hotScore(upvotes, downvotes, createdAt) {
 function authUserToUser(authUser) {
   if (!authUser) return null;
   const metadata = authUser.user_metadata || {};
-  const appMetadata = authUser.app_metadata || {};
   const email = authUser.email || '';
   const inferredUsername = (metadata.username || (email ? email.split('@')[0] : '') || 'user').trim();
   const username = inferredUsername || 'user';
@@ -163,7 +161,7 @@ function authUserToUser(authUser) {
     id: authUser.id,
     username,
     name: metadata.name || username,
-    role: normalizeRole(metadata.role || metadata.user_role || appMetadata.role || appMetadata.user_role || 'user'),
+    role: 'user',
     avatar: metadata.avatar_data_url || null,
     status: metadata.status || '',
     profileUrl: metadata.profile_url || '',
@@ -297,20 +295,12 @@ const pulse = {
       profile = await ensureProfileRow(session.user_id);
     }
     if (profile) return toUser(profile);
-    if (session.role === 'admin') {
-      return authUserToUser({
-        id: session.user_id,
-        email: '',
-        user_metadata: { username: session.username || 'user', role: 'admin' },
-      });
-    }
-    return null;
+    return authUserToUser(AppAuth.current.user);
   },
 
   async isAdmin() {
     const session = getSession();
     if (!session || !session.user_id) return false;
-    if (session.role === 'admin') return true;
     try {
       return await rpcFetch('is_admin', {}) === true;
     } catch (_) {

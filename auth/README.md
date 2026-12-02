@@ -19,7 +19,8 @@ and have no application or database character-count maximum. Requests have a
 length limits and is never presented as a user's email address. No mailbox,
 email verification, SMTP, or email recovery is required. Passwords are 8-1024
 characters; Supabase's configured password policy may impose stricter rules.
-Usernames are immutable in this first version.
+Users cannot rename themselves; an SSO administrator can rename accounts while
+preserving their UUID, password and app data.
 
 Supabase Auth stores credentials and hashes passwords. The simple
 `public.app_accounts` table holds the stable Auth UUID, username, display name,
@@ -53,6 +54,8 @@ private. Do not put sensitive information in them.
    by Supabase Auth without resetting an existing profile. After applying the
    schema, [the transactional regression check](tests/check-account-trigger.sql)
    verifies both paths and rolls back all its test rows.
+   Then apply [admin.sql](admin.sql) for administration and app-access enforcement.
+   Reapply it after any app schema/RPC changes, including rerunning `folio.sql`.
 4. Configure Supabase Auth's Email/password provider, but **disable public
    signup** ("Allow new users to sign up"). Account creation goes exclusively
    through the server's Admin API, which activates the internal identity without
@@ -190,6 +193,53 @@ people. Then take a fresh inventory of the target and review those identities
 there. The tool does not copy People data or infer a safe reassignment of private
 content. Consolidation is not complete until these steps and acceptance checks
 have passed for **every** existing identity.
+
+## Administrator dashboard
+
+[admin.html](admin.html) provides account creation, username/display-name edits,
+password resets, disabling, permanent deletion, SSO administrator privileges,
+per-app allow/block controls, Pulse/Experiences roles, and Folio editor
+memberships. An administrator link appears on the shared profile page only for
+enabled SSO administrators. Existing app roles do not grant SSO administration.
+The API rechecks administrator status in the database on every request.
+
+After applying [admin.sql](admin.sql), run the one-time reviewed
+[bootstrap-admin.sql](bootstrap-admin.sql) in the SQL editor. For this rollout,
+it renames the existing `koadmin` account to `admin` and promotes that same
+identity without changing its password or app roles. It refuses to run when an
+enabled SSO administrator exists or the new name is taken. Subsequent
+administrators are managed in the dashboard. Keep at least one enabled
+administrator; concurrent attempts to remove the last one are serialized.
+
+Missing app permission rows mean allowed, preserving existing access. Explicit
+blocks and account disabling take effect at database access time, even with an
+already-issued JWT. Restrictive app-table/storage policies and gated definer
+RPCs retain the existing ownership policies. The shared client checks access on
+restore and periodically while visible. Blocks do not make public data private:
+anonymous/public app features and public storage URLs remain public. Account-free
+apps are not enrolled in this system. SSO administration does not automatically
+grant access to private journals, messages, or Folio workspaces.
+
+Permanent deletion removes the Auth identity and its cascading app data,
+including encrypted journals. It requires typing `DELETE`; self-deletion and
+deleting the last enabled administrator are blocked. Deletion is refused while
+Folio workspaces are owned by that identity (or other app foreign keys still
+reference it), protecting collaborators. Transfer/delete those resources first.
+Password resets do not re-encrypt or recover Weight Tracker journals; retain
+their previous encryption password. Disabled users can still sign out.
+
+Administrator changes are recorded in the server-only `app_admin_audit` table.
+Passwords, hashes, session tokens and photos are never included in the audit.
+Password-reset entries record a request before the Auth provider call, not proof
+that the provider completed it. Recent activity is visible in the dashboard.
+The account creation flow always creates an ordinary user; assign privileges
+separately. Never expose the service role key or grant browser roles access to
+`app_admin_manage` or the private RPC implementation schema.
+
+Run [tests/check-admin.sql](tests/check-admin.sql) to check database authorization
+and app blocking in a rollback-only transaction. `auth/test_auth.py` also covers
+the administrator API, ordinary-user rejection, trusted actor IDs, disabled
+sessions, request validation and cross-origin rejection.
 
 ## Session and API contract
 

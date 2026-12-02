@@ -7,6 +7,8 @@
   let pending = null;
   const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('alphadyn-account') : null;
   const listeners = new Set();
+  const app = location.pathname.split('/')[1];
+  const participating = ['folio', 'people', 'pulse', 'experiences', 'weight-tracker'].includes(app);
   const notify = () => listeners.forEach(listener => listener(session));
   function invalidate() {
     invalidated = true;
@@ -24,6 +26,17 @@
     location.reload();
   }
   function setSession(next) {
+    if (next && participating && next.profile.permissions?.[app] === false) {
+      session = null;
+      invalidated = true;
+      const message = document.createElement('p');
+      message.textContent = 'Your administrator has disabled access to this app.';
+      const link = document.createElement('a');
+      link.href = new URL('../', base).href;
+      link.textContent = 'Return to Alphadyn Apps';
+      document.body.replaceChildren(message, link);
+      throw new Error(message.textContent);
+    }
     const previousId = session?.user.id;
     if (previousId && previousId !== next?.user.id && !location.pathname.startsWith(base.pathname)) {
       invalidate();
@@ -47,7 +60,7 @@
     const data = await response.json();
     if (invalidated) throw new Error('Your account changed. Reload this app before continuing.');
     if (!response.ok) {
-      if (response.status === 401) { setSession(null); channel?.postMessage('changed'); }
+      if (response.status === 401 || response.status === 403) { setSession(null); channel?.postMessage('changed'); }
       throw new Error(data.error || `Account request failed (${response.status}).`);
     }
     setSession(data);
@@ -79,6 +92,16 @@
     signup: (username, password) => change({ action: 'signup', username, password }),
     logout: () => change({ action: 'logout' }),
     updateProfile: profile => change({ action: 'profile', ...profile }),
+    admin: async body => locked(async () => {
+      const response = await fetch(new URL('../api/auth-admin', base), {
+        method: body ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store',
+        headers: body ? { 'Content-Type': 'application/json' } : {},
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || `Administration failed (${response.status}).`);
+      return data;
+    }),
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
     open(mode = 'login') {
       const url = new URL('index.html', base);
@@ -106,4 +129,10 @@
       window.dispatchEvent(new CustomEvent('app-auth-error', { detail: error.message }));
     });
   });
+  if (typeof window.setInterval === 'function') window.setInterval(() => {
+    if (!document.hidden && session) auth.session(true).catch(error => {
+      console.error('Shared sign-in:', error);
+      window.dispatchEvent(new CustomEvent('app-auth-error', { detail: error.message }));
+    });
+  }, 60000);
 })();

@@ -46,6 +46,7 @@ globalThis.fetch = async (url, options) => {
     }
     return Response.json(upstreamMode === 'unmigrated' ? [] : [profile]);
   }
+  if (parsed.pathname === '/rest/v1/app_permissions') return Response.json([]);
   if (parsed.pathname === '/auth/v1/logout') return new Response(null, { status: 204 });
   throw new Error(`Unexpected upstream request: ${url}`);
 };
@@ -180,6 +181,23 @@ await assert.rejects(() => context.AppAuth.session(true), /account changed/);
 assert.equal(context.AppAuth.current, null);
 await assert.rejects(() => context.AppAuth.session(), /Reload/);
 
+let deniedContent = [];
+context.document.createElement = tag => ({ tag });
+context.document.body = { replaceChildren: (...elements) => { deniedContent = elements; } };
+clientSession = { ...clientSession, profile: { username: 'Alice123', permissions: { folio: false } } };
+vm.runInNewContext(clientSource, context);
+await assert.rejects(() => context.AppAuth.session(), /disabled access/);
+assert.equal(context.AppAuth.current, null);
+assert.match(deniedContent[0].textContent, /administrator has disabled/);
+assert.equal(deniedContent[1].href, 'https://apps.test/');
+await assert.rejects(() => context.AppAuth.session(), /Reload/);
+context.location.pathname = '/auth/admin.html';
+vm.runInNewContext(clientSource, context);
+await context.AppAuth.admin({ action: 'list' });
+assert.equal(requests.at(-1).url, 'https://apps.test/api/auth-admin');
+assert.equal(requests.at(-1).options.credentials, 'same-origin');
+assert.equal(requests.at(-1).options.cache, 'no-store');
+
 const previousWindow = globalThis.window;
 const previousStorage = globalThis.sessionStorage;
 const storage = new Map([['folio.session.v1', 'legacy-credentials']]);
@@ -249,3 +267,4 @@ for (const app of ['nexus', 'signal']) {
 }
 assert(readFileSync(new URL('../../index.html', import.meta.url), 'utf8').includes('src="auth/widget.js"'));
 console.log('Shared auth API, username boundaries, CSRF, cookie integrity, expiry, profile/photo validation, rate limits, browser caching, cross-app entry points and logout passed.');
+await import('./check-admin.mjs');

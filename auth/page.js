@@ -17,6 +17,7 @@ function mode() {
 function render(session) {
   $('#credentials').hidden = Boolean(session);
   $('#profile').hidden = !session;
+  $('#administration').hidden = !session?.profile.is_admin;
   if (!session) return;
   $('#username').textContent = session.profile.username;
   $('#profile [name=display_name]').value = session.profile.display_name;

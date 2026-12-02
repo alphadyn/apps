@@ -85,6 +85,10 @@ begin
   if has_function_privilege(current_user,'public.app_admin_manage(uuid,uuid,text,jsonb)','execute') then
     raise exception 'Management RPC exposed to browser role';
   end if;
+  if has_function_privilege(current_user,'public.app_resolve_login(text)','execute')
+    or has_table_privilege(current_user,'public.app_login_names','select') then
+    raise exception 'Login aliases exposed to browser role';
+  end if;
   if has_schema_privilege(current_user,'app_private','usage') then raise exception 'Private RPC implementation exposed'; end if;
 end;
 $$;
@@ -113,6 +117,30 @@ begin
   perform set_config('request.jwt.claim.sub','',true);
   perform public.app_admin_manage(a,u,'delete');
   if exists(select 1 from auth.users where id=u) then raise exception 'Account deletion failed'; end if;
+end;
+$$;
+do $$
+declare a uuid:=current_setting('app.test_admin')::uuid; u uuid:=gen_random_uuid(); v uuid:=gen_random_uuid();
+  email_name text:='test'||replace(u::text,'-','')||'@example.test';
+  alias_name text:='alias'||replace(u::text,'-','')||'@example.test';
+  denied boolean:=false;
+begin
+  insert into auth.users(id,raw_app_meta_data,raw_user_meta_data)
+    values(u,'{"universal_account":true}',jsonb_build_object('username',email_name));
+  if public.app_resolve_login(upper(email_name)) <> email_name then
+    raise exception 'Email username did not resolve case-insensitively';
+  end if;
+  perform public.app_admin_manage(a,u,'update',jsonb_build_object('email_aliases',jsonb_build_array(alias_name)));
+  if public.app_resolve_login(upper(alias_name)) <> email_name then
+    raise exception 'Reviewed alias did not resolve';
+  end if;
+  begin
+    insert into auth.users(id,raw_app_meta_data,raw_user_meta_data)
+      values(v,'{"universal_account":true}',jsonb_build_object('username',upper(alias_name)));
+  exception when unique_violation then denied:=true; end;
+  if not denied then raise exception 'Alias was claimed as another username'; end if;
+  perform public.app_admin_manage(a,u,'update',jsonb_build_object('email_aliases','[]'::jsonb));
+  if public.app_resolve_login(alias_name) is not null then raise exception 'Removed alias still resolves'; end if;
 end;
 $$;
 rollback;

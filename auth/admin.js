@@ -101,6 +101,8 @@
     editForm.elements.initial_password.required = creating;
     editForm.elements.initial_password.value = '';
     $('#new-account-note').hidden = !creating;
+    $('#email-aliases-field').hidden = creating;
+    editForm.elements.email_aliases.value = (user.email_aliases || []).join('\n');
     $('#access-settings').hidden = creating;
     $('#existing-account-actions').hidden = creating;
     for (const name of accountFields) {
@@ -205,6 +207,7 @@
       return;
     }
     const changes = Object.fromEntries(accountFields.map(name => [name, form[name].value]));
+    changes.email_aliases = form.email_aliases.value.split('\n').map(value => value.trim()).filter(Boolean);
     for (const name of accountFlags) changes[name] = form[name].checked;
     changes.permissions = Object.fromEntries(Object.keys(apps).map(app => [app, form[app].checked]));
     action(() => save(changes, 'Changes saved.'));

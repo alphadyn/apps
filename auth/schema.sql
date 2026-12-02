@@ -7,9 +7,14 @@ create or replace function public.app_username_key(value text)
 returns text language sql immutable strict set search_path = ''
 as $$ select encode(sha256(convert_to(lower(value), 'UTF8')), 'hex'); $$;
 
+create or replace function public.app_valid_username(value text)
+returns boolean language sql immutable strict set search_path = ''
+as $$ select value ~ '^[A-Za-z0-9]{3,}$' or
+  (length(value) <= 254 and value ~ '^[A-Za-z0-9.!#$%&''*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$'); $$;
+
 create table if not exists public.app_accounts (
   id uuid primary key references auth.users(id) on delete cascade,
-  username text not null check (username ~ '^[A-Za-z0-9]{3,}$'),
+  username text not null check (public.app_valid_username(username)),
   username_key text generated always as (public.app_username_key(username)) stored unique,
   display_name text not null default '' check (char_length(display_name) <= 80),
   photo_url text not null default '' check (
@@ -18,12 +23,60 @@ create table if not exists public.app_accounts (
   ),
   created_at timestamptz not null default now()
 );
+alter table public.app_accounts drop constraint if exists app_accounts_username_check;
+alter table public.app_accounts add constraint app_accounts_username_check check (public.app_valid_username(username));
 alter table public.app_accounts enable row level security;
 revoke all on public.app_accounts from anon, authenticated;
 grant select on public.app_accounts to authenticated;
 drop policy if exists app_accounts_self on public.app_accounts;
 create policy app_accounts_self on public.app_accounts for select to authenticated using (id = auth.uid());
 grant all on public.app_accounts to service_role;
+
+-- A single namespace prevents email aliases from colliding with account names.
+create table if not exists public.app_login_names (
+  name text not null check (public.app_valid_username(name)),
+  name_key text generated always as (public.app_username_key(name)) stored primary key,
+  user_id uuid not null references public.app_accounts(id) on delete cascade,
+  primary_name boolean not null default false
+);
+create unique index if not exists app_login_primary on public.app_login_names(user_id) where primary_name;
+alter table public.app_login_names enable row level security;
+revoke all on public.app_login_names from public, anon, authenticated;
+grant all on public.app_login_names to service_role;
+
+create or replace function public.app_sync_login_name()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  if tg_op = 'UPDATE' and new.username is not distinct from old.username then return new; end if;
+  delete from public.app_login_names where user_id = new.id and primary_name;
+  insert into public.app_login_names(name,user_id,primary_name) values(new.username,new.id,true);
+  return new;
+end;
+$$;
+drop trigger if exists app_sync_login_name on public.app_accounts;
+create trigger app_sync_login_name after insert or update of username on public.app_accounts
+  for each row execute function public.app_sync_login_name();
+insert into public.app_login_names(name,user_id,primary_name)
+  select username,id,true from public.app_accounts
+  on conflict (name_key) do nothing;
+do $$
+begin
+  if exists(select 1 from public.app_accounts a where not exists(
+    select 1 from public.app_login_names n where n.user_id=a.id and n.primary_name
+      and n.name_key=a.username_key and n.name=a.username)) then
+    raise exception 'Login namespace conflicts with existing accounts';
+  end if;
+end;
+$$;
+create or replace function public.app_resolve_login(login_name text)
+returns text language sql stable security definer set search_path = ''
+as $$
+  select a.username from public.app_login_names n join public.app_accounts a on a.id=n.user_id
+  where n.name_key=public.app_username_key(login_name) and lower(n.name)=lower(login_name);
+$$;
+revoke all on function public.app_resolve_login(text) from public, anon, authenticated;
+grant execute on function public.app_resolve_login(text) to service_role;
 
 -- This table provides a durable, atomic limit across serverless instances.
 create table if not exists public.app_auth_limits (

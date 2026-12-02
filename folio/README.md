@@ -6,7 +6,7 @@ A collaborative content desktop for invitation-only teams. Folio is an independe
 
 ## What you can do
 
-- Use the repository's shared username/password sign-in, with no email or verification. A landing-page session is accepted automatically.
+- Use the repository's shared username/password sign-in; email usernames are optional, public, and unverified. A landing-page session is accepted automatically.
 - Create private spaces and invite collaborators by shared username. Owners add invitations under **Members & invites**, then share the app URL themselves. Invitees sign in (or select Refresh if already signed in) to accept their invitations.
 - Organize files in nested folders; search titles and descriptions; switch between grid and list views.
 - Write plain text, or rich-text documents with headings, emphasis, lists, indentation, typefaces, sizes, and undo/redo. Formatting buttons show the state at the selection or caret. Increase or decrease indentation on paragraphs and list items; indentation is retained in Folio and HTML but may be lost in other exports. Select text, choose or enter a typeface and select **Apply font**, or choose a size; with a caret, formatting applies to subsequent text. The suggested fonts are not bundled: any entered font must be installed on the viewing device, otherwise the browser substitutes another. Import Word, OpenDocument, RTF, Markdown, and HTML into the document editor.
@@ -125,7 +125,7 @@ Typeface and text size are retained in Folio documents and HTML exports. Other d
 
 The workspace checks for changes every 12 seconds while visible and supports manual refresh. Open editors are never silently replaced. Saves and deletes compare the revision originally opened with the server revision; a database trigger increments revisions atomically. If someone else saves first, the later save is rejected. Export your edits, then **Load latest** and reconcile them manually. This is shared, conflict-safe editing, **not** simultaneous character-by-character co-authoring, CRDT merging, presence, or edit history.
 
-Workspace rows are protected by authenticated membership RLS, not UI-only filters. Membership/invitation writes are restricted to narrowly scoped server functions. Invitation acceptance resolves the authenticated shared account's immutable username, not email or client-supplied identity. No anonymous access is granted.
+Workspace rows are protected by authenticated membership RLS, not UI-only filters. Membership/invitation writes are restricted to narrowly scoped server functions. Invitation acceptance resolves the authenticated shared account's username or reviewed alias. Email addresses are not verified; confirm the intended account before inviting. No anonymous access is granted.
 
 Login credentials are not retained. Auth tokens are stored in tab-scoped `sessionStorage` to restore a refresh and removed after successful server logout. A failed logout stays visible and does not pretend the server session ended. Closing a tab clears its locally stored session. There is no cross-tab token synchronization.
 

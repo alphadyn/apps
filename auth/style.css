@@ -13,7 +13,7 @@
 body { margin: 0; }
 a { color: var(--accent); }
 label { display: block; margin: 16px 0 0; font-size: .9rem; }
-input:not([type=checkbox]), select {
+input:not([type=checkbox]), select, textarea {
   box-sizing: border-box; display: block; width: 100%; min-height: 46px;
   padding: 12px; margin-top: 6px; border: 1px solid var(--control-border);
   border-radius: 8px; background: var(--control); color: inherit; font: inherit;
@@ -23,7 +23,7 @@ button:hover:not(:disabled) { background: #263b51; }
 button.primary { background: var(--accent); border-color: var(--accent); color: #092027; font-weight: 650; }
 button.primary:hover:not(:disabled) { background: #93f0e0; }
 button.quiet { background: transparent; }
-button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 button:disabled { opacity: .6; cursor: wait; }
 .muted, small { color: var(--muted); }
 .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: #eef2fa; font-size: 1.05rem; font-weight: 650; letter-spacing: -.025em; }

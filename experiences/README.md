@@ -76,7 +76,7 @@ The Pages build reads the central public Supabase URL/key from [../auth/client.j
 - The public project settings in [supabase-config.js](supabase-config.js) come from the shared account client.
 - Follow the shared account provider/signup settings. Promote the first administrator by changing their
   profile `role` to `admin` in `checkin_map_profiles`.
-- Shared username login needs no user email or verification. Existing app-specific aliases require the explicit migration in the shared guide.
+- Shared username login can use an email address, but does not verify it. Email usernames are public. Existing app-specific aliases require the explicit migration in the shared guide.
 - The schema includes a backfill for users that existed before the profile trigger was installed.
 - Location search (turning a typed place name into coordinates) uses the free
   [Nominatim](https://nominatim.org/) API.

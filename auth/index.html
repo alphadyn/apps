@@ -19,11 +19,11 @@
     </header>
     <p id="status" role="status" aria-live="polite">Checking your session...</p>
     <form id="credentials" hidden>
-      <label>Username<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[A-Za-z0-9]{3,}" minlength="3" aria-describedby="username-help" required></label>
-      <p id="username-help" class="field-help">At least three letters or numbers. Not case-sensitive.</p>
+      <label>Username or email<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" aria-describedby="username-help" required></label>
+      <p id="username-help" class="field-help">Use at least three letters or numbers, or an email address. Not case-sensitive.</p>
       <label for="account-password">Password</label>
       <div class="password-input"><input id="account-password" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="1024" required><button id="show-password" class="quiet" type="button" aria-controls="account-password" aria-pressed="false">Show</button></div>
-      <p id="signup-help" class="field-help" hidden>Use at least eight characters. No email is needed, so keep your password safe.</p>
+      <p id="signup-help" class="field-help" hidden>Use at least eight characters. Email usernames are public and are not verified; keep your password safe.</p>
       <button id="submit" class="primary full-width">Sign in</button>
       <button id="switch" class="quiet full-width" type="button">Create an account</button>
     </form>
@@ -44,7 +44,7 @@
       <a id="administration" href="admin.html" hidden>Manage accounts</a>
       <a id="return" href="../">Back to apps</a>
     </nav>
-    <p class="session-note">Your sign-in is shared across participating apps for up to eight hours. No email verification.</p>
+    <p class="session-note">Your sign-in is shared across participating apps for up to eight hours. Email addresses are not verified.</p>
   </main>
 </body>
 </html>

@@ -129,7 +129,7 @@ rule has to hold up even against a client that skips `app.js` entirely:
 - **Posts/comments**: anyone can `INSERT` a row where `author_id` is either their own user id or `null` (anonymous). Only the original author or an admin can `UPDATE` or `DELETE` a registered user's post; anonymous posts may be updated or deleted by any signed-in user (registered or admin), but not by anonymous visitors. Deleting a post uses a real `DELETE`, so Postgres cascades its comments and votes. A trigger blocks new post soft-deletes by rejecting direct `is_deleted: false → true` patches, while still allowing admins to restore older soft-deleted rows from previous schema versions.
 - **Voting**: voting goes through `pulse_cast_post_vote()` / `pulse_cast_comment_vote()`, `SECURITY DEFINER` Postgres functions that atomically apply the vote-count delta.
 - **Roles**: a user can update their own `pulse_profiles` row (e.g. their avatar), but a trigger reverts changes to the `role` column unless the request comes from an existing admin.
-- **Profiles are public** (username, avatar, role, join date) — like a forum member list — so every post/comment can show author badges. Nothing sensitive (no emails, password hashes, or session tokens) lives in a client-readable table; Supabase Auth keeps those internally.
+- **Profiles are public** (username, avatar, role, join date) — like a forum member list — so every post/comment can show author badges. Email usernames are public and unverified. Password hashes and refresh credentials are not stored in these client-readable profile tables.
 
 ## Security
 

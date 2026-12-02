@@ -17,8 +17,9 @@ export function configuration() {
   return { url: url.replace(/\/$/, ''), serviceKey, publicKey, cookieKey, origin };
 }
 export function usernameIdentity(username) {
-  if (typeof username !== 'string' || !/^[A-Za-z0-9]{3,}$/.test(username)) {
-    throw new AuthError(400, 'Use at least three letters or numbers for your username.');
+  if (typeof username !== 'string' || !(/^[A-Za-z0-9]{3,}$/.test(username) ||
+    (username.length <= 254 && /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(username)))) {
+    throw new AuthError(400, 'Use a valid username or email address.');
   }
   return `sso-${createHash('sha256').update(username.toLowerCase()).digest('hex')}@accounts.invalid`;
 }
@@ -146,7 +147,7 @@ export default async function handler(request, response) {
     const body = request.method === 'POST' ? bodyOf(request) : {};
     const action = request.method === 'GET' ? 'session' : body.action;
     if (['login', 'signup'].includes(action)) {
-      const email = usernameIdentity(body.username);
+      let email = usernameIdentity(body.username);
       if (typeof body.password !== 'string' || body.password.length < 8 || body.password.length > 1024) {
         throw new AuthError(400, 'Use a password of 8 to 1024 characters.');
       }
@@ -155,6 +156,18 @@ export default async function handler(request, response) {
         const key = createHash('sha256').update(value).digest('hex');
         if (!await supabase(config, '/rest/v1/rpc/app_auth_attempt', { method: 'POST', admin: true, body: { rate_key: key } })) {
           throw new AuthError(429, 'Too many attempts. Please try again in 15 minutes.');
+        }
+      }
+      if (action === 'login') {
+        const primary = await supabase(config, '/rest/v1/rpc/app_resolve_login', {
+          method: 'POST', admin: true, body: { login_name: body.username },
+        });
+        if (primary) {
+          email = usernameIdentity(primary);
+          const key = createHash('sha256').update(`account:${email}`).digest('hex');
+          if (!await supabase(config, '/rest/v1/rpc/app_auth_attempt', { method: 'POST', admin: true, body: { rate_key: key } })) {
+            throw new AuthError(429, 'Too many attempts. Please try again in 15 minutes.');
+          }
         }
       }
       if (action === 'signup') {

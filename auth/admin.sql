@@ -154,6 +154,7 @@ begin
   if operation='list' then
     return jsonb_build_object(
       'users',(select coalesce(jsonb_agg((to_jsonb(a)-'photo_url') || jsonb_build_object(
+        'email_aliases',coalesce((select jsonb_agg(n.name order by lower(n.name)) from public.app_login_names n where n.user_id=a.id and not n.primary_name),'[]'::jsonb),
         'permissions',coalesce((select jsonb_object_agg(app,allowed) from public.app_permissions where user_id=a.id),'{}'::jsonb),
         'pulse_role',(select role from public.pulse_profiles where id=a.id),
         'experiences_role',(select role from public.checkin_map_profiles where id=a.id),
@@ -179,11 +180,24 @@ begin
     delete from auth.users where id=target;
   elsif operation='update' then
     if jsonb_typeof(changes)<>'object' or exists(select 1 from jsonb_object_keys(changes) k where k not in
-      ('username','display_name','is_admin','disabled','permissions','pulse_role','experiences_role','folio_membership')) then
+      ('username','display_name','is_admin','disabled','permissions','pulse_role','experiences_role','folio_membership','email_aliases')) then
       raise exception 'Invalid account changes.';
     end if;
     new_username := coalesce(changes->>'username',account.username);
-    if new_username !~ '^[A-Za-z0-9]{3,}$' then raise exception 'Use at least three letters or numbers.'; end if;
+    if not public.app_valid_username(new_username) then raise exception 'Use a valid username or email address.'; end if;
+    if changes ? 'email_aliases' then
+      if jsonb_typeof(changes->'email_aliases') <> 'array' or jsonb_array_length(changes->'email_aliases') > 10 then
+        raise exception 'Provide at most ten email aliases.';
+      end if;
+      delete from public.app_login_names where user_id=target and not primary_name;
+      for item in select value from jsonb_array_elements(changes->'email_aliases') loop
+        if jsonb_typeof(item.value) <> 'string' or not public.app_valid_username(item.value #>> '{}')
+          or position('@' in (item.value #>> '{}')) = 0 then
+          raise exception 'Provide valid email aliases.';
+        end if;
+        insert into public.app_login_names(name,user_id) values(item.value #>> '{}',target);
+      end loop;
+    end if;
     if changes ? 'permissions' then
       if jsonb_typeof(changes->'permissions')<>'object' then raise exception 'Invalid app permissions.'; end if;
       for item in select key,value from jsonb_each(changes->'permissions') loop

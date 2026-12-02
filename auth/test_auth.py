@@ -7,6 +7,11 @@ from unittest.mock import patch
 
 def check_migration():
     module = runpy.run_path(str(Path(__file__).with_name("migrate_users.py")))
+    valid_username = module["valid_username"]
+    assert valid_username("tester@test.com")
+    assert valid_username("Alice123")
+    assert not valid_username("tester@")
+    assert not valid_username("name with spaces@example.com")
     generate = module["generate_sql"]
     user = {
         "id": "00000000-0000-0000-0000-000000000001",
@@ -25,6 +30,9 @@ def check_migration():
     assert sql.index("insert into public.app_accounts") < sql.index("update auth.users"), (
         "Enroll the reviewed profile before metadata updates invoke the account trigger"
     )
+    email_plan = copy.deepcopy(plan)
+    email_plan["projects"][0]["users"][0]["username"] = "tester@test.com"
+    assert "'tester@test.com'" in generate(email_plan)
     requests = []
 
     class Response:

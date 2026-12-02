@@ -17,6 +17,15 @@ def username_key(value):
     return hashlib.sha256(value.lower().encode()).hexdigest()
 
 
+def valid_username(value):
+    return isinstance(value, str) and (
+        re.fullmatch(r"[A-Za-z0-9]{3,}", value) is not None
+        or (len(value) <= 254 and re.fullmatch(
+            r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", value
+        ) is not None)
+    )
+
+
 def literal(value):
     return "'" + value.replace("'", "''") + "'"
 
@@ -55,7 +64,7 @@ def inventory(project):
                 "id": user["id"],
                 "updated_at": user["updated_at"],
                 "already_shared": (user.get("app_metadata") or {}).get("universal_account") is True,
-                "username": candidate if isinstance(candidate, str) and re.fullmatch(r"[A-Za-z0-9]{3,}", candidate) else "",
+                "username": candidate if valid_username(candidate) else "",
                 "display_name": str(metadata.get("name") or metadata.get("display_name") or "")[:80],
                 "photo_source": "",
                 "approved": False,
@@ -99,8 +108,8 @@ def generate_sql(plan):
             photo_source = user.get("photo_source", "")
             if photo_source not in ("", "pulse_profiles", "checkin_map_profiles", "people_profiles"):
                 raise ValueError(f"{identity}: photo_source must name a supported app profile table.")
-            if not isinstance(username, str) or not re.fullmatch(r"[A-Za-z0-9]{3,}", username):
-                raise ValueError(f"{identity}: choose an alphanumeric username of at least three characters.")
+            if not valid_username(username):
+                raise ValueError(f"{identity}: choose a valid username or email address.")
             if not isinstance(display_name, str) or len(display_name) > 80:
                 raise ValueError(f"{identity}: display name must be at most 80 characters.")
             if identity in seen_ids or username_key(username) in seen_names:

@@ -14,10 +14,13 @@ Room passwords and local file encryption are not user-account login features.
 Expanded account messages can be minimized by clicking elsewhere or pressing
 Escape; the account button remains available to reopen them.
 
-Usernames contain three or more ASCII letters/numbers, are case-insensitive,
-and have no application or database character-count maximum. Requests have a
-1 MiB transport limit. A SHA-256-derived internal Auth address avoids email
-length limits and is never presented as a user's email address. No mailbox,
+Usernames are case-insensitive and contain either three or more ASCII letters
+and numbers, or an ASCII email address of at most 254 characters. Alphanumeric
+usernames have no character-count maximum; requests have a 1 MiB transport limit.
+Email usernames are **public, unverified identifiers**, not proof of mailbox
+ownership, and cannot be used for recovery. Anyone can register an unclaimed
+address. Verify identity before sharing information or inviting collaborators.
+A SHA-256-derived internal Auth address is used by Supabase. No mailbox,
 email verification, SMTP, or email recovery is required. Passwords are 8-1024
 characters; Supabase's configured password policy may impose stricter rules.
 Users cannot rename themselves; an SSO administrator can rename accounts while
@@ -85,6 +88,19 @@ private. Do not put sensitive information in them.
 7. Verify the acceptance checklist below before directing existing users to the
    new origin. Deployment does not apply database migrations automatically.
 
+For the email-username update, back up first and apply `schema.sql`, then
+`folio.sql`, then `admin.sql` before deploying the API and frontend. Existing
+email aliases are not inferred from editable profile metadata. An SSO
+administrator must independently verify ownership and add each legacy address
+under **Reviewed email aliases** in the account dashboard. Aliases and primary
+usernames share one case-insensitive namespace; conflicts must be resolved
+manually, never merged automatically. Register reviewed legacy aliases before
+opening email-username signup. For example, after verifying the `founder`
+identity, add its reviewed legacy address to that account; do not create a new
+account. Adding/removing an alias does not change the account UUID or password.
+Sign-in aliases are not public profile names, although primary email usernames
+are public. Adding an alias also lets that address accept Folio invitations.
+
 ### Existing identities and data
 
 There is deliberately **no automatic merge by username or unverified email**:
@@ -94,7 +110,7 @@ the new alias until an administrator explicitly migrates them.
 
 For an existing identity in the shared project:
 
-- Establish ownership out of band and agree on an available alphanumeric username.
+- Establish ownership out of band and agree on an available username.
 - Preserve its Auth UUID. Calculate the internal address using
   `usernameIdentity` exported by [../api/auth.js](../api/auth.js), and use the
   Supabase Admin API to update that user's email to it, confirm that internal
@@ -156,7 +172,7 @@ permissions and are never overwritten. Take the inventory during a maintenance
 window: the paginated Admin API is not a transactional snapshot.
 
 Review each identity against app records and establish ownership. Assign an
-available alphanumeric `username`, choose a `display_name`, and set `approved`
+available `username`, choose a `display_name`, and set `approved`
 to `true` only for reviewed target-project identities. Same-looking names,
 emails or UUIDs in different projects are **not** merge approval. Already-shared
 identities need no enrollment. Do not approve them again.

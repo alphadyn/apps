@@ -24,6 +24,9 @@ def check_migration():
     assert "update auth.identities" in sql
     assert "selected_photo" in sql and "set local standard_conforming_strings = on" in sql
     assert "where id =" in sql and "updated_at =" in sql and "\ncommit;" in sql
+    assert sql.index("insert into public.app_accounts") < sql.index("update auth.users"), (
+        "Enroll the reviewed profile before metadata updates invoke the account trigger"
+    )
     requests = []
 
     class Response:
@@ -71,8 +74,11 @@ def check_migration():
             raise AssertionError(f"Migration must reject {edit} plans")
 
 
-def test_shared_authentication():
+def test_reviewed_enrollment():
     check_migration()
+
+
+def test_shared_authentication():
     root = Path(__file__).resolve().parents[1]
     node = os.environ.get("NODE_BINARY") or shutil.which("node")
     assert node, "Shared authentication tests require Node.js 22+ (or NODE_BINARY)."

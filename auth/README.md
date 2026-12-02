@@ -174,6 +174,8 @@ and the shared schema. Test on a database clone first. It runs in one transactio
 locks identities/accounts against concurrent enrollment, checks each inventory
 timestamp, preserves UUIDs/password hashes and metadata, updates email-provider
 identity records, and inserts shared profiles using the existing sync trigger.
+The reviewed profile is inserted before setting Auth's shared-account metadata,
+so the signup trigger cannot create a competing default profile.
 OAuth-only or passwordless accounts are blocked until an administrator establishes
 an ownership-verified password/email-provider identity through Supabase tooling.
 Uniqueness, existing-profile and stale-inventory errors abort the transaction.

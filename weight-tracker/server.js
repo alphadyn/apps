@@ -51,6 +51,19 @@ export class JournalServer {
     return rows[0] || null;
   }
 
+  async accountKey() {
+    const token = await this.token();
+    const candidate = Array.from(crypto.getRandomValues(new Uint8Array(32)),
+      byte => byte.toString(16).padStart(2, "0")).join("");
+    const result = await this.request("/rest/v1/rpc/weight_tracker_account_key", {
+      method: "POST", token, body: { candidate },
+    });
+    if (typeof result !== "string" || !/^[0-9a-f]{64}$/.test(result)) {
+      throw new Error("The server returned an invalid journal key.");
+    }
+    return result;
+  }
+
   async save(envelope, revision) {
     const token = await this.token();
     const result = await this.request("/rest/v1/rpc/save_weight_tracker_journal", {

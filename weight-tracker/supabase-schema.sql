@@ -10,6 +10,41 @@ alter table public.weight_tracker_journals enable row level security;
 revoke all on public.weight_tracker_journals from public, anon, authenticated;
 grant select on public.weight_tracker_journals to authenticated;
 
+-- The account key is readable only by the authenticated owner. It is not
+-- end-to-end secret from the database operator.
+create table if not exists public.weight_tracker_keys (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  key_material text not null check (key_material ~ '^[0-9a-f]{64}$')
+);
+
+alter table public.weight_tracker_keys enable row level security;
+revoke all on public.weight_tracker_keys from public, anon, authenticated;
+
+create or replace function public.weight_tracker_account_key(candidate text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  result text;
+begin
+  if auth.uid() is null then
+    raise exception 'Sign in to unlock your journal.';
+  end if;
+  if candidate is null or candidate !~ '^[0-9a-f]{64}$' then
+    raise exception 'Invalid journal key.';
+  end if;
+  insert into public.weight_tracker_keys (user_id, key_material)
+  values (auth.uid(), candidate)
+  on conflict (user_id) do update set user_id = excluded.user_id
+  returning key_material into result;
+  return result;
+end;
+$$;
+revoke all on function public.weight_tracker_account_key(text) from public, anon;
+grant execute on function public.weight_tracker_account_key(text) to authenticated;
+
 drop policy if exists "Users read their own weight journal" on public.weight_tracker_journals;
 create policy "Users read their own weight journal"
   on public.weight_tracker_journals for select to authenticated

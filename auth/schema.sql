@@ -103,13 +103,16 @@ as $$
 begin
   if new.raw_app_meta_data->>'universal_account' = 'true' then
     insert into public.app_accounts(id, username, display_name)
-      values (new.id, new.raw_user_meta_data->>'username', left(new.raw_user_meta_data->>'username', 80));
+      values (new.id, new.raw_user_meta_data->>'username', left(new.raw_user_meta_data->>'username', 80))
+      on conflict (id) do nothing;
   end if;
   return new;
 end;
 $$;
 drop trigger if exists app_new_account on auth.users;
-create trigger app_new_account after insert on auth.users for each row execute function public.app_new_account();
+-- Auth may persist administrator-supplied app metadata after inserting the user.
+create trigger app_new_account after insert or update of raw_app_meta_data on auth.users
+  for each row execute function public.app_new_account();
 -- Initialize profiles when an app schema is added after shared accounts exist.
 update public.app_accounts set display_name = display_name;
 notify pgrst, 'reload schema';

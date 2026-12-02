@@ -49,6 +49,10 @@ private. Do not put sensitive information in them.
    The shared migration replaces automatic app-specific signup triggers and
    removes raw username btree uniqueness limits. Case-insensitive collisions in
    legacy profiles must be resolved by the administrator before migration.
+   The account trigger handles metadata supplied at insertion or persisted later
+   by Supabase Auth without resetting an existing profile. After applying the
+   schema, [the transactional regression check](tests/check-account-trigger.sql)
+   verifies both paths and rolls back all its test rows.
 4. Configure Supabase Auth's Email/password provider, but **disable public
    signup** ("Allow new users to sign up"). Account creation goes exclusively
    through the server's Admin API, which activates the internal identity without

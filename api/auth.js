@@ -49,6 +49,7 @@ export function prepareRequest(request, response) {
     response.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     response.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Alphadyn-Session');
     response.setHeader('Access-Control-Expose-Headers', 'X-Alphadyn-Session');
+    response.setHeader('Access-Control-Max-Age', '600');
   }
   if (request.method === 'OPTIONS') {
     if (request.headers.origin !== PAGES_ORIGIN) throw new AuthError(403, 'Account requests must come from this site.');
@@ -105,10 +106,12 @@ export function bodyOf(request) {
   return body;
 }
 export async function profileFor(config, user) {
-  const rows = await supabase(config, `/rest/v1/app_accounts?id=eq.${encodeURIComponent(user.id)}&select=id,username,display_name,photo_url,is_admin,disabled`, { admin: true });
+  const [rows, permissions] = await Promise.all([
+    supabase(config, `/rest/v1/app_accounts?id=eq.${encodeURIComponent(user.id)}&select=id,username,display_name,photo_url,is_admin,disabled`, { admin: true }),
+    supabase(config, `/rest/v1/app_permissions?user_id=eq.${encodeURIComponent(user.id)}&select=app,allowed`, { admin: true }),
+  ]);
   if (!rows?.[0]) throw new AuthError(403, 'This account has not been migrated to shared sign-in. Contact the administrator.');
   if (rows[0].disabled) throw new AuthError(403, 'This account is disabled. Contact the administrator.');
-  const permissions = await supabase(config, `/rest/v1/app_permissions?user_id=eq.${encodeURIComponent(user.id)}&select=app,allowed`, { admin: true });
   return { ...rows[0], permissions: Object.fromEntries(permissions.map(row => [row.app, row.allowed])) };
 }
 export async function readSession(config, request, response) {
@@ -198,7 +201,7 @@ export default async function handler(request, response) {
       response.status(200).json(null);
       return;
     }
-    await profileFor(config, session.user);
+    let profile = await profileFor(config, session.user);
     if (action === 'profile') {
       const { display_name: displayName, photo_url: photo } = body;
       if (typeof displayName !== 'string' || displayName.length > 80 || typeof photo !== 'string' ||
@@ -215,8 +218,9 @@ export default async function handler(request, response) {
       await supabase(config, `/rest/v1/app_accounts?id=eq.${encodeURIComponent(session.user.id)}`, {
         method: 'PATCH', admin: true, body: { display_name: displayName.trim(), photo_url: photo },
       });
+      profile = await profileFor(config, session.user);
     }
-    response.status(200).json(result(session, await profileFor(config, session.user), deadline));
+    response.status(200).json(result(session, profile, deadline));
   } catch (error) {
     if (error.status === 401) setSessionCredential(request, response, '');
     if (!error.status) console.error('Shared auth request failed:', error.name);

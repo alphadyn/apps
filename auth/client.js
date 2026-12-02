@@ -97,6 +97,7 @@
       anonKey: 'sb_publishable_I8I-cRDhS60UoUgCvVvwnQ_MyKI9u14',
     }),
     get current() { return session; },
+    canShowSignInImmediately: () => pages && !localStorage.getItem(sessionKey),
     session: async (force = false) => {
       if (invalidated) throw new Error('Your account changed. Reload this app before continuing.');
       if (!force && session && session.expires_at * 1000 > Date.now() + 60000) return session;

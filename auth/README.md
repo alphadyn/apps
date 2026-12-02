@@ -34,6 +34,10 @@ People, Pulse and Experiences while retaining app-specific fields and roles.
 These apps have **public** profiles: shared names/photos/usernames are not
 private. Do not put sensitive information in them.
 
+On GitHub Pages, when no shared session credential is stored, the sign-in form
+appears while the account service checks for a session. An existing session is
+restored before showing profile controls, and service errors are displayed.
+
 ## Provisioning and rollout
 
 1. Back up both existing projects before changing anything. Use the existing

@@ -106,4 +106,15 @@ profileForm.onsubmit = event => {
 };
 mode();
 AppAuth.subscribe(render);
-action(async () => render(await AppAuth.session()));
+try {
+  if (AppAuth.canShowSignInImmediately()) {
+    render(null);
+    AppAuth.session().then(() => {
+      if (!busy) status('');
+    }).catch(error => status(error.message, true));
+  } else {
+    action(async () => render(await AppAuth.session()));
+  }
+} catch (error) {
+  status(error.message, true);
+}

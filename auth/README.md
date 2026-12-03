@@ -398,6 +398,10 @@ staging checks, including exclusion of account-free apps from shared sign-in.
 
 Before rollout, use a staging database and HTTPS deployment:
 
+- Sign in as an enabled SSO administrator, switch to an enabled regular user
+  from account administration, and verify app permissions and the persona
+  indicator. Return to the administrator account and confirm a regular user
+  cannot switch personas or access account administration.
 - Create a three-character account and an account with a username over 3,000
   characters; verify case-insensitive duplicate rejection and no email prompts.
 - Sign in on the landing page. Open Folio, People, Pulse, Experiences and Weight

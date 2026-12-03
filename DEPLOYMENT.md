@@ -23,6 +23,13 @@ The [deploy-pages.yml](.github/workflows/deploy-pages.yml) workflow builds and p
 
 GitHub repository settings should use **Settings → Pages → Build and deployment → GitHub Actions**. Do not also publish from a branch source; the workflow owns the deployment artifact.
 
+The workflow installs the same [development dependencies](requirements-dev.txt)
+used for local tests, together with the Market Insights and Pulse build
+requirements. It checks out the pushed commit, not unpushed local changes. If a
+test or build fails, review the failed Actions step, push the fix, and verify the
+new run and published site; the previous deployment remains live until a new
+deployment succeeds.
+
 The preview-page generation steps use public app configuration and do not need deployment secrets. Pulse and Experiences share previews read public data using the public Supabase configuration in their app directories.
 
 After the builds, [stage_pages.py](scripts/stage_pages.py) stages the site in an empty directory outside the source tree. Generated data, histories, and share pages are included. Hidden files (including `.env`), Git metadata, editor settings, caches, dependencies, tests, SQL migrations, Python/shell source, serverless API source, private key files, and SQLite databases and sidecars are excluded. Documentation stays available for in-app help links; database scripts remain in GitHub for administrators. Symlinks are not published. Staging is regression-tested and refuses to overwrite an existing artifact. This does not remove files from Git history or previous deployments.
@@ -64,9 +71,9 @@ Deleting history removes those rollback URLs, not database records or users.
 
 | App | Vercel Root Directory | Configuration |
 | --- | --- | --- |
-| Alphadyn AI site and APIs | repository root (`.`) | [package.json](package.json), [api/events.js](api/events.js), [api/daily-brief.js](api/daily-brief.js), [api/market-quotes.js](api/market-quotes.js) |
+| Alphadyn AI site and APIs | repository root (`.`) | [package.json](package.json), [api/](api/) |
 
-Set the `ai-orcin-eta-15` Vercel project's Root Directory to the repository root (`.`) so `/api/events`, `/api/daily-brief`, and `/api/market-quotes` are discovered. The daily-brief endpoint aggregates public RSS feeds for the GitHub Pages app, and the Vercel site's root page is the repository catalog; Contact Card Generator remains available at `/contact-card-generator/`.
+Set the `ai-orcin-eta-15` Vercel project's Root Directory to the repository root (`.`) so `/api/auth`, `/api/auth-admin`, and the other root API routes are discovered. The daily-brief endpoint aggregates public RSS feeds for the GitHub Pages app, and the Vercel site's root page is the repository catalog; Contact Card Generator remains available at `/contact-card-generator/`. The Pages workflow does not deploy the Vercel API.
 
 Market Insights also uses this root project for `/api/market-quotes`, a public Yahoo Finance batch-quote proxy with no API-key requirement. Deploy the API and updated frontend once to enable it. Thereafter the frontend checks quotes every 60 seconds while visible, independently of Pages builds. Successful batches are CDN-cached for up to 60 seconds; upstream failures return explicit errors rather than stale success responses. Quotes may be delayed or rate-limited. Constituents, earnings, historical returns, and chart histories still use the Pages-built snapshot.
 
@@ -82,12 +89,16 @@ The same endpoint supports `?marketCaps=1` to recover stock valuations directly 
 Before changing deployment settings, run the repository tests:
 
 ```bash
+python3 -m pip install -r requirements-dev.txt
 ./run_tests.sh
 ```
 
 Each top-level project directory is limited to two Python tests, with a repository-wide maximum of five. JavaScript and SQL test suites are not supported. Tests use no Node runtime or CDN downloads. The GitHub Pages workflow runs the wrapper before building data snapshots or uploading the deployment artifact. A failed test run or data build blocks deployment, leaving the previous deployment live.
 
-GitHub Actions validates the workflow when it runs. The static portfolio can be previewed locally from the repository root with:
+GitHub Actions validates the workflow when it runs. After deploying SSO changes,
+also verify sign-in, administrator persona switching and return in a staging
+environment as described in the [account guide](auth/README.md#validation).
+The static portfolio can be previewed locally from the repository root with:
 
 ```bash
 python3 -m http.server 8000

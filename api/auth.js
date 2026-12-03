@@ -114,7 +114,7 @@ export async function profileFor(config, user) {
   if (rows[0].disabled) throw new AuthError(403, 'This account is disabled. Contact the administrator.');
   return { ...rows[0], permissions: Object.fromEntries(permissions.map(row => [row.app, row.allowed])) };
 }
-export async function readSession(config, request, response) {
+export async function readSession(config, request, response, { actorOnly = false } = {}) {
   const cookie = (request.headers.cookie || '').split(';').map(part => part.trim()).find(part => part.startsWith(`${COOKIE}=`));
   const credential = isPagesRequest(request) ? request.headers[PAGES_SESSION] : cookie?.slice(COOKIE.length + 1);
   if (!credential || (isPagesRequest(request) && credential === '-')) return null;
@@ -122,18 +122,62 @@ export async function readSession(config, request, response) {
   if (!stored.refresh || !Number.isFinite(stored.deadline) || stored.deadline <= Date.now()) {
     throw new AuthError(401, 'Your session has expired. Please sign in again.');
   }
-  const session = await supabase(config, '/auth/v1/token?grant_type=refresh_token', {
+  const actor = await supabase(config, '/auth/v1/token?grant_type=refresh_token', {
     method: 'POST', body: { refresh_token: stored.refresh },
   });
-  setSessionCredential(request, response, seal({ refresh: session.refresh_token, deadline: stored.deadline }, config.cookieKey));
-  return { session, deadline: stored.deadline };
+  stored.refresh = actor.refresh_token;
+  const save = () => setSessionCredential(request, response, seal(stored, config.cookieKey));
+  save();
+  if (!stored.persona || actorOnly) return { session: actor, actor, stored, save, deadline: stored.deadline };
+  let actorProfile;
+  try { actorProfile = await profileFor(config, actor.user); } catch (error) {
+    if (error.status !== 403) throw error;
+  }
+  const session = await refreshPersona(config, stored, save);
+  if (!session) return { session: actor, actor, stored, save, deadline: stored.deadline };
+  if (!actorProfile?.is_admin) {
+    await endPersona(config, stored, save, session);
+    return { session: actor, actor, stored, save, deadline: stored.deadline };
+  }
+  if (session.user.id !== stored.persona.id) throw new AuthError(403, 'The selected persona is invalid.');
+  let profile;
+  try { profile = await profileFor(config, session.user); } catch (error) {
+    if (error.status !== 403) throw error;
+  }
+  if (!profile || profile.is_admin) {
+    await endPersona(config, stored, save, session);
+    return { session: actor, actor, stored, save, deadline: stored.deadline };
+  }
+  return { session, actor, stored, save, profile, deadline: stored.deadline };
 }
-function result(session, profile, deadline) {
+async function refreshPersona(config, stored, save) {
+  let session;
+  try {
+    session = await supabase(config, '/auth/v1/token?grant_type=refresh_token', {
+      method: 'POST', body: { refresh_token: stored.persona.refresh },
+    });
+  } catch (error) {
+    if (error.status !== 401) throw error;
+    console.warn('Persona session expired or was revoked.');
+    delete stored.persona;
+    save();
+    return null;
+  }
+  stored.persona.refresh = session.refresh_token;
+  save();
+  return session;
+}
+async function endPersona(config, stored, save, session) {
+  await supabase(config, '/auth/v1/logout?scope=local', { method: 'POST', token: session.access_token });
+  delete stored.persona;
+  save();
+}
+function result(session, profile, deadline, impersonating = false) {
   return {
     access_token: session.access_token, expires_at: Math.floor(Math.min(Date.now() + session.expires_in * 1000, deadline) / 1000),
     user: { id: session.user.id, app_metadata: session.user.app_metadata,
       user_metadata: { username: profile.username, name: profile.display_name, avatar_data_url: profile.photo_url } },
-    profile,
+    profile, impersonating,
   };
 }
 export default async function handler(request, response) {
@@ -188,20 +232,62 @@ export default async function handler(request, response) {
       response.status(200).json(result(session, profile, deadline));
       return;
     }
-    if (!['session', 'logout', 'profile'].includes(action)) throw new AuthError(400, 'Unknown account action.');
-    const restored = await readSession(config, request, response);
+    if (!['session', 'logout', 'profile', 'impersonate', 'return_admin'].includes(action)) throw new AuthError(400, 'Unknown account action.');
+    const restored = await readSession(config, request, response, { actorOnly: action === 'return_admin' || action === 'logout' });
     if (!restored) {
       if (action === 'session' || action === 'logout') { response.status(200).json(null); return; }
       throw new AuthError(401, 'Please sign in first.');
     }
-    const { session, deadline } = restored;
+    const { session, deadline, stored, save } = restored;
+    if (action === 'return_admin' || action === 'logout') {
+      if (action === 'return_admin' && !stored.persona) throw new AuthError(400, 'You are not using a persona.');
+      if (stored.persona) {
+        const persona = await refreshPersona(config, stored, save);
+        if (persona) await endPersona(config, stored, save, persona);
+      }
+      if (action === 'return_admin') {
+        const profile = await profileFor(config, session.user);
+        response.status(200).json(result(session, profile, deadline));
+        return;
+      }
+    }
     if (action === 'logout') {
       await supabase(config, '/auth/v1/logout?scope=local', { method: 'POST', token: session.access_token });
       setSessionCredential(request, response, '');
       response.status(200).json(null);
       return;
     }
-    let profile = await profileFor(config, session.user);
+    let profile = restored.profile || await profileFor(config, session.user);
+    if (action === 'impersonate') {
+      if (stored.persona || !profile.is_admin) throw new AuthError(403, 'SSO administrator access required.');
+      if (typeof body.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.id)) {
+        throw new AuthError(400, 'Choose a valid user.');
+      }
+      await supabase(config, '/rest/v1/rpc/app_admin_manage', {
+        admin: true, method: 'POST', body: { actor: profile.id, target: body.id, operation: 'impersonate' },
+      });
+      const target = await supabase(config, `/auth/v1/admin/users/${body.id}`, { admin: true });
+      const link = await supabase(config, '/auth/v1/admin/generate_link', {
+        admin: true, method: 'POST', body: { type: 'magiclink', email: (target.user || target).email },
+      });
+      const persona = await supabase(config, '/auth/v1/verify', {
+        method: 'POST', body: { type: 'magiclink', token_hash: link.hashed_token },
+      });
+      let personaProfile;
+      try {
+        if (persona.user.id !== body.id) throw new AuthError(403, 'The selected persona is invalid.');
+        personaProfile = await profileFor(config, persona.user);
+        const actorProfile = await profileFor(config, session.user);
+        if (!actorProfile.is_admin || personaProfile.is_admin) throw new AuthError(403, 'Choose an enabled regular user as an SSO administrator.');
+      } catch (error) {
+        await supabase(config, '/auth/v1/logout?scope=local', { method: 'POST', token: persona.access_token });
+        throw error;
+      }
+      stored.persona = { id: persona.user.id, refresh: persona.refresh_token };
+      save();
+      response.status(200).json(result(persona, personaProfile, deadline, true));
+      return;
+    }
     if (action === 'profile') {
       const { display_name: displayName, photo_url: photo } = body;
       if (typeof displayName !== 'string' || displayName.length > 80 || typeof photo !== 'string' ||
@@ -220,7 +306,7 @@ export default async function handler(request, response) {
       });
       profile = await profileFor(config, session.user);
     }
-    response.status(200).json(result(session, profile, deadline));
+    response.status(200).json(result(session, profile, deadline, Boolean(stored.persona)));
   } catch (error) {
     if (error.status === 401) setSessionCredential(request, response, '');
     if (!error.status) console.error('Shared auth request failed:', error.name);

@@ -35,6 +35,7 @@ function render(session) {
   credentials.hidden = Boolean(session);
   profileForm.hidden = !session;
   $('#administration').hidden = !session?.profile.is_admin;
+  $('#persona-notice').hidden = !session?.impersonating;
   if (!session) { mode(); return; }
   $('#heading').textContent = 'Your account';
   $('#description').textContent = 'Your profile, shared across your apps.';
@@ -80,6 +81,10 @@ credentials.onsubmit = event => {
 $('#logout').onclick = () => action(async () => {
   await AppAuth.logout();
   status('Signed out of all apps on this browser.');
+});
+$('#return-admin').onclick = () => action(async () => {
+  await AppAuth.returnAdmin();
+  status('Returned to your account.');
 });
 profileForm.onsubmit = event => {
   event.preventDefault();

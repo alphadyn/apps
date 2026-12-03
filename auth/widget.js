@@ -15,8 +15,9 @@
         image.alt = '';
         button.append(image);
       }
-      button.append(document.createTextNode(session ? session.profile.display_name || session.profile.username : 'Sign in'));
-      button.title = session ? 'Your shared Alphadyn profile' : 'Sign in to all Alphadyn apps';
+      const name = session ? session.profile.display_name || session.profile.username : 'Sign in';
+      button.append(document.createTextNode(session?.impersonating ? `Viewing: ${name}` : name));
+      button.title = session?.impersonating ? 'Using another user’s persona — open account to return to administrator' : session ? 'Your shared Alphadyn profile' : 'Sign in to all Alphadyn apps';
     });
     function showError(message) {
       const box = root.querySelector('p');

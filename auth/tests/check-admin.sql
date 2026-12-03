@@ -38,8 +38,29 @@ begin
     values(admin_id,'{"universal_account":true}',jsonb_build_object('username','AdminTest'||replace(admin_id::text,'-',''))),
       (user_id,'{"universal_account":true}',jsonb_build_object('username','UserTest'||replace(user_id::text,'-','')));
   update public.app_accounts set is_admin=true where id=admin_id;
+  perform public.app_admin_manage(admin_id,user_id,'impersonate');
+  if not exists(select 1 from public.app_admin_audit where actor_id=admin_id and target_id=user_id and action='impersonate') then
+    raise exception 'Persona switch was not audited';
+  end if;
+  begin
+    perform public.app_admin_manage(user_id,admin_id,'impersonate');
+  exception when insufficient_privilege then denied:=true; end;
+  if not denied then raise exception 'Ordinary account requested a persona'; end if;
+  denied:=false;
+  begin
+    perform public.app_admin_manage(admin_id,admin_id,'impersonate');
+  exception when insufficient_privilege then denied:=true; end;
+  if not denied then raise exception 'Administrator persona target was allowed'; end if;
+  update public.app_accounts set disabled=true where id=user_id;
+  denied:=false;
+  begin
+    perform public.app_admin_manage(admin_id,user_id,'impersonate');
+  exception when insufficient_privilege then denied:=true; end;
+  if not denied then raise exception 'Disabled persona target was allowed'; end if;
+  update public.app_accounts set disabled=false where id=user_id;
   perform set_config('app.test_admin',admin_id::text,true);
   perform set_config('app.test_user',user_id::text,true);
+  denied:=false;
   begin
     perform public.app_admin_manage(user_id,admin_id,'update','{"is_admin":true}');
   exception when insufficient_privilege then denied:=true; end;

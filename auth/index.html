@@ -20,6 +20,10 @@
       <p id="description" class="muted">One sign-in for all your apps.</p>
     </header>
     <p id="status" role="status" aria-live="polite">Checking your session...</p>
+    <div id="persona-notice" hidden>
+      <p>You are using another user's persona. Changes you make are made as that user.</p>
+      <button id="return-admin" class="quiet full-width" type="button">Return to administrator</button>
+    </div>
     <form id="credentials" hidden>
       <label>Username or email<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="2" placeholder="Your username or email" required></label>
       <label for="account-password">Password</label>

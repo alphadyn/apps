@@ -25,6 +25,7 @@ export default async function handler(request, response) {
     checkRequestOrigin(request, config);
     const restored = await readSession(config, request, response);
     if (!restored) throw new AuthError(401, 'Sign in as an SSO administrator.');
+    if (restored.stored.persona) throw new AuthError(403, 'Return to your administrator account first.');
     const profile = await profileFor(config, restored.session.user);
     if (!profile.is_admin) throw new AuthError(403, 'SSO administrator access required.');
     const manage = (target, operation, changes = {}) => supabase(config, '/rest/v1/rpc/app_admin_manage', {

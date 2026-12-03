@@ -5,8 +5,9 @@ Experiences and Weight Tracker) load the same account client and a small account
 button. Signing in or creating an account in these surfaces signs that browser
 into the other participating apps on the same origin. GitHub Pages uses the
 repository-root Vercel account API. Apps remain usable
-without an account wherever their existing permissions allow it. SSO does not
-grant Folio membership, administrator roles, or access to another user's data.
+without an account wherever their existing permissions allow it. Ordinary SSO
+sign-in does not grant Folio membership, administrator roles, or access to
+another user's data.
 Account-free apps, including Market Map, Fund Map, Photo Gallery, Nexus and
 Signal, do not load the account client/widget, request a session, or use the
 shared profile. Their existing public database access remains independent.
@@ -253,6 +254,27 @@ enabled SSO administrator exists or the new name is taken. Subsequent
 administrators are managed in the dashboard. Keep at least one enabled
 administrator; concurrent attempts to remove the last one are serialized.
 
+An enabled SSO administrator can select an enabled, non-SSO-administrator
+account in the dashboard and choose **Switch to this user**. The browser then
+uses that user's actual identity and app permissions, including access to their
+private data, and changes are made as that user. The account page and account
+button identify the persona; use **Return to administrator** on the account
+page to switch back, or sign out to end both sessions. Other tabs reload when
+the identity changes. Only switch with appropriate authorization: the
+administrator activity log records each requested switch and its target.
+Disabling or promoting the selected user, or removing the administrator's
+privileges, ends the persona on the next session check. A persona cannot use
+the SSO administration API. Switching does not reveal separate encryption
+passwords, such as a Weight Tracker journal password.
+
+The persona uses a separate Supabase session and shares the administrator
+session's eight-hour deadline. Returning revokes its refresh session; already
+issued Supabase access tokens can remain valid until their configured JWT expiry.
+Set a suitably short JWT lifetime for sensitive installations. Revoking the
+administrator's privileges also cannot invalidate already issued persona access
+tokens immediately. Keep browser credentials and access tokens private.
+Apply the updated [admin.sql](admin.sql) before deploying this feature.
+
 Missing app permission rows mean allowed, preserving existing access. Explicit
 blocks and account disabling take effect at database access time, even with an
 already-issued JWT. Restrictive app-table/storage policies and gated definer
@@ -281,14 +303,17 @@ separately. Never expose the service role key or grant browser roles access to
 Run [tests/check-admin.sql](tests/check-admin.sql) to check database authorization
 and app blocking, including immediate/delayed account enrollment, in a single
 rollback-only suite. [test_auth.py](test_auth.py) checks reviewed legacy enrollment
-generation without any network requests. Node-based tests are not retained.
+generation without any network requests. Run `node --test auth/tests/persona.test.js`
+from the repository root to test persona authorization and session handling
+without network requests.
 
 ## Session and API contract
 
 [../api/auth.js](../api/auth.js) sets an encrypted, host-only `__Host-` cookie
 with Secure, HttpOnly, SameSite=Strict and Path=/. It is a browser-session cookie
 with an additional fixed eight-hour server deadline. It contains only the
-refresh token and deadline, never a password. On GitHub Pages, the API instead
+refresh token and deadline (plus the persona's refresh token while switching),
+never a password. On GitHub Pages, the API instead
 returns an encrypted bearer session credential stored in localStorage. It is
 shared across tabs and persists until sign-out or its fixed eight-hour deadline;
 it is not protected by HttpOnly and any script on the `alphadyn.github.io`

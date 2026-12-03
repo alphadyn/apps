@@ -108,6 +108,8 @@
     login: (username, password) => change({ action: 'login', username, password }),
     signup: (username, password) => change({ action: 'signup', username, password }),
     logout: () => change({ action: 'logout' }),
+    impersonate: id => change({ action: 'impersonate', id }),
+    returnAdmin: () => change({ action: 'return_admin' }),
     updateProfile: profile => change({ action: 'profile', ...profile }),
     admin: async body => locked(async () => {
       const response = await fetchAccount('auth-admin', body);

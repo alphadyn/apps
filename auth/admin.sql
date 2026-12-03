@@ -166,7 +166,10 @@ begin
   end if;
   select * into account from public.app_accounts where id=target for update;
   if not found then raise exception 'Shared account not found.' using errcode='P0002'; end if;
-  if operation not in ('update','delete','password_requested','created') then raise exception 'Unknown administrator operation.'; end if;
+  if operation not in ('update','delete','password_requested','created','impersonate') then raise exception 'Unknown administrator operation.'; end if;
+  if operation='impersonate' and (account.is_admin or account.disabled or target=actor) then
+    raise exception 'Choose an enabled regular user.' using errcode='42501';
+  end if;
   if operation='delete' and target=actor then raise exception 'You cannot delete your own administrator account.'; end if;
   if account.is_admin and not account.disabled and
     (operation='delete' or changes->>'is_admin'='false' or changes->>'disabled'='true')

@@ -118,6 +118,7 @@
     editForm.elements.email_aliases.value = (user.email_aliases || []).join('\n');
     $('#access-settings').hidden = creating;
     $('#existing-account-actions').hidden = creating;
+    $('#persona-section').hidden = creating || user.is_admin || user.disabled;
     for (const name of accountFlags) editForm.elements[name].checked = user[name];
     $('#permissions').replaceChildren(...Object.entries(apps).map(([app, config]) => {
       const card = document.createElement('div');
@@ -163,7 +164,7 @@
     if (changed) $('#editor').querySelectorAll('details').forEach(section => { section.open = false; });
   }
   function renderAudit(rows) {
-    const labels = { created: 'Created account', update: 'Updated account', delete: 'Deleted account', password_requested: 'Requested password reset', bootstrap: 'Initialized administrator' };
+    const labels = { created: 'Created account', update: 'Updated account', delete: 'Deleted account', password_requested: 'Requested password reset', bootstrap: 'Initialized administrator', impersonate: 'Requested persona switch' };
     const name = id => users.find(user => user.id === id)?.username || (id ? 'Deleted account' : 'System');
     $('#audit').replaceChildren(...rows.map(row => {
       const item = document.createElement('li');
@@ -217,6 +218,14 @@
       if (!selected) closeEditor();
       await load();
       status('Accounts refreshed.');
+    });
+  };
+  $('#persona').onclick = () => {
+    if (!canDiscard()) return;
+    action(async () => {
+      await AppAuth.impersonate(selected);
+      setDirty(false);
+      location.assign(new URL('index.html', location.href));
     });
   };
   window.addEventListener('beforeunload', event => {

@@ -67,7 +67,7 @@
     const signup = mode === 'signup';
     openDialog(signup ? 'Join People' : 'Welcome back', `<form id="auth-form" class="form-grid">
       ${signup ? '<label class="field full">Your name<input name="name" required maxlength="100" autocomplete="name"></label>' : ''}
-      <label class="field full">Username or email<input name="username" required autocomplete="username"></label>
+      <label class="field full">Username or email<input name="username" required minlength="2" autocomplete="username"></label>
       <label class="field full">Password<input type="password" name="password" required minlength="8" autocomplete="${signup ? 'new-password' : 'current-password'}"></label>
       <div class="field full"><p class="form-help">${signup ? 'Create your account and start using People right away.' : 'Sign in to edit your profile and message people.'}</p><p class="dialog-error" role="alert"></p><div class="form-actions"><button class="button primary" type="submit">${signup ? 'Create account' : 'Sign in'}</button><button class="form-switch" type="button" data-auth-switch="${signup ? 'signin' : 'signup'}">${signup ? 'Already a member? Sign in' : 'New here? Create an account'}</button></div></div>
     </form>`, 'YOUR PROFESSIONAL HOME');

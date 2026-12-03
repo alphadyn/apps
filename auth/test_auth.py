@@ -10,6 +10,8 @@ def check_migration():
     valid_username = module["valid_username"]
     assert valid_username("tester@test.com")
     assert valid_username("Alice123")
+    assert valid_username("Ab")
+    assert not valid_username("A")
     assert not valid_username("tester@")
     assert not valid_username("name with spaces@example.com")
     generate = module["generate_sql"]

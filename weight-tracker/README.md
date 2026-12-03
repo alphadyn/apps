@@ -7,7 +7,7 @@ Part of [Alphadyn Apps](../README.md) · [Browse the catalog](../index.html)
 
 ## Use it
 
-Use the repository's [shared Alphadyn account](../auth/README.md), with an alphanumeric username of at least three characters or an email address. Email usernames are public and unverified. A shared session opens the journal automatically; new users choose a private profile name and weight unit. Existing password-encrypted journals require their previous journal password once for migration. **Edit profile** changes only the encrypted journal name, not the shared public profile. **Lock journal** clears decrypted data from the page; unlock it with one click while signed in. Reloading opens it again while your session is valid. **Log out** ends shared sign-in. One journal is stored per account.
+Use the repository's [shared Alphadyn account](../auth/README.md), with an alphanumeric username of at least two characters or an email address. Email usernames are public and unverified. A shared session opens the journal automatically; new users choose a private profile name and weight unit. Existing password-encrypted journals require their previous journal password once for migration. **Edit profile** changes only the encrypted journal name, not the shared public profile. **Lock journal** clears decrypted data from the page; unlock it with one click while signed in. Reloading opens it again while your session is valid. **Log out** ends shared sign-in. One journal is stored per account.
 
 When your journal is unlocked, **Weight loss tips** opens brief, general guidance on sustainable habits. It is not a substitute for personalized medical advice.
 

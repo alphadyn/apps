@@ -24,7 +24,7 @@ try {
 }
 function mode() {
   $('#heading').textContent = signup ? 'Create your account' : 'Sign in';
-  $('#description').textContent = signup ? 'A username. A password. All your apps.' : 'One account for your Alphadyn apps.';
+  $('#description').textContent = signup ? 'Choose a username and password.' : 'One sign-in for all your apps.';
   $('#submit').textContent = signup ? 'Create account' : 'Sign in';
   $('#switch').textContent = signup ? 'Already have an account? Sign in' : 'Create an account';
   passwordInput.autocomplete = signup ? 'new-password' : 'current-password';
@@ -37,7 +37,7 @@ function render(session) {
   $('#administration').hidden = !session?.profile.is_admin;
   if (!session) { mode(); return; }
   $('#heading').textContent = 'Your account';
-  $('#description').textContent = 'Your profile, wherever you sign in.';
+  $('#description').textContent = 'Your profile, shared across your apps.';
   $('#username').textContent = session.profile.username;
   profileForm.elements.display_name.value = session.profile.display_name;
   $('#photo').hidden = !session.profile.photo_url;

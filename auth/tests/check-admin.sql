@@ -4,6 +4,9 @@ do $$
 declare delayed_id uuid:=gen_random_uuid(); legacy_id uuid:=gen_random_uuid();
   trigger_username text:='Trigger'||replace(delayed_id::text,'-','');
 begin
+  if not public.app_valid_username('Ab') or public.app_valid_username('A') then
+    raise exception 'Username minimum length must be two characters';
+  end if;
   insert into auth.users(id,raw_app_meta_data,raw_user_meta_data)
     values(delayed_id,'{}',jsonb_build_object('username',trigger_username));
   if exists(select 1 from public.app_accounts where id=delayed_id) then

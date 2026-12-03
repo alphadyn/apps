@@ -41,7 +41,7 @@ The landing page and the apps that already had user accounts (Folio, People,
 Pulse, Experiences and Weight Tracker) share one unobtrusive Alphadyn account
 control on GitHub Pages. Account-free apps do not load or use
 SSO, show an account control, or access the shared profile.
-Use a case-insensitive alphanumeric username (at least three characters) or an
+Use a case-insensitive alphanumeric username (at least two characters) or an
 email address. Email usernames are public and are not verified. Shared
 profiles include a name and optional photo; apps retain their own permissions
 and additional data. Existing authentication forms call the same service.

@@ -13,18 +13,18 @@
 </head>
 <body class="account-page">
   <main class="account-card">
-    <a class="brand" href="../"><img src="../assets/brand/alphadyn-signika-mark.svg" width="32" height="32" alt="">Alphadyn</a>
+    <a class="brand" href="../" aria-label="Alphadyn home"><img src="../assets/brand/alphadyn-signika-mark.svg" width="36" height="36" alt="">Alphadyn</a>
     <header class="account-heading">
+      <p class="eyebrow">ALPHADYN ACCOUNT</p>
       <h1 id="heading">Sign in</h1>
-      <p id="description" class="muted">One account for your Alphadyn apps.</p>
+      <p id="description" class="muted">One sign-in for all your apps.</p>
     </header>
     <p id="status" role="status" aria-live="polite">Checking your session...</p>
     <form id="credentials" hidden>
-      <label>Username or email<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" aria-describedby="username-help" required></label>
-      <p id="username-help" class="field-help">Use at least three letters or numbers, or an email address. Not case-sensitive.</p>
+      <label>Username or email<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="2" placeholder="Your username or email" required></label>
       <label for="account-password">Password</label>
-      <div class="password-input"><input id="account-password" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="1024" required><button id="show-password" class="quiet" type="button" aria-controls="account-password" aria-pressed="false">Show</button></div>
-      <p id="signup-help" class="field-help" hidden>Use at least eight characters. Email usernames are public and are not verified; keep your password safe.</p>
+      <div class="password-input"><input id="account-password" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="1024" placeholder="Your password" required><button id="show-password" class="quiet" type="button" aria-controls="account-password" aria-pressed="false">Show</button></div>
+      <p id="signup-help" class="field-help" hidden>Use a password of at least eight characters.</p>
       <button id="submit" class="primary full-width">Sign in</button>
       <button id="switch" class="quiet full-width" type="button">Create an account</button>
     </form>
@@ -45,7 +45,6 @@
       <a id="administration" href="admin.html" hidden>Manage accounts</a>
       <a id="return" href="../">Back to apps</a>
     </nav>
-    <p class="session-note">Your sign-in is shared across participating apps for up to eight hours. Email addresses are not verified.</p>
   </main>
 </body>
 </html>

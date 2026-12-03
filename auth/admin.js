@@ -1,7 +1,13 @@
 (() => {
   'use strict';
   const $ = selector => document.querySelector(selector);
-  const apps = { folio: 'Folio', people: 'People', pulse: 'Pulse', experiences: 'Experiences', 'weight-tracker': 'Weight Tracker' };
+  const apps = {
+    folio: { title: 'Folio', description: 'Workspace membership is managed separately.' },
+    people: { title: 'People', description: 'Standard app access.' },
+    pulse: { title: 'Pulse', role: 'pulse_role' },
+    experiences: { title: 'Experiences', role: 'experiences_role' },
+    'weight-tracker': { title: 'Weight Tracker', description: 'Private journals remain individual.' },
+  };
   const editForm = $('#edit');
   const accountFields = ['username', 'display_name', 'pulse_role', 'experiences_role'];
   const accountFlags = ['is_admin', 'disabled'];
@@ -46,9 +52,16 @@
   }
   function renderUsers() {
     const query = $('#search').value.trim().toLowerCase();
-    const matches = users.filter(user => `${user.username} ${user.display_name}`.toLowerCase().includes(query));
+    const filter = $('#user-filter').value;
+    const app = $('#app-filter').value;
+    const matches = users.filter(user =>
+      `${user.username} ${user.display_name}`.toLowerCase().includes(query) &&
+      (filter === 'all' || (filter === 'admin' && user.is_admin) || (filter === 'disabled' && user.disabled)) &&
+      (app === 'all' || (!user.disabled && user.permissions[app] !== false))
+    );
     $('#user-count').textContent = users.length;
-    $('#search-result').textContent = query ? `${matches.length} of ${users.length} accounts` : `${users.length} shared accounts`;
+    $('#search-result').textContent = query || filter !== 'all' || app !== 'all'
+      ? `${matches.length} of ${users.length} accounts` : `${users.length} shared accounts`;
     $('#users').replaceChildren(...matches.map(user => {
       const button = document.createElement('button');
       button.type = 'button';
@@ -71,7 +84,7 @@
       return button;
     }));
     if (!matches.length) {
-      $('#users').append(text('p', query ? 'No accounts match your search.' : 'No accounts yet.', 'muted small'));
+      $('#users').append(text('p', users.length ? 'No accounts match your filters.' : 'No accounts yet.', 'muted small'));
     }
   }
   function closeEditor() {
@@ -105,20 +118,38 @@
     editForm.elements.email_aliases.value = (user.email_aliases || []).join('\n');
     $('#access-settings').hidden = creating;
     $('#existing-account-actions').hidden = creating;
-    for (const name of accountFields) {
-      editForm.elements[name].value = user[name] ?? (name.endsWith('_role') ? 'user' : '');
-    }
     for (const name of accountFlags) editForm.elements[name].checked = user[name];
-    $('#permissions').replaceChildren(...Object.entries(apps).map(([app, title]) => {
+    $('#permissions').replaceChildren(...Object.entries(apps).map(([app, config]) => {
+      const card = document.createElement('div');
+      card.className = 'app-card';
       const label = document.createElement('label');
-      label.className = 'check';
+      label.className = 'app-access';
       const checkbox = document.createElement('input');
       checkbox.type = 'checkbox';
       checkbox.name = app;
       checkbox.checked = user.permissions[app] !== false;
-      label.append(checkbox, document.createTextNode(`Allow ${title}`));
-      return label;
+      label.append(checkbox, text('span', `Allow ${config.title}`));
+      card.append(label);
+      if (config.role) {
+        const roleLabel = document.createElement('label');
+        roleLabel.append(document.createTextNode(`${config.title} role`));
+        const role = document.createElement('select');
+        role.name = config.role;
+        for (const [value, title] of [['user', 'User'], ['admin', 'Administrator']]) {
+          const option = text('option', title);
+          option.value = value;
+          role.append(option);
+        }
+        roleLabel.append(role);
+        card.append(roleLabel);
+      } else {
+        card.append(text('p', config.description, 'muted small'));
+      }
+      return card;
     }));
+    for (const name of accountFields) {
+      editForm.elements[name].value = user[name] ?? (name.endsWith('_role') ? 'user' : '');
+    }
     $('#memberships').replaceChildren(...user.folio_memberships.map(m => text('li', `${m.name}: ${m.role}`)));
     if (!user.folio_memberships.length) $('#memberships').append(text('li', 'No workspace memberships.', 'muted small'));
     $('#membership').elements.space_id.replaceChildren(...spaces.map(space => {
@@ -165,6 +196,8 @@
     status(message);
   }
   $('#search').oninput = renderUsers;
+  $('#user-filter').onchange = renderUsers;
+  $('#app-filter').onchange = renderUsers;
   editForm.oninput = () => setDirty(true);
   function cancelEdit() {
     if (!canDiscard()) return;
@@ -201,7 +234,7 @@
           is_admin: false, disabled: false, permissions: {}, folio_memberships: [],
         });
         await load();
-        status('Account created. Ready to use in all apps.');
+        status('Account created. Review app access and roles below.');
         return $('#editing');
       });
       return;

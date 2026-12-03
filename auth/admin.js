@@ -107,6 +107,10 @@
     $('#empty-editor').hidden = true;
     $('#dashboard').dataset.editing = 'true';
     $('#editing').textContent = creating ? 'New account' : user.username;
+    const avatar = $('#account-avatar');
+    avatar.hidden = creating || !user.photo_url;
+    if (avatar.hidden) avatar.removeAttribute('src');
+    else avatar.src = user.photo_url;
     $('#save-account').textContent = creating ? 'Create account' : 'Save changes';
     $('#display-name-field').hidden = creating;
     $('#initial-password-field').hidden = !creating;

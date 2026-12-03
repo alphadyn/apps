@@ -153,7 +153,7 @@ begin
   end if;
   if operation='list' then
     return jsonb_build_object(
-      'users',(select coalesce(jsonb_agg((to_jsonb(a)-'photo_url') || jsonb_build_object(
+      'users',(select coalesce(jsonb_agg(to_jsonb(a) || jsonb_build_object(
         'email_aliases',coalesce((select jsonb_agg(n.name order by lower(n.name)) from public.app_login_names n where n.user_id=a.id and not n.primary_name),'[]'::jsonb),
         'permissions',coalesce((select jsonb_object_agg(app,allowed) from public.app_permissions where user_id=a.id),'{}'::jsonb),
         'pulse_role',(select role from public.pulse_profiles where id=a.id),

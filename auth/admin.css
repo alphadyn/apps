@@ -46,6 +46,8 @@ label small { display: block; margin-top: 6px; font-weight: 400; }
 .empty-state { min-height: 260px; display: flex; flex-direction: column; justify-content: center; text-align: center; }
 .empty-state p { max-width: 350px; align-self: center; }
 .editor-heading { display: flex; flex-direction: column; gap: 16px; }
+.account-heading { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.account-heading .avatar { object-fit: cover; }
 #back { align-self: flex-start; }
 .field-grid, .permission-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
 .account-flags { gap: 8px; margin: 8px 0 24px; }

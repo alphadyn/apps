@@ -54,7 +54,10 @@
         <section id="editor" class="panel" aria-labelledby="editing" hidden>
           <div class="editor-heading">
             <button id="back" class="quiet" type="button">Back to users</button>
-            <h2 id="editing" tabindex="-1"></h2>
+            <div class="account-heading">
+              <img id="account-avatar" class="avatar" alt="" hidden>
+              <h2 id="editing" tabindex="-1"></h2>
+            </div>
           </div>
           <form id="edit">
             <div class="field-grid">
@@ -62,6 +65,11 @@
               <label id="display-name-field">Display name<input name="display_name" maxlength="80"></label>
               <label id="initial-password-field" hidden>Password<input name="initial_password" type="password" autocomplete="new-password" minlength="8" maxlength="1024" disabled></label>
             </div>
+            <section id="persona-section" class="secondary" hidden>
+              <h3>Switch persona</h3>
+              <p class="muted small">Use this account in participating apps with its access and permissions. Actions are performed as this user.</p>
+              <button id="persona" type="button">Switch to this user</button>
+            </section>
             <p id="new-account-note" class="muted small" hidden>Use a username of at least two letters or numbers, or an email address, and a password of at least eight characters. Email usernames are public and unverified. New accounts start with access to all participating apps and ordinary roles; review access after creating the account.</p>
             <label id="email-aliases-field">Reviewed email aliases (one per line)<textarea name="email_aliases" rows="3" spellcheck="false"></textarea><small>Verify ownership before linking an existing email address.</small></label>
             <section id="access-settings" class="secondary" aria-labelledby="access-heading">
@@ -87,11 +95,6 @@
             </div>
           </form>
           <div id="existing-account-actions">
-          <section id="persona-section" class="secondary" hidden>
-            <h3>Switch persona</h3>
-            <p class="muted small">Use this account in participating apps with its access and permissions. Actions are performed as this user.</p>
-            <button id="persona" type="button">Switch to this user</button>
-          </section>
           <details class="secondary">
             <summary>Folio memberships</summary>
             <ul id="memberships" class="plain-list"></ul>

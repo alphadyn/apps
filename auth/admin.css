@@ -1,4 +1,4 @@
-body { padding: 32px 24px; }
+body { padding: 32px 24px; background: radial-gradient(ellipse at 50% 0%, #17273a 0, transparent 56%), #080e18; }
 main { max-width: 1280px; margin: 0 auto; }
 nav, .section-heading, .save-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 nav { justify-content: flex-start; gap: 24px; flex-wrap: wrap; }
@@ -9,7 +9,7 @@ nav { justify-content: flex-start; gap: 24px; flex-wrap: wrap; }
 #status { position: sticky; top: 8px; z-index: 2; min-height: 24px; margin: 16px 0; padding: 10px 14px; background: #101c2b; border: 1px solid var(--border); border-radius: 8px; }
 #status[data-error="true"] { color: #ffbaba; border-left: 3px solid #ef8585; }
 .workspace { display: grid; grid-template-columns: minmax(280px, 320px) minmax(0, 1fr); align-items: start; gap: 20px; }
-.panel { min-width: 0; padding: 24px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.panel { min-width: 0; padding: 24px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: 0 16px 40px #0002; }
 h2 { margin: 0; font-size: 1.15rem; overflow-wrap: anywhere; }
 p { overflow-wrap: anywhere; }
 button { min-height: 40px; padding: 8px 13px; border: 1px solid var(--control-border); border-radius: 8px; background: var(--control); color: inherit; font: inherit; font-size: .88rem; font-weight: 600; transition: background .15s ease, border-color .15s ease, color .15s ease; }
@@ -28,7 +28,8 @@ label:not(.check):not(.app-access) > input,
 label:not(.check):not(.app-access) > select,
 label:not(.check):not(.app-access) > textarea { display: block; width: 100%; margin-top: 6px; }
 label small { display: block; margin-top: 6px; font-weight: 400; }
-.check { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 10px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+.check { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--control); cursor: pointer; }
+.check input { margin-top: 2px; }
 .check small { display: block; margin-top: 4px; font-weight: normal; }
 .badge { display: inline-block; padding: 3px 8px; border-radius: 20px; background: #24354b; color: #d3deef; font-size: .75rem; font-weight: normal; vertical-align: middle; }
 .section-heading { flex-wrap: wrap; }
@@ -39,17 +40,23 @@ label small { display: block; margin-top: 6px; font-weight: 400; }
 #users { display: grid; gap: 6px; max-height: 55vh; overflow-y: auto; overscroll-behavior: contain; padding: 2px; margin: 0 -2px; }
 .user-row { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; min-width: 0; padding: 11px 12px; text-align: left; border: 1px solid transparent; background: transparent; overflow-wrap: anywhere; }
 .user-row:hover:not(:disabled) { border-color: var(--border); background: #ffffff06; }
-.user-row[aria-current="true"] { border-color: #3e837d; background: #183137; }
+.user-row[aria-current="true"], .user-row[aria-current="true"]:hover:not(:disabled) { border-color: #3e837d; background: #183137; }
 .user-row strong { font-size: .92rem; }
 .user-row .user-meta { color: var(--muted); font-size: .8rem; font-weight: 400; }
 .user-row .user-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px; }
 .empty-state { min-height: 260px; display: flex; flex-direction: column; justify-content: center; text-align: center; }
 .empty-state p { max-width: 350px; align-self: center; }
-.editor-heading { display: flex; flex-direction: column; gap: 16px; }
-.account-heading { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.account-heading .avatar { object-fit: cover; }
+.editor-heading { display: flex; flex-direction: column; gap: 16px; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
+.editor-identity { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.editor-identity > div { min-width: 0; }
+.editor-identity .eyebrow { margin: 0 0 3px; color: var(--accent); font-size: .68rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.editor-identity h2 { font-size: 1.3rem; }
 #back { align-self: flex-start; }
 .field-grid, .permission-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+#persona-section { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 20px 0; padding: 16px; border: 1px solid #3e837d; border-radius: 10px; background: #183137; }
+#persona-section h3 { margin: 0; font-size: .95rem; }
+#persona-section p { margin: 4px 0 0; }
+#persona-section button { flex-shrink: 0; }
 .account-flags { gap: 8px; margin: 8px 0 24px; }
 fieldset { margin: 24px 0; padding: 0; min-width: 0; border: 0; }
 legend { padding: 0; font-weight: 650; }
@@ -67,6 +74,9 @@ fieldset > p { margin: 8px 0; }
 #edit > .secondary { margin-top: 20px; }
 #edit .save-bar { margin-top: 20px; }
 .secondary { border-top: 1px solid var(--border); margin-top: 24px; padding-top: 8px; }
+#existing-account-actions { margin-top: 24px; }
+#existing-account-actions .secondary { margin-top: 8px; padding: 0 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--control); }
+#existing-account-actions details[open] { padding-bottom: 16px; }
 summary { min-height: 44px; box-sizing: border-box; padding: 12px 0; cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
 details form > button { margin-top: 16px; }
 .danger-zone summary { color: #ffbaba; }
@@ -94,6 +104,7 @@ details form > button { margin-top: 16px; }
   body { padding-left: 12px; padding-right: 12px; }
   .panel { padding-left: 16px; padding-right: 16px; }
   .field-grid, .permission-grid { grid-template-columns: minmax(0, 1fr); }
+  #persona-section { align-items: stretch; flex-direction: column; }
   .save-bar { align-items: stretch; flex-direction: column; }
   .form-actions { width: 100%; }
   .form-actions button { flex: 1; }

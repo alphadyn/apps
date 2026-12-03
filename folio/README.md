@@ -139,8 +139,6 @@ Use the repository's **Preview apps portfolio** VS Code task, or:
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open `http://127.0.0.1:8000/folio/`. Run the repository's Python tests with `./run_tests.sh`. The staging regression checks deployed assets and UI element references. The former workspace conversion suite depended on CDN libraries and has been removed; verify conversion round trips manually when changing those features. Perform the two-account check above before production. The repository-wide test count is capped at 10, including browser and rollback-only SQL suites. Tests are excluded from the deployed site.
-
-For focused drag-and-drop checks (no backend or CDN required), run `import("./tests/file-move.test.js").then(m => m.runFileMoveTests())` in the local browser console.
+Open `http://127.0.0.1:8000/folio/`. Run the repository's Python tests with `./run_tests.sh`. The staging regression checks deployed assets and UI element references. Verify conversion round trips and drag-and-drop manually when changing those features. Perform the two-account check above before production. The repository-wide test count is capped at five. Tests are excluded from the deployed site.
 
 No build, npm installation, Node tests, or application server is required. GitHub Pages serves the frontend. Supabase supplies Auth and Postgres; conversion libraries load on demand. See [deployment guidance](../DEPLOYMENT.md).

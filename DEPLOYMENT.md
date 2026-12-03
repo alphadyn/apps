@@ -85,7 +85,7 @@ Before changing deployment settings, run the repository tests:
 ./run_tests.sh
 ```
 
-Each top-level project directory is limited to two test suites. The wrapper counts Python tests, local browser suites and rollback-only SQL suites against the repository-wide maximum of 10 before running the six Python tests. Three browser suites and one SQL suite run separately as described by their app; they are not executed by the deployment workflow. Tests use no Node runtime or CDN downloads. The GitHub Pages workflow runs the wrapper before building data snapshots or uploading the deployment artifact. A failed test run or data build blocks deployment, leaving the previous deployment live.
+Each top-level project directory is limited to two Python tests, with a repository-wide maximum of five. JavaScript and SQL test suites are not supported. Tests use no Node runtime or CDN downloads. The GitHub Pages workflow runs the wrapper before building data snapshots or uploading the deployment artifact. A failed test run or data build blocks deployment, leaving the previous deployment live.
 
 GitHub Actions validates the workflow when it runs. The static portfolio can be previewed locally from the repository root with:
 

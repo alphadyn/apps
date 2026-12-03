@@ -151,10 +151,4 @@ rule has to hold up even against a client that skips `app.js` entirely:
 
 ## Test
 
-From the repository root:
-
-```bash
-python3 -m unittest discover -s pulse -p 'test_*.py'
-```
-
-These tests cover namespaced database references and generated share pages; they do not replace checking the deployed Supabase policies and authentication configuration.
+Run the repository's Python tests with `./run_tests.sh`. Check the deployed Supabase policies and authentication configuration separately.

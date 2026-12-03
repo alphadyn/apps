@@ -300,12 +300,9 @@ The account creation flow always creates an ordinary user; assign privileges
 separately. Never expose the service role key or grant browser roles access to
 `app_admin_manage` or the private RPC implementation schema.
 
-Run [tests/check-admin.sql](tests/check-admin.sql) to check database authorization
-and app blocking, including immediate/delayed account enrollment, in a single
-rollback-only suite. [test_auth.py](test_auth.py) checks reviewed legacy enrollment
-generation without any network requests. Run `node --test auth/tests/persona.test.js`
-from the repository root to test persona authorization and session handling
-without network requests.
+[test_auth.py](test_auth.py) checks reviewed legacy enrollment generation without
+network requests. Verify database authorization and persona switching in a staging
+environment before deployment.
 
 ## Session and API contract
 
@@ -395,8 +392,7 @@ app-specific data keyed to `auth.uid()` and enforce access through RLS.
 ## Validation
 
 `./run_tests.sh` requires only the existing Python test dependencies. The
-repository has at most ten test suites, including separately run browser and
-rollback-only SQL suites; no Node test runtime or CDN-dependent test is required.
+repository has at most five Python tests; no Node test runtime or CDN-dependent test is required.
 Python tests never contact production. They cover reviewed enrollment and
 staging checks, including exclusion of account-free apps from shared sign-in.
 

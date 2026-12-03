@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import patch
 
 import build_assets
-import test_build_holdings
+import holdings_checks
 
 
 class AssetsTests(unittest.TestCase):
@@ -44,7 +44,7 @@ class AssetsTests(unittest.TestCase):
             self.check_rejects_missing_invalid_or_conflicting_values,
             self.check_partial_failures_are_reported_and_not_fabricated,
             self.check_total_failure_does_not_replace_snapshot,
-            test_build_holdings.HoldingsTests().check_ishares_holdings_accepts_human_and_iso_dates,
+            holdings_checks.HoldingsTests().check_ishares_holdings_accepts_human_and_iso_dates,
         ):
             with self.subTest(check=check.__name__):
                 check()

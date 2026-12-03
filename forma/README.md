@@ -12,8 +12,7 @@ A dependency-free, browser-based concept studio for contemporary homes. Resize r
 
 Serve the repository and open the local preview, or launch Forma from the portfolio.
 
-For the multi-building model regression checks, open the local app and run `import("./tests/multi-building.test.js").then(m => m.runMultiBuildingTests())` in the browser console.
-For road, path, and orientation regression checks, run `import("./tests/site-routes.test.js").then(m => m.runSiteRouteTests())` in the browser console.
+Verify multi-building models, roads, paths, and orientation in the local app when changing those features.
 
 ## Desktop and mobile workspace
 

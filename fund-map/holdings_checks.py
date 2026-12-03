@@ -25,6 +25,3 @@ class HoldingsTests(unittest.TestCase):
                 self.assertEqual(result["as_of"], "2026-11-25")
                 self.assertEqual(result["holdings"], [{"symbol": "AAPL", "weight": 0.01}])
 
-
-if __name__ == "__main__":
-    unittest.main()

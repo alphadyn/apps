@@ -92,12 +92,14 @@
       <div class="field full"><p class="form-help">Add a public HTTP(S) image link. Gallery items are visible to everyone.</p><p class="dialog-error" role="alert"></p><div class="form-actions"><button class="button primary" type="submit">Add project</button></div></div>
     </form>`, 'YOUR WORK');
   }
-  function communityForm() {
-    openDialog('Create a community', `<form id="community-form" class="form-grid">
-      <label class="field full">Community name<input name="name" maxlength="100" required></label>
-      <label class="field full">What brings your community together?<textarea name="description" maxlength="1000"></textarea></label>
-      <label class="field full">Community image URL (optional)<input name="image_url" type="url" maxlength="2000"></label>
-      <div class="field full"><p class="form-help">Communities, members, and posts are public. You will automatically join your new community.</p><p class="dialog-error" role="alert"></p><div class="form-actions"><button class="button primary" type="submit">Create community</button></div></div>
+  function communityForm(community = null) {
+    const editing = Boolean(community);
+    openDialog(editing ? 'Edit community' : 'Create a community', `<form id="community-form" class="form-grid">
+      ${editing ? `<input type="hidden" name="community_id" value="${escape(community.id)}">` : ''}
+      <label class="field full">Community name<input name="name" maxlength="100" value="${escape(community?.name || '')}" required></label>
+      <label class="field full">What brings your community together?<textarea name="description" maxlength="1000">${escape(community?.description || '')}</textarea></label>
+      <label class="field full">Community image URL (optional)<input name="image_url" type="url" maxlength="2000" value="${escape(community?.image_url || '')}"></label>
+      <div class="field full"><p class="form-help">Communities, members, and posts are public.${editing ? '' : ' You will automatically join your new community.'}</p><p class="dialog-error" role="alert"></p><div class="form-actions"><button class="button primary" type="submit">${editing ? 'Save changes' : 'Create community'}</button></div></div>
     </form>`, 'BRING PEOPLE TOGETHER');
   }
   function requireProfile() {
@@ -145,10 +147,11 @@
         ${state.communities.length ? '' : '<div class="card section-card"><p class="empty">No communities yet. Start the first one.</p></div>'}`;
     }
     const joined = state.communityMembers.some((member) => member.user_id === state.user?.id);
+    const creator = Boolean(state.user && community.creator_id === state.user.id);
     const members = state.communityMembers.map((member) => state.profiles.find((profile) => profile.id === member.user_id)).filter(Boolean);
     return `${intro('A PLACE TO CONNECT', escape(community.name), escape(community.description || 'A community for people to connect.'))}
       ${safeUrl(community.image_url) ? `<img class="community-banner" src="${escape(safeUrl(community.image_url))}" alt="">` : ''}
-      <div class="community-toolbar"><button class="section-action" data-view="communities">← All communities</button><button class="button ${joined ? '' : 'primary'}" data-action="${joined ? 'leave-community' : 'join-community'}">${joined ? 'Leave community' : 'Join community'}</button></div>
+      <div class="community-toolbar"><button class="section-action" data-view="communities">← All communities</button><div class="community-toolbar-actions">${creator ? '<button class="button" data-action="edit-community">Edit community</button><button class="button community-delete" data-action="delete-community">Delete community</button>' : ''}<button class="button ${joined ? '' : 'primary'}" data-action="${joined ? 'leave-community' : 'join-community'}">${joined ? 'Leave community' : 'Join community'}</button></div></div>
       <div class="layout"><div class="stack"><section class="card section-card"><div class="section-header"><div><span class="section-index">THE CONVERSATION</span><h2>Community posts</h2><p>Posts are visible to everyone.</p></div></div>
         ${joined ? '<form id="community-post-form" class="community-compose"><label class="sr-only" for="community-post-body">Write a community post</label><textarea id="community-post-body" name="body" maxlength="4000" required placeholder="Share something with the community..."></textarea><button class="button primary" type="submit">Share post ↗</button></form>' : '<p class="empty">Join this community to share a post.</p>'}
         <div class="community-feed">${state.communityPosts.map((post) => { const author = state.profiles.find((profile) => profile.id === post.author_id); return `<article class="community-post"><div class="community-post-header">${author ? avatar(author, 'person-avatar') : '<span class="person-avatar">?</span>'}<div class="person-info"><strong>${escape(author?.name || 'Former member')}</strong><span>${escape(new Date(post.created_at).toLocaleDateString())}</span></div>${author ? `<button class="section-action" data-profile="${escape(author.id)}">View profile ↗</button>` : ''}</div><p>${escape(post.body)}</p>${post.author_id === state.user?.id ? `<button class="section-action" data-delete-post="${escape(post.id)}">Remove post</button>` : ''}</article>`; }).join('') || '<p class="empty">No posts yet. Start the conversation.</p>'}</div>
@@ -254,6 +257,19 @@
       else if (target.dataset.action === 'edit') { if (state.user) profileForm(state.own || { name: state.user.user_metadata?.name || '' }); else authDialog(); }
       else if (target.dataset.action === 'add-gallery') galleryForm();
       else if (target.dataset.action === 'create-community') { if (requireProfile()) communityForm(); }
+      else if (target.dataset.action === 'edit-community') {
+        const community = state.communities.find((item) => item.id === state.communityId && item.creator_id === state.user?.id);
+        if (!community || !state.user) throw new Error('Only the community creator can edit it.');
+        communityForm(community);
+      } else if (target.dataset.action === 'delete-community') {
+        const community = state.communities.find((item) => item.id === state.communityId && item.creator_id === state.user?.id);
+        if (!community || !state.user) throw new Error('Only the community creator can delete it.');
+        if (window.confirm(`Delete "${community.name}"? This permanently deletes the community, its members, and all its posts.`)) {
+          const deleted = check(await client.from('people_communities').delete().eq('id', community.id).eq('creator_id', state.user.id).select('id').maybeSingle());
+          if (!deleted) throw new Error('The community could not be deleted. It may have been removed or your access may have changed.');
+          await navigate('communities'); notice('Community deleted.');
+        }
+      }
       else if (target.dataset.action === 'join-community') {
         if (requireProfile()) {
           check(await client.from('people_community_members').insert({ community_id: state.communityId, user_id: state.user.id }));
@@ -310,9 +326,19 @@
       } else if (form.id === 'community-form') {
         const name = values.name.trim();
         if (!name) throw new Error('Please enter a community name.');
-        if (values.image_url && !safeUrl(values.image_url)) throw new Error('The image link must use HTTP or HTTPS.');
-        const community = check(await client.from('people_communities').insert({ name, description: values.description.trim(), image_url: values.image_url.trim(), creator_id: state.user.id }).select().single());
-        dialog.close(); await navigate('communities', community.id); notice('Your community is ready.');
+        const imageUrl = values.image_url.trim();
+        if (imageUrl && !safeUrl(imageUrl).startsWith('http')) throw new Error('The image link must use HTTP or HTTPS.');
+        const details = { name, description: values.description.trim(), image_url: imageUrl };
+        if (values.community_id) {
+          const existing = state.communities.find((item) => item.id === values.community_id && item.id === state.communityId && item.creator_id === state.user?.id);
+          if (!existing || !state.user) throw new Error('Only the community creator can edit it.');
+          const updated = check(await client.from('people_communities').update(details).eq('id', existing.id).eq('creator_id', state.user.id).select('id').maybeSingle());
+          if (!updated) throw new Error('The community could not be updated. It may have been removed or your access may have changed.');
+          dialog.close(); await navigate('communities', existing.id); notice('Community updated.');
+        } else {
+          const community = check(await client.from('people_communities').insert({ ...details, creator_id: state.user.id }).select().single());
+          dialog.close(); await navigate('communities', community.id); notice('Your community is ready.');
+        }
       } else if (form.id === 'community-post-form') {
         const body = values.body.trim();
         if (!body) throw new Error('Please write a post.');

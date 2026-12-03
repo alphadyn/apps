@@ -33,12 +33,19 @@ alter table public.people_community_members enable row level security;
 alter table public.people_community_posts enable row level security;
 grant select on public.people_communities, public.people_community_members, public.people_community_posts to anon, authenticated;
 grant insert on public.people_communities to authenticated;
+revoke update on public.people_communities from authenticated;
+grant update (name, description, image_url), delete on public.people_communities to authenticated;
 grant insert, delete on public.people_community_members, public.people_community_posts to authenticated;
 
 drop policy if exists "people communities public read" on public.people_communities;
 create policy "people communities public read" on public.people_communities for select to anon, authenticated using (true);
 drop policy if exists "people communities create" on public.people_communities;
 create policy "people communities create" on public.people_communities for insert to authenticated with check (auth.uid() = creator_id);
+drop policy if exists "people communities update" on public.people_communities;
+create policy "people communities update" on public.people_communities for update to authenticated
+  using (auth.uid() = creator_id) with check (auth.uid() = creator_id);
+drop policy if exists "people communities delete" on public.people_communities;
+create policy "people communities delete" on public.people_communities for delete to authenticated using (auth.uid() = creator_id);
 
 drop policy if exists "people community members public read" on public.people_community_members;
 create policy "people community members public read" on public.people_community_members for select to anon, authenticated using (true);

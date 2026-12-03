@@ -3,7 +3,9 @@
 .community-card .community-image{display:block;width:100%;max-width:100%;height:96px;object-fit:cover;border-radius:10px}
 .community-banner{display:block;width:100%;max-width:100%;height:160px;object-fit:cover;border-radius:12px;margin-bottom:20px}
 .community-card p{white-space:pre-line;overflow-wrap:anywhere;line-height:1.6}
-.community-toolbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.community-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.community-toolbar-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.community-delete{color:#9b695e}
 .community-compose{display:flex;flex-direction:column;align-items:flex-end;gap:10px;padding-bottom:20px;border-bottom:1px solid #eef1ed}
 .community-compose textarea{width:100%;min-height:90px;resize:vertical;border:1px solid #e0e7df;border-radius:8px;background:#fbfcfa;padding:12px;color:var(--ink);font:12px var(--sans)}
 .community-post{padding:19px 0;border-bottom:1px solid #eef1ed}

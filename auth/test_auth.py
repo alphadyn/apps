@@ -11,7 +11,11 @@ def check_migration():
     assert valid_username("tester@test.com")
     assert valid_username("Alice123")
     assert valid_username("Ab")
+    assert valid_username("jane.doe")
     assert not valid_username("A")
+    assert not valid_username(".Ab")
+    assert not valid_username("Ab.")
+    assert not valid_username("A..b")
     assert not valid_username("tester@")
     assert not valid_username("name with spaces@example.com")
     generate = module["generate_sql"]

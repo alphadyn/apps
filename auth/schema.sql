@@ -9,7 +9,7 @@ as $$ select encode(sha256(convert_to(lower(value), 'UTF8')), 'hex'); $$;
 
 create or replace function public.app_valid_username(value text)
 returns boolean language sql immutable strict set search_path = ''
-as $$ select value ~ '^[A-Za-z0-9]{2,}$' or
+as $$ select value ~ '^[A-Za-z0-9]([A-Za-z0-9]|\.[A-Za-z0-9])+$' or
   (length(value) <= 254 and value ~ '^[A-Za-z0-9.!#$%&''*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$'); $$;
 
 create table if not exists public.app_accounts (

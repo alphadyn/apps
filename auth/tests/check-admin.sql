@@ -4,8 +4,10 @@ do $$
 declare delayed_id uuid:=gen_random_uuid(); legacy_id uuid:=gen_random_uuid();
   trigger_username text:='Trigger'||replace(delayed_id::text,'-','');
 begin
-  if not public.app_valid_username('Ab') or public.app_valid_username('A') then
-    raise exception 'Username minimum length must be two characters';
+  if not public.app_valid_username('Ab') or not public.app_valid_username('jane.doe')
+      or public.app_valid_username('A') or public.app_valid_username('.Ab')
+      or public.app_valid_username('Ab.') or public.app_valid_username('A..b') then
+    raise exception 'Username validation must allow internal periods only';
   end if;
   insert into auth.users(id,raw_app_meta_data,raw_user_meta_data)
     values(delayed_id,'{}',jsonb_build_object('username',trigger_username));

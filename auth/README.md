@@ -15,8 +15,9 @@ Expanded account messages can be minimized by clicking elsewhere or pressing
 Escape; the account button remains available to reopen them.
 
 Usernames are case-insensitive and contain either two or more ASCII letters
-and numbers, or an ASCII email address of at most 254 characters. Alphanumeric
-usernames have no character-count maximum; requests have a 1 MiB transport limit.
+and numbers, optionally separated by single periods, or an ASCII email address
+of at most 254 characters. Periods must be between alphanumeric characters.
+Usernames have no character-count maximum; requests have a 1 MiB transport limit.
 Email usernames are **public, unverified identifiers**, not proof of mailbox
 ownership, and cannot be used for recovery. Anyone can register an unclaimed
 address. Verify identity before sharing information or inviting collaborators.

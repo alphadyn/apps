@@ -17,7 +17,7 @@ export function configuration() {
   return { url: url.replace(/\/$/, ''), serviceKey, publicKey, cookieKey, origin };
 }
 export function usernameIdentity(username) {
-  if (typeof username !== 'string' || !(/^[A-Za-z0-9]{2,}$/.test(username) ||
+  if (typeof username !== 'string' || !(/^[A-Za-z0-9]([A-Za-z0-9]|\.[A-Za-z0-9])+$/.test(username) ||
     (username.length <= 254 && /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(username)))) {
     throw new AuthError(400, 'Use a valid username or email address.');
   }

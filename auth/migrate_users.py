@@ -19,7 +19,7 @@ def username_key(value):
 
 def valid_username(value):
     return isinstance(value, str) and (
-        re.fullmatch(r"[A-Za-z0-9]{2,}", value) is not None
+        re.fullmatch(r"[A-Za-z0-9]([A-Za-z0-9]|\.[A-Za-z0-9])+", value) is not None
         or (len(value) <= 254 and re.fullmatch(
             r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", value
         ) is not None)

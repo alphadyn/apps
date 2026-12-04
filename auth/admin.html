@@ -14,29 +14,37 @@
 <body>
   <main>
     <header class="page-header">
-      <nav aria-label="Account navigation"><a class="brand" href="../"><img src="../assets/brand/alphadyn-signika-mark.svg" width="28" height="28" alt="">Alphadyn Apps</a><a href="index.html">Your account</a></nav>
-      <h1>Manage accounts</h1>
+      <nav aria-label="Account navigation"><a class="brand" href="../" aria-label="Alphadyn Apps home"><img src="../assets/brand/alphadyn-signika-mark.svg" width="36" height="36" alt="">Alphadyn Apps</a><a href="index.html">Your account</a></nav>
+      <div class="account-heading">
+        <h1>Manage accounts</h1>
+        <p class="muted">Manage shared accounts, app access, and administrator activity.</p>
+      </div>
     </header>
     <p id="status" role="status" aria-live="polite">Checking administrator access...</p>
     <div id="dashboard" hidden>
       <div class="workspace">
-        <aside id="directory" class="panel" aria-labelledby="users-heading">
+        <section id="directory" class="panel" aria-labelledby="users-heading">
           <div class="section-heading">
-            <h2 id="users-heading">Users <span id="user-count" class="badge">0</span></h2>
-            <button id="refresh" type="button" class="quiet">Refresh</button>
+            <h2 id="users-heading">Accounts <span id="user-count" class="badge">0</span></h2>
+            <div class="directory-actions">
+              <button id="refresh" type="button" class="quiet">Refresh</button>
+              <button id="new-account" type="button" class="primary">New account</button>
+            </div>
           </div>
-          <button id="new-account" type="button" class="primary">New account</button>
-          <label for="search">Find a user</label>
-          <input id="search" type="search" autocomplete="off" placeholder="Username or display name">
+          <div class="directory-controls">
+          <label for="search">Find an account</label>
+          <input id="search" type="search" autocomplete="off" placeholder="Name, username, or email" aria-describedby="search-help">
+          <p id="search-help" class="directory-help">Search includes reviewed email aliases.</p>
           <details class="filter-options">
-            <summary>Filters</summary>
+            <summary>Filter and sort <span id="filter-count" class="filter-count" hidden></span></summary>
             <label for="user-filter">Account status</label>
             <select id="user-filter">
               <option value="all">All accounts</option>
+              <option value="enabled">Enabled accounts</option>
               <option value="admin">SSO administrators</option>
               <option value="disabled">Disabled accounts</option>
             </select>
-            <label for="app-filter">App access</label>
+            <label for="app-filter">App</label>
             <select id="app-filter">
               <option value="all">All apps</option>
               <option value="folio">Folio</option>
@@ -45,12 +53,26 @@
               <option value="experiences">Experiences</option>
               <option value="weight-tracker">Weight Tracker</option>
             </select>
+            <div id="app-access-filter-field" hidden>
+              <label for="app-access-filter">Shared account access</label>
+              <select id="app-access-filter">
+                <option value="allowed">Allowed</option>
+                <option value="blocked">Blocked</option>
+              </select>
+              <p class="directory-help">Disabled accounts are blocked from all apps. App-specific permissions may also apply.</p>
+            </div>
+            <label for="sort-users">Sort by</label>
+            <select id="sort-users">
+              <option value="username">Username</option>
+              <option value="name">Display name</option>
+            </select>
           </details>
-          <p id="search-result" class="muted small" role="status"></p>
+          <div class="search-feedback">
+            <p id="search-result" class="muted small" role="status"></p>
+            <button id="clear-filters" type="button" class="quiet" hidden>Clear filters</button>
+          </div>
+          </div>
           <div id="users" aria-label="User accounts"></div>
-        </aside>
-        <section id="empty-editor" class="panel empty-state" aria-labelledby="empty-heading">
-          <h2 id="empty-heading">Choose an account</h2>
         </section>
         <section id="editor" class="panel" aria-labelledby="editing" hidden>
           <div class="editor-heading">
@@ -93,7 +115,7 @@
             <p class="muted small">App access does not grant Folio workspace membership or access to someone else's private data. Public features and apps outside this system are not controlled here.</p>
             </section>
             <div class="save-bar">
-              <span id="save-state" class="muted small"></span>
+              <span id="save-state" class="muted small" role="status" aria-live="polite"></span>
               <div class="form-actions">
                 <button id="cancel" type="button" class="quiet">Cancel</button>
                 <button id="save-account" class="primary">Save changes</button>

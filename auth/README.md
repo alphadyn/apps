@@ -287,6 +287,12 @@ anonymous/public app features and public storage URLs remain public. Account-fre
 apps are not enrolled in this system. SSO administration does not automatically
 grant access to private journals, messages, or Folio workspaces.
 
+The administrator directory searches usernames, display names, and reviewed
+email aliases. It can filter by account status and shared-account access to a
+specific app, and sort by username or display name. Disabled accounts appear
+as blocked from every app, regardless of their stored app permissions.
+Additional app-specific permissions may apply.
+
 Permanent deletion removes the Auth identity and its cascading app data,
 including encrypted journals. It requires typing `DELETE`; self-deletion and
 deleting the last enabled administrator are blocked. Deletion is refused while

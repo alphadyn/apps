@@ -64,27 +64,54 @@
     const query = $('#search').value.trim().toLowerCase();
     const filter = $('#user-filter').value;
     const app = $('#app-filter').value;
-    const matches = users.filter(user =>
-      `${user.username} ${user.display_name}`.toLowerCase().includes(query) &&
-      (filter === 'all' || (filter === 'admin' && user.is_admin) || (filter === 'disabled' && user.disabled)) &&
-      (app === 'all' || (!user.disabled && user.permissions[app] !== false))
-    );
+    const appAccess = $('#app-access-filter').value;
+    const sort = $('#sort-users').value;
+    const activeFilters = Number(filter !== 'all') + Number(app !== 'all');
+    const filtered = Boolean(query || activeFilters || sort !== 'username');
+    const terms = query ? query.split(/\s+/) : [];
+    const matches = users.filter(user => {
+      const fields = [user.username, user.display_name || '', ...(user.email_aliases || [])]
+        .map(value => value.toLowerCase());
+      const canAccess = !user.disabled && user.permissions[app] !== false;
+      return terms.every(term => fields.some(value => value.includes(term))) &&
+        (filter === 'all' || (filter === 'enabled' && !user.disabled) ||
+          (filter === 'admin' && user.is_admin) || (filter === 'disabled' && user.disabled)) &&
+        (app === 'all' || (appAccess === 'allowed' ? canAccess : !canAccess));
+    }).sort((a, b) => {
+      const nameA = sort === 'name' ? (a.display_name || a.username) : a.username;
+      const nameB = sort === 'name' ? (b.display_name || b.username) : b.username;
+      return nameA.localeCompare(nameB, undefined, { sensitivity: 'base' }) ||
+        a.username.localeCompare(b.username, undefined, { sensitivity: 'base' });
+    });
     $('#user-count').textContent = users.length;
-    $('#search-result').textContent = query || filter !== 'all' || app !== 'all'
-      ? `${matches.length} of ${users.length} accounts` : '';
+    $('#search-result').textContent = `${matches.length} of ${users.length} accounts`;
+    $('#clear-filters').hidden = !filtered;
+    $('#app-access-filter-field').hidden = app === 'all';
+    $('#filter-count').hidden = !activeFilters;
+    $('#filter-count').textContent = activeFilters ? `(${activeFilters} active)` : '';
     $('#users').replaceChildren(...matches.map(user => {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'user-row';
-      button.setAttribute('aria-current', String(user.id === selected));
-      button.append(text('strong', user.username), text('span', user.display_name || 'No display name', 'user-meta'));
-      if (user.is_admin || user.disabled) {
-        const badges = document.createElement('span');
-        badges.className = 'user-badges';
-        if (user.is_admin) badges.append(text('span', 'SSO admin', 'badge'));
-        if (user.disabled) badges.append(text('span', 'Disabled', 'badge'));
-        button.append(badges);
+      const initials = text('span', (user.display_name || user.username).trim().slice(0, 1).toUpperCase(), 'user-avatar');
+      initials.setAttribute('aria-hidden', 'true');
+      const details = document.createElement('span');
+      details.className = 'user-details';
+      details.append(text('strong', user.display_name || user.username));
+      if (user.display_name && user.display_name !== user.username) {
+        details.append(text('span', user.username, 'user-meta'));
       }
+      const alias = terms.length && (user.email_aliases || []).find(value =>
+        terms.some(term => value.toLowerCase().includes(term)));
+      if (alias) details.append(text('span', `Alias: ${alias}`, 'user-meta'));
+      const badges = document.createElement('span');
+      badges.className = 'user-badges';
+      badges.append(text('span', user.disabled ? 'Disabled' : 'Enabled', user.disabled ? 'badge user-disabled' : 'badge user-enabled'));
+      if (user.is_admin) badges.append(text('span', 'SSO admin', 'badge'));
+      const blocked = Object.keys(apps).filter(key => user.permissions[key] === false).length;
+      if (blocked) badges.append(text('span', `${blocked} app ${blocked === 1 ? 'block' : 'blocks'}`, 'badge'));
+      details.append(badges);
+      button.append(initials, details);
       button.onclick = () => {
         if (!canDiscard()) return;
         edit(user);
@@ -104,7 +131,6 @@
     $('#delete').reset();
     setDirty(false);
     $('#editor').hidden = true;
-    $('#empty-editor').hidden = false;
     delete $('#dashboard').dataset.editing;
     renderUsers();
   }
@@ -114,7 +140,6 @@
     selected = user.id || null;
     setDirty(false);
     $('#editor').hidden = false;
-    $('#empty-editor').hidden = true;
     $('#dashboard').dataset.editing = 'true';
     $('#editing').textContent = creating ? 'New account' : user.username;
     const avatar = $('#account-avatar');
@@ -214,6 +239,17 @@
   $('#search').oninput = renderUsers;
   $('#user-filter').onchange = renderUsers;
   $('#app-filter').onchange = renderUsers;
+  $('#app-access-filter').onchange = renderUsers;
+  $('#sort-users').onchange = renderUsers;
+  $('#clear-filters').onclick = () => {
+    $('#search').value = '';
+    $('#user-filter').value = 'all';
+    $('#app-filter').value = 'all';
+    $('#app-access-filter').value = 'allowed';
+    $('#sort-users').value = 'username';
+    renderUsers();
+    $('#search').focus();
+  };
   editForm.addEventListener('input', updateDirty);
   editForm.addEventListener('change', updateDirty);
   function cancelEdit() {

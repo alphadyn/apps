@@ -11,6 +11,13 @@ venv
 **/tests
 **/*.test.*
 **/*.spec.*
+**/test_*
+**/check-*.js
+**/check-*.mjs
+**/check-*.cjs
+**/check-*.ts
+**/check-*.tsx
+**/check-*.jsx
 **/*.py
 **/*.pyc
 **/*.sql

@@ -64,7 +64,7 @@ Any custom CSP/network allowlist must permit scripts from `https://cdn.jsdelivr.
 
 Vercel projects can remain separate when an app needs its own frontend or runtime configuration. The repository-root project also provides API proxy routes for the GitHub Pages apps.
 
-The root [.vercelignore](.vercelignore) excludes local databases and sidecars, environment files, private keys, tests, SQL migrations, caches, unused lockfiles, and Python/shell utilities from Vercel uploads. Unlike the Pages artifact, Vercel retains the root `api/` JavaScript routes and ES-module package manifest. Python apps remain local utilities or use their own documented hosting; this root deployment does not run them.
+The root [.vercelignore](.vercelignore) excludes local databases and sidecars, environment files, private keys, tests (including `test_` and JavaScript `check-` files), SQL migrations, caches, unused lockfiles, and Python/shell utilities from Vercel uploads. Unlike the Pages artifact, Vercel retains the root `api/` JavaScript routes and ES-module package manifest. Python apps remain local utilities or use their own documented hosting; this root deployment does not run them.
 
 When cleaning Vercel history, verify the replacement deployment on the production
 alias first. Resolve the project's current production target immediately before

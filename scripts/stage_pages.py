@@ -38,7 +38,9 @@ def stage(source: Path, destination: Path) -> int:
                     or path.suffix in EXCLUDED_SUFFIXES
                     or name.endswith((".db-wal", ".db-shm", ".sqlite-wal", ".sqlite-shm", ".sqlite3-wal", ".sqlite3-shm"))
                     or ".test." in name or ".spec." in name
-                    or name.startswith(("test_", "requirements"))):
+                    or name.startswith(("test_", "requirements"))
+                    or (path.suffix in {".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx"}
+                        and name.startswith("check-"))):
                 continue
             target = destination / path.relative_to(source)
             target.parent.mkdir(parents=True, exist_ok=True)

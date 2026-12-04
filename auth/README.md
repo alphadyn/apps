@@ -12,6 +12,9 @@ Account-free apps, including Market Map, Fund Map, Photo Gallery, Nexus and
 Signal, do not load the account client/widget, request a session, or use the
 shared profile. Their existing public database access remains independent.
 Room passwords and local file encryption are not user-account login features.
+When signed in, the account button shows the user's avatar (or initial) by
+default and reveals the display name on hover or keyboard focus. On touch
+devices, tapping the avatar opens the account page directly.
 Expanded account messages can be minimized by clicking elsewhere or pressing
 Escape; the account button remains available to reopen them.
 

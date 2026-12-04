@@ -124,6 +124,37 @@ begin
 end;
 $$;
 
+create or replace function public.app_guard_profile_photo()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+declare shared_photo text;
+begin
+  select photo_url into shared_photo from public.app_accounts where id = new.id;
+  if found and coalesce(to_jsonb(new)->>tg_argv[0], '') is distinct from shared_photo then
+    raise exception 'Profile photos must be changed through the shared account.';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.app_guard_profile_photo() from public, anon, authenticated;
+
+do $$
+declare item record;
+begin
+  for item in select * from (values
+    ('pulse_profiles', 'avatar_data_url'),
+    ('checkin_map_profiles', 'avatar_url'),
+    ('people_profiles', 'avatar_url')
+  ) as profiles(table_name, photo_column) loop
+    if to_regclass('public.' || item.table_name) is not null then
+      execute format('drop trigger if exists app_guard_profile_photo on public.%I', item.table_name);
+      execute format('create trigger app_guard_profile_photo before insert or update of id, %I on public.%I for each row execute function public.app_guard_profile_photo(%L)',
+        item.photo_column, item.table_name, item.photo_column);
+    end if;
+  end loop;
+end;
+$$;
+
 create or replace function public.app_sync_profile()
 returns trigger language plpgsql security definer set search_path = ''
 as $$

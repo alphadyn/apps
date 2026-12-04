@@ -191,7 +191,7 @@ async function ensureProfileRow(userId) {
   if (profile) return profile;
   const shared = await AppAuth.session();
   if (!shared || shared.user.id !== userId) throw new Error('Sign in with this shared account before creating its app profile.');
-  await AppAuth.updateProfile({ display_name: shared.profile.display_name, photo_url: shared.profile.photo_url });
+  await AppAuth.updateProfile({ display_name: shared.profile.display_name });
   profile = await fetchProfile(userId);
   if (!profile) throw new Error('Your shared app profile is missing. Ask the administrator to reapply auth/schema.sql.');
   return profile;
@@ -340,7 +340,9 @@ const pulse = {
     }
     const existing = await ensureProfileRow(session.user_id);
     if (!existing) throw new Error('Profile could not be created. Refresh the page and try again.');
-    await AppAuth.updateProfile({ display_name: name, photo_url: avatar || '' });
+    const changes = { display_name: name };
+    if (avatar !== undefined) changes.photo_url = avatar || '';
+    const shared = await AppAuth.updateProfile(changes);
     await restFetch('PATCH', 'profiles', {
       params: { id: `eq.${session.user_id}` },
       body: { status, profile_url: profileUrl || null },
@@ -349,7 +351,7 @@ const pulse = {
     const updated = await fetchProfile(session.user_id);
     if (!updated || updated.username !== username || updated.name !== name
       || updated.status !== status || (updated.profile_url || '') !== (profileUrl || '')
-      || (updated.avatar_data_url || null) !== (avatar || null)) {
+      || (updated.avatar_data_url || null) !== (shared.profile.photo_url || null)) {
       throw new Error('Profile could not be updated. Check that the profile schema and permissions are current.');
     }
     return toUser(updated);
@@ -747,6 +749,7 @@ function openAvatarModal() {
   fileInput.value = '';
   errorEl.hidden = true;
   let pendingDataUrl = state.user.avatar || null;
+  let avatarChanged = false;
 
   function refreshPreview() {
     if (pendingDataUrl) {
@@ -768,6 +771,7 @@ function openAvatarModal() {
     if (file.size > 250 * 1024) { errorEl.textContent = 'Image must be 250KB or smaller.'; errorEl.hidden = false; return; }
     errorEl.hidden = true;
     pendingDataUrl = await readFileAsDataUrl(file);
+    avatarChanged = true;
     refreshPreview();
   };
 
@@ -783,7 +787,7 @@ function openAvatarModal() {
 
   document.getElementById('avatar-form').onsubmit = async (e) => {
     e.preventDefault();
-    if (!pendingDataUrl) { modal.close(); return; }
+    if (!avatarChanged) { modal.close(); return; }
     try {
       await pulse.setAvatar(pendingDataUrl);
       state.user.avatar = pendingDataUrl;
@@ -1568,6 +1572,7 @@ function renderProfileView() {
     </section>`;
 
   let pendingAvatar = user.avatar || null;
+  let avatarChanged = false;
   const preview = document.getElementById('profile-avatar-preview');
   const avatarInput = document.getElementById('profile-avatar');
   avatarInput.onchange = async () => {
@@ -1576,10 +1581,12 @@ function renderProfileView() {
     if (!file.type.startsWith('image/')) { toast('Please choose an image file.'); avatarInput.value = ''; return; }
     if (file.size > 250 * 1024) { toast('Image must be 250KB or smaller.'); avatarInput.value = ''; return; }
     pendingAvatar = await readFileAsDataUrl(file);
+    avatarChanged = true;
     preview.innerHTML = avatarHtml(pendingAvatar, user.username, 'avatar-lg');
   };
   document.getElementById('profile-remove-avatar').onclick = () => {
     pendingAvatar = null;
+    avatarChanged = true;
     avatarInput.value = '';
     preview.innerHTML = avatarHtml(null, user.username, 'avatar-lg');
   };
@@ -1596,7 +1603,7 @@ function renderProfileView() {
         name: document.getElementById('profile-name').value,
         status: document.getElementById('profile-status').value,
         profileUrl: document.getElementById('profile-url').value,
-        avatar: pendingAvatar,
+        avatar: avatarChanged ? pendingAvatar : undefined,
       });
       renderAuthNav();
       renderProfileView();

@@ -308,7 +308,7 @@
       else if (form.id === 'auth-form') {
         if (values.name !== undefined) {
           const result = await AppAuth.signup(values.username, values.password);
-          await AppAuth.updateProfile({ display_name: values.name.trim(), photo_url: '' });
+          await AppAuth.updateProfile({ display_name: values.name.trim() });
           state.user = result.user;
         } else state.user = (await AppAuth.login(values.username, values.password)).user;
         await loadProfiles(); dialog.close(); await navigate('profile');

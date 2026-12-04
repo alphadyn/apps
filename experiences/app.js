@@ -2135,9 +2135,10 @@ async function saveProfile(event) {
   const status = profileStatusInput.value.trim();
   const profileUrl = profileUrlInput.value.trim();
   const avatarFile = profileAvatarInput.files[0];
-  let avatarUrl = profile.avatar_url || null;
-  if (avatarFile) avatarUrl = await uploadAvatar(avatarFile);
-  session = await AppAuth.updateProfile({ display_name: displayName, photo_url: avatarUrl || "" });
+  const changes = { display_name: displayName };
+  if (avatarFile) changes.photo_url = await uploadAvatar(avatarFile);
+  session = await AppAuth.updateProfile(changes);
+  const avatarUrl = session.profile.photo_url || null;
   const response = await supabaseRequest(`/rest/v1/${PROFILES_TABLE}?id=eq.${encodeURIComponent(session.user.id)}`, {
     method: "PATCH",
     headers: { Prefer: "return=minimal" },

@@ -292,6 +292,17 @@ email aliases. It can filter by account status and shared-account access to a
 specific app, and sort by username or display name. Disabled accounts appear
 as blocked from every app, regardless of their stored app permissions.
 Additional app-specific permissions may apply.
+The directory and account details show the shared account photo, or an initial
+when no photo is set. Users can change their photo from **Your account**; the
+shared photo is synchronized to participating app profiles. App profile photo
+fields are synchronized copies and cannot be changed independently for shared
+accounts. Reapply [schema.sql](schema.sql) to install the photo guard and
+resynchronize existing shared profiles after backing up and testing the migration.
+This overwrites app-profile photos with the shared photo, including clearing
+them when the shared account has no photo. Review and migrate any photos that
+should be retained before applying it.
+Deploy the updated `/api/auth` before the updated app pages: the pages omit
+`photo_url` when only the name changes, which older API versions do not accept.
 
 Permanent deletion removes the Auth identity and its cascading app data,
 including encrypted journals. It requires typing `DELETE`; self-deletion and
@@ -388,7 +399,8 @@ await restoreAccount();
 Here `startApp`, `showExistingLogin` and `showExistingError` represent the app's
 existing UI functions, not additional SDK methods. An existing submit handler can
 call `await AppAuth.login(username, password)` (or `signup`) and then restore the
-account. Profile updates use `AppAuth.updateProfile({ display_name, photo_url })`.
+account. Profile updates use `AppAuth.updateProfile({ display_name, photo_url })`;
+omit `photo_url` to leave the current photo unchanged, or set it to `''` to remove it.
 Fetch `await AppAuth.session()` before database requests rather than persisting a
 token or retaining it indefinitely. Pass its current `access_token` as the bearer
 token. The shared session restores identity when switching apps; no password

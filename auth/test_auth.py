@@ -88,3 +88,14 @@ def check_migration():
 
 def test_reviewed_enrollment():
     check_migration()
+    root = Path(__file__).resolve().parent.parent
+    schema = (root / "auth/schema.sql").read_text()
+    assert "coalesce(to_jsonb(new)->>tg_argv[0], '') is distinct from shared_photo" in schema
+    assert "('pulse_profiles', 'avatar_data_url')" in schema
+    assert "('checkin_map_profiles', 'avatar_url')" in schema
+    assert "('people_profiles', 'avatar_url')" in schema
+    assert "update public.app_accounts set display_name = display_name" in schema
+    admin = (root / "auth/admin.sql").read_text()
+    listing = admin.split("if operation='list' then", 1)[1].split("  end if;", 1)[0]
+    assert "jsonb_agg(to_jsonb(a)" in listing
+    assert "from public.app_accounts a" in listing

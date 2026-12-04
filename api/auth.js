@@ -105,6 +105,23 @@ export function bodyOf(request) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new AuthError(400, 'Invalid account request.');
   return body;
 }
+export function profileChanges(body) {
+  const { display_name: displayName, photo_url: photo } = body;
+  const hasPhoto = Object.hasOwn(body, 'photo_url');
+  if (typeof displayName !== 'string' || displayName.length > 80 ||
+    (hasPhoto && (typeof photo !== 'string' ||
+      (photo !== '' && (photo.length > 350000 || !/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(photo)))))) {
+    throw new AuthError(400, 'Use a name up to 80 characters and a PNG, JPEG or WebP photo under 250 KB.');
+  }
+  if (hasPhoto && photo) {
+    const bytes = Buffer.from(photo.split(',')[1], 'base64');
+    const valid = photo.startsWith('data:image/png;') ? bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a'
+      : photo.startsWith('data:image/jpeg;') ? bytes.subarray(0, 3).toString('hex') === 'ffd8ff'
+        : bytes.subarray(0, 4).toString() === 'RIFF' && bytes.subarray(8, 12).toString() === 'WEBP';
+    if (!valid || bytes.length > 250 * 1024) throw new AuthError(400, 'Choose a valid PNG, JPEG or WebP photo under 250 KB.');
+  }
+  return { display_name: displayName.trim(), ...(hasPhoto ? { photo_url: photo } : {}) };
+}
 export async function profileFor(config, user) {
   const [rows, permissions] = await Promise.all([
     supabase(config, `/rest/v1/app_accounts?id=eq.${encodeURIComponent(user.id)}&select=id,username,display_name,photo_url,is_admin,disabled`, { admin: true }),
@@ -290,20 +307,8 @@ export default async function handler(request, response) {
       return;
     }
     if (action === 'profile') {
-      const { display_name: displayName, photo_url: photo } = body;
-      if (typeof displayName !== 'string' || displayName.length > 80 || typeof photo !== 'string' ||
-        (photo !== '' && (photo.length > 350000 || !/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(photo)))) {
-        throw new AuthError(400, 'Use a name up to 80 characters and a PNG, JPEG or WebP photo under 250 KB.');
-      }
-      if (photo) {
-        const bytes = Buffer.from(photo.split(',')[1], 'base64');
-        const valid = photo.startsWith('data:image/png;') ? bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a'
-          : photo.startsWith('data:image/jpeg;') ? bytes.subarray(0, 3).toString('hex') === 'ffd8ff'
-            : bytes.subarray(0, 4).toString() === 'RIFF' && bytes.subarray(8, 12).toString() === 'WEBP';
-        if (!valid || bytes.length > 250 * 1024) throw new AuthError(400, 'Choose a valid PNG, JPEG or WebP photo under 250 KB.');
-      }
       await supabase(config, `/rest/v1/app_accounts?id=eq.${encodeURIComponent(session.user.id)}`, {
-        method: 'PATCH', admin: true, body: { display_name: displayName.trim(), photo_url: photo },
+        method: 'PATCH', admin: true, body: profileChanges(body),
       });
       profile = await profileFor(config, session.user);
     }

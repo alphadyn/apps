@@ -139,19 +139,20 @@ profileForm.onsubmit = event => {
   action(async () => {
     const data = new FormData(event.target);
     const file = data.get('photo');
-    let photo = data.get('remove') ? '' : AppAuth.current.profile.photo_url;
+    const changes = { display_name: data.get('display_name') };
+    if (data.get('remove')) changes.photo_url = '';
     if (file.size) {
       if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 250 * 1024) {
         throw new Error('Choose a PNG, JPEG or WebP photo under 250 KB.');
       }
-      photo = await new Promise((resolve, reject) => {
+      changes.photo_url = await new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(reader.result);
         reader.onerror = () => reject(new Error('Could not read the selected photo.'));
         reader.readAsDataURL(file);
       });
     }
-    await AppAuth.updateProfile({ display_name: data.get('display_name'), photo_url: photo });
+    await AppAuth.updateProfile(changes);
     syncProfile(AppAuth.current);
     status('Profile saved for all apps.');
   });

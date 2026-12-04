@@ -1,6 +1,7 @@
 """Stage only deployable portfolio assets, never local runtime state."""
 
 import argparse
+import os
 from pathlib import Path
 import shutil
 
@@ -22,23 +23,27 @@ def stage(source: Path, destination: Path) -> int:
     if destination.exists() and any(destination.iterdir()):
         raise ValueError("The staging destination must be empty")
     count = 0
-    for path in source.rglob("*"):
-        relative = path.relative_to(source)
-        if any(part.startswith(".") or part in EXCLUDED_DIRS for part in relative.parts[:-1]):
-            continue
-        if path.is_symlink() or not path.is_file():
-            continue
-        name = path.name
-        if (name.startswith(".") or name in EXCLUDED_FILES
-                or path.suffix in EXCLUDED_SUFFIXES
-                or name.endswith((".db-wal", ".db-shm", ".sqlite-wal", ".sqlite-shm", ".sqlite3-wal", ".sqlite3-shm"))
-                or ".test." in name or ".spec." in name
-                or name.startswith(("test_", "requirements"))):
-            continue
-        target = destination / relative
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(path, target)
-        count += 1
+    def raise_walk_error(error):
+        raise error
+
+    for directory, dirs, files in os.walk(source, topdown=True, onerror=raise_walk_error, followlinks=False):
+        root = Path(directory)
+        dirs[:] = sorted(name for name in dirs
+                         if not name.startswith(".") and name not in EXCLUDED_DIRS
+                         and not (root / name).is_symlink())
+        for name in sorted(files):
+            path = root / name
+            if (path.is_symlink() or not path.is_file()
+                    or name.startswith(".") or name in EXCLUDED_FILES
+                    or path.suffix in EXCLUDED_SUFFIXES
+                    or name.endswith((".db-wal", ".db-shm", ".sqlite-wal", ".sqlite-shm", ".sqlite3-wal", ".sqlite3-shm"))
+                    or ".test." in name or ".spec." in name
+                    or name.startswith(("test_", "requirements"))):
+                continue
+            target = destination / path.relative_to(source)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, target)
+            count += 1
     if not (destination / "index.html").is_file():
         raise ValueError("The staged site has no index.html")
     return count

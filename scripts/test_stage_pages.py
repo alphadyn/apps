@@ -1,5 +1,7 @@
 from pathlib import Path
+import os
 import re
+from unittest.mock import patch
 
 from scripts.stage_pages import stage
 
@@ -21,8 +23,35 @@ def test_staging_excludes_runtime_files_and_keeps_app_assets(tmp_path):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(relative)
     (source / "linked-secret.txt").symlink_to(source / ".env")
-    assert stage(source, output) == len(expected)
+    (source / "linked-directory").symlink_to(source / "folio", target_is_directory=True)
+    scanned = []
+    scandir = os.scandir
+
+    def tracked_scandir(path):
+        scanned.append(Path(path))
+        return scandir(path)
+
+    with patch("os.scandir", side_effect=tracked_scandir):
+        assert stage(source, output) == len(expected)
+    assert source / "node_modules" not in scanned
+    assert source / ".git" not in scanned
+    assert source / "folio/tests" not in scanned
+    assert source / "linked-directory" not in scanned
     assert {str(path.relative_to(output)) for path in output.rglob("*") if path.is_file()} == expected
+
+    def unreadable_scandir(path):
+        if Path(path) == source / "folio":
+            raise PermissionError("Cannot read included directory")
+        return scandir(path)
+
+    with patch("os.scandir", side_effect=unreadable_scandir):
+        try:
+            stage(source, tmp_path / "unreadable-output")
+        except PermissionError as error:
+            assert "included directory" in str(error)
+        else:
+            raise AssertionError("Unreadable included directories must fail staging")
+
     try:
         stage(source, source / "public")
     except ValueError as error:

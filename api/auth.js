@@ -199,11 +199,12 @@ export default async function handler(request, response) {
         throw new AuthError(400, 'Use a password of 8 to 1024 characters.');
       }
       const ip = String(request.headers['x-real-ip'] || request.headers['x-forwarded-for'] || 'unknown').split(',')[0].trim();
-      for (const value of [`ip:${ip}`, `user:${email}`]) {
+      const attempts = await Promise.all([`ip:${ip}`, `user:${email}`].map(value => {
         const key = createHash('sha256').update(value).digest('hex');
-        if (!await supabase(config, '/rest/v1/rpc/app_auth_attempt', { method: 'POST', admin: true, body: { rate_key: key } })) {
-          throw new AuthError(429, 'Too many attempts. Please try again in 15 minutes.');
-        }
+        return supabase(config, '/rest/v1/rpc/app_auth_attempt', { method: 'POST', admin: true, body: { rate_key: key } });
+      }));
+      if (attempts.some(allowed => !allowed)) {
+        throw new AuthError(429, 'Too many attempts. Please try again in 15 minutes.');
       }
       if (action === 'login') {
         const primary = await supabase(config, '/rest/v1/rpc/app_resolve_login', {

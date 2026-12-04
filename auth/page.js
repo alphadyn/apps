@@ -58,6 +58,7 @@ function syncProfile(session) {
 function render(session) {
   credentials.hidden = Boolean(session);
   profileForm.hidden = !session;
+  $('#logout').hidden = !session;
   $('#administration').hidden = !session?.profile.is_admin;
   $('#persona-notice').hidden = !session?.impersonating;
   const userChanged = session?.user.id !== renderedUserId;
@@ -71,6 +72,7 @@ function render(session) {
   $('#heading').textContent = 'Your account';
   $('#description').textContent = 'Update your shared profile.';
   $('#username').textContent = session.profile.username;
+  $('#display-name').textContent = session.profile.display_name || session.profile.username;
   if (userChanged || !profileDirty) syncProfile(session);
   $('#photo').hidden = !session.profile.photo_url;
   if (session.profile.photo_url) $('#photo').src = session.profile.photo_url;

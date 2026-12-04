@@ -13,7 +13,7 @@
 </head>
 <body class="account-page">
   <main class="account-card">
-    <a class="brand" href="../" aria-label="Alphadyn home"><img src="../assets/brand/alphadyn-signika-mark.svg" width="36" height="36" alt="">Alphadyn</a>
+    <a class="brand" href="../" aria-label="Alphadyn Apps home"><img src="../assets/brand/alphadyn-signika-mark.svg" width="36" height="36" alt="">Alphadyn Apps</a>
     <header class="account-heading">
       <h1 id="heading">Sign in</h1>
       <p id="description" class="muted">One sign-in for all your apps.</p>
@@ -32,24 +32,32 @@
       <button id="switch" class="quiet full-width" type="button">Create an account</button>
     </form>
     <form id="profile" hidden>
+      <h2 class="profile-section-title">Profile information</h2>
       <div class="profile-identity">
         <img id="photo" alt="Your profile photo" hidden width="56" height="56">
         <div id="avatar-placeholder" class="avatar" aria-hidden="true"></div>
-        <div><p id="username"></p></div>
+        <div class="profile-identity-copy">
+          <p id="display-name"></p>
+          <p id="username" class="muted"></p>
+        </div>
       </div>
       <label>Display name<input name="display_name" maxlength="80" autocomplete="name"></label>
       <label>Profile photo<input name="photo" type="file" accept="image/png,image/jpeg,image/webp"></label>
       <p class="field-help">PNG, JPEG or WebP, up to 250 KB.</p>
       <label id="remove-photo" class="checkbox-label"><input name="remove" type="checkbox"> Remove photo</label>
       <p id="profile-state" class="field-help" role="status" aria-live="polite"></p>
-      <button id="save-profile" class="primary full-width" disabled>Save changes</button>
-      <button id="discard-profile" class="quiet full-width" type="button" hidden>Discard changes</button>
-      <button id="logout" class="quiet full-width" type="button">Sign out of all apps</button>
+      <div class="profile-edit-actions">
+        <button id="save-profile" class="primary full-width" disabled>Save changes</button>
+        <button id="discard-profile" class="quiet full-width" type="button" hidden>Discard changes</button>
+      </div>
     </form>
-    <nav class="account-links" aria-label="Account links">
-      <a id="administration" href="admin.html" hidden>Manage accounts</a>
-      <a id="return" href="../">Back to apps</a>
-    </nav>
+    <div class="account-actions">
+      <button id="logout" class="quiet full-width" type="button" hidden>Sign out of all apps</button>
+      <nav class="account-links" aria-label="Account links">
+        <a id="administration" href="admin.html" hidden>Manage accounts</a>
+        <a id="return" href="../">Back to apps</a>
+      </nav>
+    </div>
   </main>
 </body>
 </html>

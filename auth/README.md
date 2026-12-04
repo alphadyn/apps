@@ -296,13 +296,16 @@ The directory and account details show the shared account photo, or an initial
 when no photo is set. Users can change their photo from **Your account**; the
 shared photo is synchronized to participating app profiles. App profile photo
 fields are synchronized copies and cannot be changed independently for shared
-accounts. Reapply [schema.sql](schema.sql) to install the photo guard and
+accounts. The administration API also retrieves shared photos when an older
+administrator function omits them; deploy the updated `/api/auth-admin` to use
+this compatibility path. Reapply [schema.sql](schema.sql) to install the photo guard and
 resynchronize existing shared profiles after backing up and testing the migration.
 This overwrites app-profile photos with the shared photo, including clearing
 them when the shared account has no photo. Review and migrate any photos that
 should be retained before applying it.
 Deploy the updated `/api/auth` before the updated app pages: the pages omit
 `photo_url` when only the name changes, which older API versions do not accept.
+The authentication regression tests require Node.js as well as Python and pytest.
 
 Permanent deletion removes the Auth identity and its cascading app data,
 including encrypted journals. It requires typing `DELETE`; self-deletion and

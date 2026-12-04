@@ -12,6 +12,21 @@ function passwordOf(value) {
   }
   return value;
 }
+export async function includeAccountPhotos(config, users) {
+  const missing = users.filter(user => !Object.hasOwn(user, 'photo_url'));
+  for (let index = 0; index < missing.length; index += 50) {
+    const batch = missing.slice(index, index + 50);
+    const ids = batch.map(user => userId(user.id));
+    const rows = await supabase(config, `/rest/v1/app_accounts?select=id,photo_url&id=in.(${ids.join(',')})&limit=${ids.length}`, { admin: true });
+    const photos = new Map(rows.map(row => [row.id, row.photo_url]));
+    for (const user of batch) {
+      if (!photos.has(user.id) || typeof photos.get(user.id) !== 'string') {
+        throw new AuthError(502, 'Could not load account photos. Refresh the accounts and try again.');
+      }
+      user.photo_url = photos.get(user.id);
+    }
+  }
+}
 export default async function handler(request, response) {
   response.setHeader('Cache-Control', 'no-store');
   response.setHeader('X-Content-Type-Options', 'nosniff');
@@ -32,7 +47,9 @@ export default async function handler(request, response) {
       admin: true, method: 'POST', body: { actor: profile.id, target, operation, changes },
     });
     if (request.method === 'GET') {
-      response.status(200).json(await manage(null, 'list'));
+      const data = await manage(null, 'list');
+      await includeAccountPhotos(config, data.users);
+      response.status(200).json(data);
       return;
     }
     const body = bodyOf(request);

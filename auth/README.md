@@ -370,6 +370,10 @@ code. Do not add these scripts to account-free apps:
 <script defer src="../auth/widget.js"></script>
 ```
 
+The shared account widget shows a sign-in button when signed out. When signed
+in, its triangle control can minimize it to the user's photo or initial; the
+account button still opens the shared account page.
+
 ```js
 const session = await AppAuth.session();
 // session?.user.id is the stable identity; session?.profile is the shared profile.

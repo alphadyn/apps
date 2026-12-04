@@ -15,6 +15,7 @@
   let spaces = [];
   let selected = null;
   let dirty = false;
+  let baseline = '';
   let busy = false;
 
   function text(tag, value, className) {
@@ -30,6 +31,15 @@
   function setDirty(value) {
     dirty = value;
     $('#save-state').textContent = value ? 'Unsaved changes' : '';
+    $('#save-account').disabled = !value || !editForm.checkValidity();
+  }
+  function formState() {
+    return JSON.stringify([...editForm.elements]
+      .filter(field => field.name && !field.disabled)
+      .map(field => [field.name, field.type === 'checkbox' ? field.checked : field.value]));
+  }
+  function updateDirty() {
+    setDirty(formState() !== baseline);
   }
   function canDiscard() {
     return !dirty || window.confirm('Discard unsaved account changes?');
@@ -61,7 +71,7 @@
     );
     $('#user-count').textContent = users.length;
     $('#search-result').textContent = query || filter !== 'all' || app !== 'all'
-      ? `${matches.length} of ${users.length} accounts` : `${users.length} shared accounts`;
+      ? `${matches.length} of ${users.length} accounts` : '';
     $('#users').replaceChildren(...matches.map(user => {
       const button = document.createElement('button');
       button.type = 'button';
@@ -165,6 +175,7 @@
     $('#membership').hidden = !spaces.length;
     $('#password').reset();
     $('#delete').reset();
+    baseline = formState();
     if (changed) $('#editor').querySelectorAll('details').forEach(section => { section.open = false; });
   }
   function renderAudit(rows) {
@@ -203,7 +214,8 @@
   $('#search').oninput = renderUsers;
   $('#user-filter').onchange = renderUsers;
   $('#app-filter').onchange = renderUsers;
-  editForm.oninput = () => setDirty(true);
+  editForm.addEventListener('input', updateDirty);
+  editForm.addEventListener('change', updateDirty);
   function cancelEdit() {
     if (!canDiscard()) return;
     closeEditor();

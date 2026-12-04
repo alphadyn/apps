@@ -2,6 +2,9 @@ const $ = selector => document.querySelector(selector);
 const params = new URLSearchParams(location.search);
 let signup = params.get('mode') === 'signup';
 let busy = false;
+let profileDirty = false;
+let profileSnapshot = null;
+let renderedUserId = null;
 const credentials = $('#credentials');
 const profileForm = $('#profile');
 const passwordInput = $('#account-password');
@@ -31,16 +34,44 @@ function mode() {
   showPassword(false);
   $('#signup-help').hidden = !signup;
 }
+function updateProfileActions() {
+  const data = new FormData(profileForm);
+  profileDirty = Boolean(profileSnapshot && (
+    data.get('display_name') !== profileSnapshot.display_name ||
+    data.get('photo').size > 0 ||
+    (data.get('remove') === 'on' && Boolean(profileSnapshot.photo_url))
+  ));
+  $('#profile-state').textContent = profileDirty ? 'Unsaved changes' : '';
+  $('#save-profile').disabled = !profileDirty;
+  $('#discard-profile').hidden = !profileDirty;
+}
+function syncProfile(session) {
+  profileSnapshot = session ? {
+    display_name: session.profile.display_name || '',
+    photo_url: session.profile.photo_url,
+  } : null;
+  profileForm.elements.display_name.value = profileSnapshot?.display_name || '';
+  profileForm.elements.photo.value = '';
+  profileForm.elements.remove.checked = false;
+  updateProfileActions();
+}
 function render(session) {
   credentials.hidden = Boolean(session);
   profileForm.hidden = !session;
   $('#administration').hidden = !session?.profile.is_admin;
   $('#persona-notice').hidden = !session?.impersonating;
-  if (!session) { mode(); return; }
+  const userChanged = session?.user.id !== renderedUserId;
+  renderedUserId = session?.user.id ?? null;
+  if (!session) {
+    profileDirty = false;
+    profileSnapshot = null;
+    mode();
+    return;
+  }
   $('#heading').textContent = 'Your account';
-  $('#description').textContent = 'Your profile, shared across your apps.';
+  $('#description').textContent = 'Update your shared profile.';
   $('#username').textContent = session.profile.username;
-  profileForm.elements.display_name.value = session.profile.display_name;
+  if (userChanged || !profileDirty) syncProfile(session);
   $('#photo').hidden = !session.profile.photo_url;
   if (session.profile.photo_url) $('#photo').src = session.profile.photo_url;
   else $('#photo').removeAttribute('src');
@@ -53,6 +84,7 @@ async function action(operation) {
   busy = true;
   document.querySelector('main').setAttribute('aria-busy', 'true');
   const buttons = [...document.querySelectorAll('button')];
+  const disabledStates = buttons.map(button => button.disabled);
   buttons.forEach(button => { button.disabled = true; });
   credentials.inert = true;
   profileForm.inert = true;
@@ -64,7 +96,8 @@ async function action(operation) {
     document.querySelector('main').removeAttribute('aria-busy');
     credentials.inert = false;
     profileForm.inert = false;
-    buttons.forEach(button => { button.disabled = false; });
+    buttons.forEach((button, index) => { button.disabled = disabledStates[index]; });
+    updateProfileActions();
   }
 }
 $('#switch').onclick = () => { signup = !signup; mode(); status(''); };
@@ -78,14 +111,27 @@ credentials.onsubmit = event => {
     location.assign($('#return').href);
   });
 };
-$('#logout').onclick = () => action(async () => {
-  await AppAuth.logout();
-  status('Signed out of all apps on this browser.');
-});
-$('#return-admin').onclick = () => action(async () => {
-  await AppAuth.returnAdmin();
-  status('Returned to your account.');
-});
+$('#logout').onclick = () => {
+  if (profileDirty && !window.confirm('Discard unsaved profile changes and sign out?')) return;
+  action(async () => {
+    await AppAuth.logout();
+    status('Signed out of all apps on this browser.');
+  });
+};
+$('#return-admin').onclick = () => {
+  if (profileDirty && !window.confirm('Discard unsaved profile changes and return to your account?')) return;
+  action(async () => {
+    await AppAuth.returnAdmin();
+    status('Returned to your account.');
+  });
+};
+profileForm.addEventListener('input', updateProfileActions);
+profileForm.addEventListener('change', updateProfileActions);
+$('#discard-profile').onclick = () => {
+  if (profileDirty && !window.confirm('Discard your unsaved profile changes?')) return;
+  syncProfile(AppAuth.current);
+  status('');
+};
 profileForm.onsubmit = event => {
   event.preventDefault();
   action(async () => {
@@ -104,11 +150,13 @@ profileForm.onsubmit = event => {
       });
     }
     await AppAuth.updateProfile({ display_name: data.get('display_name'), photo_url: photo });
-    profileForm.elements.photo.value = '';
-    profileForm.elements.remove.checked = false;
+    syncProfile(AppAuth.current);
     status('Profile saved for all apps.');
   });
 };
+window.addEventListener('beforeunload', event => {
+  if (profileDirty) { event.preventDefault(); event.returnValue = ''; }
+});
 mode();
 AppAuth.subscribe(render);
 try {

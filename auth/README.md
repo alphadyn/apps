@@ -226,15 +226,16 @@ enabled SSO administrators. Existing app roles do not grant SSO administration.
 The API rechecks administrator status in the database on every request.
 
 The desktop screen pairs a searchable account directory with a detail editor.
-Filter the directory by account status or SSO administrator status, and by
+Search by username or display name; open **Filters** for account status or
 effective access to a participating app. Disabled accounts do not appear in an
-app-access filter. Select an account to see its app access and supported roles
-side by side; save changes to apply them. Blocking an app preserves its role so
-that role takes effect again if access is restored. Folio workspace memberships
-are managed separately.
+app-access filter. Select an account to edit its profile, access and supported
+roles. Blocking an app preserves its role so that role takes effect again if
+access is restored. Folio workspace memberships are managed separately.
 On mobile, selecting an account opens the editor with a **Back to users**
 control. **New account** opens the same editor with just a username and password;
 new accounts start with ordinary privileges and access to all participating apps.
+The create action stays unavailable until both required values are valid;
+existing-account saves become available only when there are actual changes.
 Review app access after creating the account. Existing accounts show their
 access and roles in the editor, with membership, password-reset, deletion and
 activity sections collapsed until needed. Sign-in, signup and profile screens
@@ -242,6 +243,8 @@ share the same visual style, with an explicit password visibility control on
 sign-in/signup.
 Both screens reuse the same control styles and color tokens. Account forms are
 locked during requests so a pending save cannot overwrite further typing.
+Profile edits include explicit discard and save feedback, and prompt before
+leaving the page. Admin saves stay disabled until a valid change is made.
 Unsaved account edits prompt before switching
 users, refreshing or leaving the page. Mutations temporarily lock the dashboard
 to prevent overlapping requests or changing the target account mid-operation.

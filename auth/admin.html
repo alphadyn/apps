@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="same-origin">
-  <title>Account administration - Alphadyn</title>
+  <title>Manage accounts - Alphadyn</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="admin.css">
   <link rel="stylesheet" href="../assets/responsive.css">
@@ -15,8 +15,7 @@
   <main>
     <header class="page-header">
       <nav aria-label="Account navigation"><a class="brand" href="../"><img src="../assets/brand/alphadyn-signika-mark.svg" width="28" height="28" alt="">Alphadyn</a><a href="index.html">Your account</a></nav>
-      <h1>Account administration</h1>
-      <p class="muted">Manage accounts, app access, and roles in one place.</p>
+      <h1>Manage accounts</h1>
     </header>
     <p id="status" role="status" aria-live="polite">Checking administrator access...</p>
     <div id="dashboard" hidden>
@@ -29,27 +28,29 @@
           <button id="new-account" type="button" class="primary">New account</button>
           <label for="search">Find a user</label>
           <input id="search" type="search" autocomplete="off" placeholder="Username or display name">
-          <label for="user-filter">Filter accounts</label>
-          <select id="user-filter">
-            <option value="all">All accounts</option>
-            <option value="admin">SSO administrators</option>
-            <option value="disabled">Disabled accounts</option>
-          </select>
-          <label for="app-filter">Accounts with access to</label>
-          <select id="app-filter">
-            <option value="all">All apps</option>
-            <option value="folio">Folio</option>
-            <option value="people">People</option>
-            <option value="pulse">Pulse</option>
-            <option value="experiences">Experiences</option>
-            <option value="weight-tracker">Weight Tracker</option>
-          </select>
+          <details class="filter-options">
+            <summary>Filters</summary>
+            <label for="user-filter">Account status</label>
+            <select id="user-filter">
+              <option value="all">All accounts</option>
+              <option value="admin">SSO administrators</option>
+              <option value="disabled">Disabled accounts</option>
+            </select>
+            <label for="app-filter">App access</label>
+            <select id="app-filter">
+              <option value="all">All apps</option>
+              <option value="folio">Folio</option>
+              <option value="people">People</option>
+              <option value="pulse">Pulse</option>
+              <option value="experiences">Experiences</option>
+              <option value="weight-tracker">Weight Tracker</option>
+            </select>
+          </details>
           <p id="search-result" class="muted small" role="status"></p>
           <div id="users" aria-label="User accounts"></div>
         </aside>
         <section id="empty-editor" class="panel empty-state" aria-labelledby="empty-heading">
-          <h2 id="empty-heading">Select an account</h2>
-          <p class="muted">Choose a user or select New account.</p>
+          <h2 id="empty-heading">Choose an account</h2>
         </section>
         <section id="editor" class="panel" aria-labelledby="editing" hidden>
           <div class="editor-heading">

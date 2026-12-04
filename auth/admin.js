@@ -24,6 +24,21 @@
     if (className) node.className = className;
     return node;
   }
+  function fillAvatar(node, user) {
+    const initials = (user.display_name || user.username || '?').trim().slice(0, 1).toUpperCase();
+    node.replaceChildren();
+    if (!user.photo_url) {
+      node.textContent = initials;
+      return;
+    }
+    const image = document.createElement('img');
+    image.alt = '';
+    image.src = user.photo_url;
+    image.onerror = () => {
+      if (image.parentElement === node) node.replaceChildren(text('span', initials));
+    };
+    node.append(image);
+  }
   function status(message, error = false) {
     $('#status').textContent = message;
     $('#status').dataset.error = String(error);
@@ -93,8 +108,9 @@
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'user-row';
-      const initials = text('span', (user.display_name || user.username).trim().slice(0, 1).toUpperCase(), 'user-avatar');
-      initials.setAttribute('aria-hidden', 'true');
+      const avatar = text('span', '', 'user-avatar');
+      avatar.setAttribute('aria-hidden', 'true');
+      fillAvatar(avatar, user);
       const details = document.createElement('span');
       details.className = 'user-details';
       details.append(text('strong', user.display_name || user.username));
@@ -111,7 +127,7 @@
       const blocked = Object.keys(apps).filter(key => user.permissions[key] === false).length;
       if (blocked) badges.append(text('span', `${blocked} app ${blocked === 1 ? 'block' : 'blocks'}`, 'badge'));
       details.append(badges);
-      button.append(initials, details);
+      button.append(avatar, details);
       button.onclick = () => {
         if (!canDiscard()) return;
         edit(user);
@@ -143,9 +159,8 @@
     $('#dashboard').dataset.editing = 'true';
     $('#editing').textContent = creating ? 'New account' : user.username;
     const avatar = $('#account-avatar');
-    avatar.hidden = creating || !user.photo_url;
-    if (avatar.hidden) avatar.removeAttribute('src');
-    else avatar.src = user.photo_url;
+    avatar.hidden = creating;
+    fillAvatar(avatar, user);
     $('#save-account').textContent = creating ? 'Create account' : 'Save changes';
     $('#display-name-field').hidden = creating;
     $('#initial-password-field').hidden = !creating;

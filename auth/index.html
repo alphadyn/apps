@@ -32,23 +32,44 @@
       <button id="switch" class="quiet full-width" type="button">Create an account</button>
     </form>
     <form id="profile" hidden>
-      <h2 class="profile-section-title">Profile information</h2>
-      <div class="profile-identity">
-        <img id="photo" alt="Your profile photo" hidden width="56" height="56">
-        <div id="avatar-placeholder" class="avatar" aria-hidden="true"></div>
-        <div class="profile-identity-copy">
-          <p id="display-name"></p>
-          <p id="username" class="muted"></p>
+      <section class="profile-section" aria-labelledby="profile-heading">
+        <div class="profile-section-heading">
+          <div>
+            <p class="section-eyebrow">Identity</p>
+            <h2 id="profile-heading" class="profile-section-title">Profile information</h2>
+          </div>
         </div>
-      </div>
-      <label>Display name<input name="display_name" maxlength="80" autocomplete="name"></label>
-      <label>Profile photo<input name="photo" type="file" accept="image/png,image/jpeg,image/webp"></label>
-      <p class="field-help">PNG, JPEG or WebP, up to 250 KB.</p>
-      <label id="remove-photo" class="checkbox-label"><input name="remove" type="checkbox"> Remove photo</label>
-      <p id="profile-state" class="field-help" role="status" aria-live="polite"></p>
-      <div class="profile-edit-actions">
-        <button id="save-profile" class="primary full-width" disabled>Save changes</button>
-        <button id="discard-profile" class="quiet full-width" type="button" hidden>Discard changes</button>
+        <div class="profile-identity">
+          <img id="photo" alt="Your profile photo" hidden width="72" height="72">
+          <div id="avatar-placeholder" class="avatar" aria-hidden="true"></div>
+          <div class="profile-identity-copy">
+            <p id="display-name"></p>
+            <p id="username" class="muted"></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="profile-section profile-fields" aria-labelledby="details-heading">
+        <div class="profile-section-heading">
+          <div>
+            <p class="section-eyebrow">Details</p>
+            <h2 id="details-heading" class="profile-section-title">Shared across your apps</h2>
+          </div>
+        </div>
+        <label>Display name<input name="display_name" maxlength="80" autocomplete="name"></label>
+        <div class="photo-field">
+          <label>Profile photo<input name="photo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+          <p class="field-help">PNG, JPEG or WebP, up to 250 KB.</p>
+        </div>
+        <label id="remove-photo" class="checkbox-label"><input name="remove" type="checkbox"> Remove photo</label>
+      </section>
+
+      <div class="profile-edit-footer">
+        <p id="profile-state" class="profile-state" role="status" aria-live="polite"></p>
+        <div class="profile-edit-actions">
+          <button id="discard-profile" class="quiet" type="button" hidden>Discard</button>
+          <button id="save-profile" class="primary" disabled>Save changes</button>
+        </div>
       </div>
     </form>
     <div class="account-actions">

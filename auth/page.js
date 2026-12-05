@@ -20,7 +20,11 @@ function showPassword(reveal) {
 try {
   const destination = new URL(params.get('return') || '../', location.href);
   const accountPath = new URL('./', location.href).pathname;
-  if (destination.origin === location.origin && !destination.pathname.startsWith(accountPath)) $('#return').href = destination.href;
+  const appsHome = new URL('../', location.href);
+  if (destination.origin === location.origin && !destination.pathname.startsWith(accountPath)) {
+    $('#return').href = destination.href;
+    $('#return').hidden = destination.href === appsHome.href;
+  }
 } catch (error) {
   console.error('Invalid account return URL:', error);
   status('The return link is invalid. Continue to the app catalog instead.', true);
@@ -58,6 +62,7 @@ function syncProfile(session) {
 function render(session) {
   credentials.hidden = Boolean(session);
   profileForm.hidden = !session;
+  $('#account-actions').hidden = !session;
   $('#logout').hidden = !session;
   $('#administration').hidden = !session?.profile.is_admin;
   $('#persona-notice').hidden = !session?.impersonating;
@@ -70,7 +75,7 @@ function render(session) {
     return;
   }
   $('#heading').textContent = 'Your account';
-  $('#description').textContent = 'Update your shared profile.';
+  $('#description').textContent = 'Manage your profile and session across Alphadyn Apps.';
   $('#username').textContent = session.profile.username;
   $('#display-name').textContent = session.profile.display_name || session.profile.username;
   if (userChanged || !profileDirty) syncProfile(session);

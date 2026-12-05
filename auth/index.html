@@ -35,8 +35,8 @@
       <section class="profile-section" aria-labelledby="profile-heading">
         <div class="profile-section-heading">
           <div>
-            <p class="section-eyebrow">Identity</p>
-            <h2 id="profile-heading" class="profile-section-title">Profile information</h2>
+            <p class="section-eyebrow">Your profile</p>
+            <h2 id="profile-heading" class="profile-section-title">Account information</h2>
           </div>
         </div>
         <div class="profile-identity">
@@ -44,7 +44,7 @@
           <div id="avatar-placeholder" class="avatar" aria-hidden="true"></div>
           <div class="profile-identity-copy">
             <p id="display-name"></p>
-            <p id="username" class="muted"></p>
+            <p class="identity-detail"><span>Username</span> <span id="username"></span></p>
           </div>
         </div>
       </section>
@@ -52,8 +52,8 @@
       <section class="profile-section profile-fields" aria-labelledby="details-heading">
         <div class="profile-section-heading">
           <div>
-            <p class="section-eyebrow">Details</p>
-            <h2 id="details-heading" class="profile-section-title">Shared across your apps</h2>
+            <p class="section-eyebrow">Shared across your apps</p>
+            <h2 id="details-heading" class="profile-section-title">Edit profile</h2>
           </div>
         </div>
         <label>Display name<input name="display_name" maxlength="80" autocomplete="name"></label>
@@ -72,13 +72,21 @@
         </div>
       </div>
     </form>
-    <div class="account-actions">
-      <button id="logout" class="quiet full-width" type="button" hidden>Sign out of all apps</button>
-      <nav class="account-links" aria-label="Account links">
-        <a id="administration" href="admin.html" hidden>Manage accounts</a>
-        <a id="return" href="../">Back to apps</a>
-      </nav>
-    </div>
+    <section id="account-actions" class="account-actions" aria-labelledby="account-actions-heading" hidden>
+      <h2 id="account-actions-heading" class="account-actions-title">Account &amp; session</h2>
+      <a id="administration" class="account-action" href="admin.html" hidden>
+        <span><strong>Manage accounts</strong><small>Manage users and app access</small></span>
+        <span class="action-arrow" aria-hidden="true">&rarr;</span>
+      </a>
+      <button id="logout" class="account-action" type="button" hidden>
+        <span><strong>Sign out</strong><small>Sign out of all apps on this browser</small></span>
+        <span class="action-arrow" aria-hidden="true">&rarr;</span>
+      </button>
+    </section>
+    <nav class="account-links" aria-label="App navigation">
+      <a href="../">Alphadyn Apps</a>
+      <a id="return" href="../" hidden>Return to app</a>
+    </nav>
   </main>
 </body>
 </html>

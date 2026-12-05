@@ -229,7 +229,8 @@ textarea:focus-visible, summary:focus-visible {
   font-weight: 700;
   overflow-wrap: anywhere;
 }
-.profile-identity #username { margin: 3px 0 0; font-size: .82rem; overflow-wrap: anywhere; }
+.identity-detail { margin: 4px 0 0; color: var(--muted); font-size: .82rem; overflow-wrap: anywhere; }
+.identity-detail span + span::before { content: "\00b7"; margin: 0 5px; }
 .avatar {
   display: grid;
   width: 72px;
@@ -285,16 +286,40 @@ textarea:focus-visible, summary:focus-visible {
 .profile-edit-actions #save-profile,
 .profile-edit-actions #discard-profile { margin-top: 0; }
 .account-actions {
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: 1px solid var(--border);
+  margin-top: 24px;
 }
-.account-actions > #logout { margin-bottom: 10px; }
+.account-actions-title {
+  margin: 0 0 10px;
+  color: #edf2f9;
+  font-size: .95rem;
+}
+.account-card .account-action {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #0c1421;
+  color: #e4eaf3;
+  text-align: left;
+}
+.account-action + .account-action { margin-top: 8px; }
+.account-action strong, .account-action small { display: block; }
+.account-action strong { font-size: .88rem; font-weight: 600; }
+.account-action small { margin-top: 2px; font-size: .76rem; font-weight: 400; }
+.account-card .account-action:hover:not(:disabled) { border-color: #537187; background: #111f2e; }
+.action-arrow { color: var(--accent); font-size: 1.1rem; }
 .account-links {
   display: flex;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 10px 16px;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
   font-size: .84rem;
 }
 .account-links a {

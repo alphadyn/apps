@@ -74,10 +74,8 @@ function showGate() {
   clearDashboard();
   $("#dashboard").hidden = true;
   $("#profile-view").hidden = true;
-  $("#locked-view").hidden = true;
   $("#gate").hidden = false;
   $("#tips").hidden = true;
-  $("#lock").hidden = true;
   $("#profile-form").reset();
   $("#legacy-unlock").reset();
   $("#legacy-password").value = "";
@@ -99,7 +97,7 @@ function showGate() {
   $("#gate-eyebrow").textContent = legacyMigration ? "ONE-TIME MIGRATION" : "ACCOUNT SIGNED IN";
   $("#gate-title").textContent = legacyMigration ? "Migrate your journal." : "Set up your journal.";
   $("#gate-description").textContent = legacyMigration
-    ? "You are signed in. Enter this journal's previous password once to enable automatic unlocking."
+    ? "You are signed in. Enter this journal's previous password once so it can open automatically."
     : "You are signed in. Choose a journal name and preferred unit to continue.";
   $("#open-journal").textContent = "Create my journal";
 }
@@ -117,10 +115,8 @@ function showAccountGate() {
   $("#dashboard").hidden = true;
   $("#gate").hidden = true;
   $("#profile-view").hidden = true;
-  $("#locked-view").hidden = true;
   $("#account-gate").hidden = false;
   $("#tips").hidden = true;
-  $("#lock").hidden = true;
   $("#logout").hidden = true;
   $("#profile-form").reset();
   $("#legacy-unlock").reset();
@@ -141,11 +137,9 @@ async function loadJournal() {
 function showDashboard() {
   $("#account-gate").hidden = true;
   $("#gate").hidden = true;
-  $("#locked-view").hidden = true;
   $("#profile-view").hidden = true;
   $("#dashboard").hidden = false;
   $("#tips").hidden = false;
-  $("#lock").hidden = false;
   $("#legacy-unlock").reset();
   $("#legacy-password").value = "";
   $("#local-password").value = "";
@@ -163,17 +157,6 @@ function showDashboard() {
   $("#end-date").value = "";
   selectPreset("all");
   render();
-}
-
-function showLocked() {
-  data = null;
-  clearDashboard();
-  $("#dashboard").hidden = true;
-  $("#profile-view").hidden = true;
-  $("#gate").hidden = true;
-  $("#locked-view").hidden = false;
-  $("#tips").hidden = true;
-  $("#lock").hidden = true;
 }
 
 function formatWeight(value) {
@@ -298,7 +281,7 @@ async function enterAccount() {
   try {
     ({ data, key, salt } = await unlockDataWithMaterial(saved, accountMaterial));
     showDashboard();
-    notify("Journal unlocked.");
+    notify("Journal opened.");
   } catch (error) {
     if (!(error instanceof DecryptionError)) throw error;
     if (saved.keySource === "account") throw new Error("The journal could not be decrypted with this account's key. Contact the administrator before making changes.", { cause: error });
@@ -344,7 +327,7 @@ $("#import-local").addEventListener("click", () => action(async () => {
   await loadJournal();
   if (saved) {
     await enterAccount();
-    throw new Error("This account already has a journal. Unlock it or restore a backup instead.");
+    throw new Error("This account already has a journal. Open it or restore a backup instead.");
   }
   const envelope = JSON.parse(localJournal);
   let unlocked;
@@ -459,14 +442,6 @@ $("#tips-dialog").addEventListener("keydown", event => {
     $("#tips-dialog").close();
   }
 });
-$("#lock").addEventListener("click", () => { showLocked(); notify("Journal locked."); });
-$("#unlock-journal").addEventListener("click", () => action(async () => {
-  if (!await server.restore()) {
-    showAccountGate();
-    throw new Error("Sign in again to unlock your journal.");
-  }
-  await enterAccount();
-}));
 $("#logout").addEventListener("click", () => action(async () => {
   try {
     await server.signOut();

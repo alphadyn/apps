@@ -27,24 +27,24 @@
   <meta name="twitter:image:alt" content="Weight Tracker preview with an illustrative daily average chart, check-in form, and summary cards.">
   <link rel="icon" href="icon.svg?v=2" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css?v=10">
-  <script type="module" src="app.js?v=12"></script>
+  <script type="module" src="app.js?v=13"></script>
   <link rel="stylesheet" href="../assets/responsive.css">
 </head>
 <body>
   <header class="header">
     <a class="brand" href="./" aria-label="Weight Tracker entry page"><img src="icon.svg" alt="" width="36" height="36"><span>Weight Tracker<span class="brand-sub">A little progress, every day.</span></span></a>
-    <div class="header-actions"><span class="private-label">Encrypted before saving</span><button id="tips" type="button" hidden>Weight loss tips</button><button id="lock" hidden>Lock journal</button><button id="logout" hidden>Log out</button></div>
+    <div class="header-actions"><span class="private-label">Encrypted before saving</span><button id="tips" type="button" hidden>Weight loss tips</button><button id="logout" hidden>Log out</button></div>
   </header>
   <main>
     <section id="account-gate" class="gate card" aria-labelledby="account-title">
       <span class="eyebrow">YOUR PERSONAL JOURNAL</span>
       <h1 id="account-title">Welcome to<br>Weight Tracker.</h1>
-      <p id="account-description">Use your shared Alphadyn account, then unlock your private encrypted journal.</p>
+      <p id="account-description">Sign in with your shared Alphadyn account to open your private encrypted journal.</p>
       <p class="hint">Your shared name and photo may be public in community apps. Your journal remains private.</p>
       <button id="shared-signin" class="primary wide" type="button">Sign in with Alphadyn</button>
       <button id="sign-up" class="text-button" type="button">Create an account</button>
       <button id="retry-account" class="primary wide" type="button" hidden>Try opening journal again</button>
-      <p class="hint">Your signed-in account unlocks your journal using a server-stored key. Older journals may need their previous password once to migrate.</p>
+      <p class="hint">Your journal is encrypted before saving and opens automatically using your signed-in account. Older journals may need their previous password once to migrate.</p>
     </section>
     <section id="gate" class="gate card" aria-labelledby="gate-title" hidden>
       <span id="gate-eyebrow" class="eyebrow">ACCOUNT SIGNED IN</span>
@@ -57,20 +57,13 @@
       </form>
       <form id="legacy-unlock" hidden>
         <label>Previous journal password<input id="legacy-password" type="password" autocomplete="current-password" required></label>
-        <p class="hint">Enter this existing journal's old password once to enable automatic unlocking with your account.</p>
+        <p class="hint">Enter this existing journal's old password once so it can open automatically with your account.</p>
         <button class="primary wide" type="submit">Migrate and open journal <span aria-hidden="true">→</span></button>
       </form>
       <label id="local-password-label" hidden>Previous browser-journal password<input id="local-password" type="password" autocomplete="current-password"></label>
       <button class="text-button restore-trigger">Restore an encrypted JSON backup</button>
       <button id="import-local" class="text-button" hidden>Import journal from this browser</button>
     </section>
-    <section id="locked-view" class="gate card" aria-labelledby="locked-title" hidden>
-      <span class="eyebrow">YOUR PERSONAL JOURNAL</span>
-      <h1 id="locked-title">Your journal is locked.</h1>
-      <p>Unlock it using your signed-in account.</p>
-      <button id="unlock-journal" class="primary wide" type="button">Unlock my journal <span aria-hidden="true">→</span></button>
-    </section>
-
     <div id="dashboard" hidden>
       <section class="welcome">
         <div><span class="eyebrow">THE BIG PICTURE</span><h1 id="greeting"></h1><p>One check-in at a time. Every day tells part of your story.</p></div>

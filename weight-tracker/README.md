@@ -7,9 +7,9 @@ Part of [Alphadyn Apps](../README.md) · [Browse the catalog](../index.html)
 
 ## Use it
 
-Use the repository's [shared Alphadyn account](../auth/README.md), with an alphanumeric username of at least two characters or an email address. Email usernames are public and unverified. A shared session opens the journal automatically; new users choose a private profile name and weight unit. Existing password-encrypted journals require their previous journal password once for migration. **Edit profile** changes only the encrypted journal name, not the shared public profile. **Lock journal** clears decrypted data from the page; unlock it with one click while signed in. Reloading opens it again while your session is valid. **Log out** ends shared sign-in. One journal is stored per account.
+Use the repository's [shared Alphadyn account](../auth/README.md), with an alphanumeric username of at least two characters or an email address. Email usernames are public and unverified. Journals are encrypted before saving and decrypted automatically when a shared session opens them; new users choose a private profile name and weight unit. Existing password-encrypted journals require their previous journal password once for migration. **Edit profile** changes only the encrypted journal name, not the shared public profile. **Log out** ends shared sign-in and clears the journal from the page. One journal is stored per account.
 
-When your journal is unlocked, **Weight loss tips** opens brief, general guidance on sustainable habits. It is not a substitute for personalized medical advice.
+When your journal is open, **Weight loss tips** opens brief, general guidance on sustainable habits. It is not a substitute for personalized medical advice.
 
 If you have a journal from the browser-only version, sign in to an account without a server journal, choose **Import journal from this browser**, and enter its old password once if prompted. The journal is re-encrypted using your account key; the original browser copy remains intact. Older server journals/backups may also need their previous password once. Keep a backup before replacing a journal.
 
@@ -27,7 +27,7 @@ After saving a check-in, brief encouragement may appear when recorded daily aver
 - **Download backup** saves the encrypted journal, including name, unit, and raw measurements, using the account key. **Restore backup** validates and replaces the journal only after decryption and saving. New backups can only be restored with the account that created them and its server-stored key. Older password-encrypted backups need their previous password and are re-encrypted using the account key. Back up your existing journal first.
 - **Export chart** downloads the applied date range as JSON (daily means and entry counts), CSV, SVG, or a 2000 × 760 PNG. These exports are **unencrypted** and can reveal your name and weight. Chart JSON is a report, not a restorable backup.
 - Keep regular downloaded backups separately from your account. The old browser-only journal, if present, remains in browser storage until you clear it.
-- Concurrent saves from another tab or device are rejected by the server rather than overwriting newer data; lock and unlock to reload the latest journal. If a restore conflicts, sign out and sign in before trying again.
+- Concurrent saves from another tab or device are rejected by the server rather than overwriting newer data; reload the page to open the latest journal. If a restore conflicts, sign out and sign in before trying again.
 
 ## Privacy and encryption
 
@@ -37,7 +37,7 @@ Creating a shared account initializes profiles in other apps, some public. Share
 
 Encryption uses Web Crypto AES-256-GCM, a random 16-byte salt per journal, PBKDF2-HMAC-SHA256 with 600,000 iterations, and a fresh 12-byte nonce on every save. The account key derives key material for the journal and backups, including files with a different salt. The versioned envelope contains `format`, `version`, `iterations`, `salt`, `iv`, `ciphertext`, and `keySource`, with binary fields encoded as Base64. Decrypted data contains `version`, `name`, `unit`, and `entries` (`id`, `date`, `kg`).
 
-There is no email-based recovery. Losing the account key or deleting the account makes its account-key-encrypted journal and backups inaccessible, even with a downloaded backup. The previous password is still required to recover older password-encrypted journals and backups. Changing the shared account password does not change the account key. Lock or log out on shared devices; locking hides the journal but anyone with access to the signed-in session can unlock it. Logout failures are explicit; do not assume server revocation succeeded after an error. Encryption protects stored data, not an unlocked browser or compromised device. This is a tracking tool, not medical advice.
+There is no email-based recovery. Losing the account key or deleting the account makes its account-key-encrypted journal and backups inaccessible, even with a downloaded backup. The previous password is still required to recover older password-encrypted journals and backups. Changing the shared account password does not change the account key. Log out on shared devices; anyone with access to the signed-in session can open the journal. Logout failures are explicit; do not assume server revocation succeeded after an error. Encryption protects stored data, not an open browser or compromised device. This is a tracking tool, not medical advice.
 
 ## Server setup
 

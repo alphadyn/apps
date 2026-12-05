@@ -9,6 +9,7 @@ const server = new JournalServer(supabaseConfig);
 let data = null, key = null, salt = null, saved = null, accountMaterial = null;
 let revision = null, localJournal = null, legacyMigration = false;
 let start = "", end = "", visibleRows = 30, busy = false, statusTimer;
+let chartDays = [], chartPoints = [], chartIndex = -1, chartPinned = false;
 
 function notify(message, error = false) {
   clearTimeout(statusTimer);
@@ -23,6 +24,10 @@ function clearDashboard() {
     $(selector).textContent = "";
   }
   $("#chart").replaceChildren();
+  $("#chart").removeAttribute("tabindex");
+  clearChartSelection();
+  chartDays = [];
+  chartPoints = [];
   $("#history-body").replaceChildren();
   $("#entry-form").reset();
   $("#filter-form").reset();
@@ -168,6 +173,43 @@ function filteredEntries() {
     .sort((a, b) => b.date.localeCompare(a.date));
 }
 
+function clearChartSelection() {
+  if (chartIndex >= 0) chartPoints[chartIndex]?.classList.remove("selected");
+  chartIndex = -1;
+  chartPinned = false;
+  $("#chart-readout").hidden = true;
+  $("#chart-readout").textContent = "";
+}
+
+function selectChartDay(index) {
+  if (chartIndex >= 0) chartPoints[chartIndex].classList.remove("selected");
+  chartIndex = index;
+  chartPoints[index].classList.add("selected");
+  const day = chartDays[index];
+  $("#chart-readout").textContent = `${day.date} · ${formatWeight(day.weight)} daily average`;
+  $("#chart-readout").hidden = false;
+}
+
+function selectChartAt(clientX, clientY) {
+  if (!chartDays.length) return;
+  const svg = $("#chart svg");
+  const matrix = svg.getScreenCTM();
+  if (!matrix) return;
+  const point = svg.createSVGPoint();
+  point.x = clientX;
+  point.y = clientY;
+  const x = point.matrixTransform(matrix.inverse()).x;
+  let low = 0, high = chartPoints.length - 1;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (Number(chartPoints[middle].getAttribute("cx")) < x) low = middle + 1;
+    else high = middle;
+  }
+  if (low > 0 && x - Number(chartPoints[low - 1].getAttribute("cx"))
+    <= Number(chartPoints[low].getAttribute("cx")) - x) low--;
+  selectChartDay(low);
+}
+
 function render() {
   const days = dailyAverages(data.entries, data.unit, start, end);
   const entries = filteredEntries();
@@ -187,7 +229,14 @@ function render() {
   $("#day-count").textContent = days.length.toLocaleString();
   $("#entry-count").textContent = `${entries.length.toLocaleString()} measurement${entries.length === 1 ? "" : "s"} in this period`;
   $("#history-count").textContent = `${entries.length.toLocaleString()} measurements`;
+  clearChartSelection();
   $("#chart").innerHTML = chartSvg(days, data.unit, data.name);
+  chartDays = days;
+  chartPoints = [...$("#chart").querySelectorAll("circle")];
+  chartPoints.forEach(point => point.querySelector("title")?.remove());
+  if (days.length) $("#chart").setAttribute("tabindex", "0");
+  else $("#chart").removeAttribute("tabindex");
+  if (days.length && document.activeElement === $("#chart")) selectChartDay(0);
   const means = new Map(days.map(day => [day.date, day]));
   const fragment = document.createDocumentFragment();
   for (const entry of entries.slice(0, visibleRows)) {
@@ -213,6 +262,30 @@ function render() {
   $("#show-more").hidden = entries.length <= visibleRows;
   $("#export-chart").disabled = days.length === 0;
 }
+
+$("#chart").addEventListener("pointermove", event => {
+  if (event.pointerType !== "touch") selectChartAt(event.clientX, event.clientY);
+});
+$("#chart").addEventListener("pointerleave", () => {
+  if (!chartPinned && document.activeElement !== $("#chart")) clearChartSelection();
+});
+$("#chart").addEventListener("click", event => {
+  if (!chartDays.length) return;
+  selectChartAt(event.clientX, event.clientY);
+  chartPinned = true;
+});
+$("#chart").addEventListener("focus", () => {
+  if (chartDays.length && chartIndex < 0) selectChartDay(0);
+});
+$("#chart").addEventListener("blur", clearChartSelection);
+$("#chart").addEventListener("keydown", event => {
+  if (!chartDays.length || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+  event.preventDefault();
+  const index = event.key === "Home" ? 0 : event.key === "End" ? chartDays.length - 1
+    : Math.max(0, Math.min(chartDays.length - 1, chartIndex + (event.key === "ArrowRight" ? 1 : -1)));
+  selectChartDay(index);
+  chartPinned = true;
+});
 
 function selectPreset(value) {
   document.querySelectorAll("[data-range]").forEach(button => {

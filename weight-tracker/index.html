@@ -26,8 +26,8 @@
   <meta name="twitter:image" content="https://alphadyn.github.io/apps/weight-tracker/social-preview.png?v=2">
   <meta name="twitter:image:alt" content="Weight Tracker preview with an illustrative daily average chart, check-in form, and summary cards.">
   <link rel="icon" href="icon.svg?v=2" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=10">
-  <script type="module" src="app.js?v=13"></script>
+  <link rel="stylesheet" href="styles.css?v=11">
+  <script type="module" src="app.js?v=14"></script>
   <link rel="stylesheet" href="../assets/responsive.css">
 </head>
 <body>
@@ -80,8 +80,11 @@
             <label>To<input id="end-date" type="date" min="1900-01-01" max="9999-12-31"></label>
             <button type="submit">Apply dates</button>
           </form>
-          <div id="chart" class="chart"></div>
-          <div class="chart-footer"><p>Multiple check-ins on one date are averaged.<br>Dates without entries are not estimated.</p><div class="export-controls"><label class="sr-only" for="export-format">Chart export format</label><select id="export-format"><option value="png">PNG image</option><option value="svg">SVG image</option><option value="json">JSON data</option><option value="csv">CSV data</option></select><button id="export-chart">Export chart</button></div></div>
+          <div class="chart-container">
+            <div id="chart" class="chart" role="group" aria-label="Weight chart" aria-describedby="chart-help"></div>
+            <div id="chart-readout" class="chart-readout" aria-live="polite" aria-atomic="true" hidden></div>
+          </div>
+          <div class="chart-footer"><p id="chart-help">Hover, click, or use arrow keys to inspect recorded days.<br>Multiple check-ins on one date are averaged; dates without entries are not estimated.</p><div class="export-controls"><label class="sr-only" for="export-format">Chart export format</label><select id="export-format"><option value="png">PNG image</option><option value="svg">SVG image</option><option value="json">JSON data</option><option value="csv">CSV data</option></select><button id="export-chart">Export chart</button></div></div>
         </section>
         <aside class="card check-in">
           <span class="eyebrow">A MOMENT FOR YOU</span><h2>Daily check-in</h2><p>Record a measurement.<br>Let the bigger picture unfold.</p>

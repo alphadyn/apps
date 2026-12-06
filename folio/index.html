@@ -27,8 +27,8 @@
   <meta name="twitter:image:alt" content="Folio, a shared workspace for documents, designs, and published content.">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="styles.css?v=30">
-  <script type="module" src="app.js?v=35"></script>
+  <link rel="stylesheet" href="styles.css?v=31">
+  <script type="module" src="app.js?v=37"></script>
   <link rel="stylesheet" href="../assets/responsive.css">
 </head>
 <body>
@@ -149,6 +149,17 @@
       <textarea id="textEditor" class="text-editor" aria-label="File content" spellcheck="false"></textarea>
       <section id="spreadsheetEditor" class="productivity-editor" aria-label="Spreadsheet editor" hidden></section>
       <section id="presentationEditor" class="productivity-editor" aria-label="Presentation editor" hidden></section>
+      <section id="fileStage" class="productivity-editor" aria-label="Original file" hidden>
+        <p id="filePreviewStatus" role="status"></p>
+        <div id="filePreview"></div>
+        <div id="mediaTrim" class="media-trim" hidden>
+          <p id="trimHelp"></p>
+          <div class="media-trim-controls"><label>Start (seconds)<input id="trimStart" type="number" min="0" step="0.01" value="0"></label><label>End (seconds)<input id="trimEnd" type="number" min="0" step="0.01"></label><button id="trimMedia" type="button" class="secondary">Trim media</button></div>
+          <p id="trimNote" class="muted"></p>
+        </div>
+        <label>Replace with an edited file <input id="replaceFile" type="file"></label>
+        <p>Save changes to keep the replacement. Unsupported formats can be downloaded and edited in another application.</p>
+      </section>
       <section id="iworkStage" class="productivity-editor" aria-label="Apple iWork file" hidden>
         <h3>Original Apple file</h3>
         <p>Folio preserves the original file. Convert a separate copy to edit its basic content. Layout, shapes, images, charts and other features may be lost; native editing is not available.</p>
@@ -169,13 +180,13 @@
         <div class="pdf-canvas-wrap"><canvas id="pdfPreview" role="img" aria-label="PDF page preview"></canvas></div>
       </section>
       <p id="editorFootnote" class="editor-footnote"></p>
-    </section><aside class="inspector"><p class="eyebrow">ITEM DETAILS</p><label>Title<input id="entryTitle" maxlength="160" required></label><label>Publishing status<select id="entryStatus"><option value="draft">Draft</option><option value="review">In review</option><option value="published">Published</option></select></label><label>Description<textarea id="entryDescription" rows="5" maxlength="2000" placeholder="A little context goes a long way…"></textarea></label><dl><dt>Last saved</dt><dd id="entryUpdated"></dd><dt>Revision</dt><dd id="entryRevision"></dd></dl><p class="muted">Everyone in this space can edit. Saves are checked against the latest revision.</p><button id="deleteEntry" class="danger">Delete item</button></aside></div>
+    </section><aside class="inspector"><p class="eyebrow">ITEM DETAILS</p><label>Title<input id="entryTitle" maxlength="160" required></label><label>Publishing status<select id="entryStatus"><option value="draft">Draft</option><option value="review">In review</option><option value="published">Published</option></select></label><label>Description<textarea id="entryDescription" rows="5" maxlength="2000" placeholder="A little context goes a long way…"></textarea></label><dl><dt>Last saved</dt><dd id="entryUpdated"></dd><dt>Revision</dt><dd id="entryRevision"></dd></dl><p class="muted">Everyone in this space can edit. Saves are checked against the latest revision.</p><section id="downloadSharing" class="download-sharing" hidden><p class="eyebrow">DOWNLOAD LINK</p><p class="muted">Anyone with the link can download the latest saved version.</p><button id="createDownloadLink" type="button" class="secondary">Create download link</button><div id="downloadLinkControls" hidden><label>Direct URL<input id="downloadLink" readonly></label><div class="share-actions"><button id="copyDownloadLink" type="button" class="secondary">Copy link</button><a id="openDownloadLink" target="_blank" rel="noopener noreferrer">Download ↗</a></div><button id="revokeDownloadLink" type="button" class="text-button">Turn off link</button></div><p id="downloadLinkStatus" class="muted" role="status"></p></section><button id="deleteEntry" class="danger">Delete item</button></aside></div>
   </dialog>
   <dialog id="confirmDialog"><form method="dialog"><h2 id="confirmTitle">Discard unsaved changes?</h2><p id="confirmText" class="muted"></p><div class="confirm-actions"><button value="cancel" class="secondary">Cancel</button><button value="confirm" class="danger">Continue</button></div></form></dialog>
   <dialog id="itemMenuDialog"><div class="dialog-heading"><div><p class="eyebrow">FILE OPERATIONS</p><h2 id="itemMenuTitle">Item actions</h2></div><button type="button" data-close class="icon-button" aria-label="Close">×</button></div><div class="item-menu-actions"><button id="renameItem" class="secondary">Rename</button><button id="duplicateItem" class="secondary">Duplicate</button><button id="moveItem" class="secondary">Move</button><button id="deleteItem" class="danger">Delete</button></div></dialog>
   <dialog id="moveDialog"><form id="moveForm"><div class="dialog-heading"><h2>Move item</h2><button type="button" data-close class="icon-button" aria-label="Close">×</button></div><label>Destination<select id="moveDestination"><option value="">All files</option></select></label><div class="confirm-actions"><button type="button" data-close class="secondary">Cancel</button><button type="submit" class="primary">Move</button></div></form></dialog>
   <dialog id="renameDialog"><form id="renameForm"><div class="dialog-heading"><h2>Rename item</h2><button type="button" data-close class="icon-button" aria-label="Close">×</button></div><label>Name<input id="renameName" maxlength="160" required></label><div class="confirm-actions"><button type="button" data-close class="secondary">Cancel</button><button type="submit" class="primary">Rename</button></div></form></dialog>
-  <input id="fileInput" type="file" accept=".txt,.md,.markdown,.html,.htm,.docx,.dotx,.rtf,.odt,.ott,.fodt,.xlsx,.xls,.xlsb,.xlsm,.xltx,.ods,.ots,.fods,.csv,.tsv,.dif,.sylk,.slk,.pptx,.ppsx,.potx,.odp,.otp,.fodp,.pages,.numbers,.key,.json,.pdf,.png,.jpg,.jpeg,.svg" multiple hidden>
+  <input id="fileInput" type="file" multiple hidden>
   <div id="toast" class="toast" role="status" hidden></div>
 </body>
 </html>

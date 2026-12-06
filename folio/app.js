@@ -20,6 +20,8 @@ import { SpreadsheetEditor, PresentationEditor } from "./productivity-editors.js
 import { IWORK_TYPES, convertIwork, exportIwork, iworkBlob, iworkExtension, pagesPreview, readIwork } from "./iwork.js?v=5";
 import { updateDocumentToolbar } from "./document-toolbar.js";
 import { FILE_DRAG_TYPE, bindFileDropTarget, validateMove } from "./file-move.js";
+import { fileBlob, readFile } from "./file.js";
+import { trimAudio, trimVideo } from "./media-trim.js";
 
 const $ = id => document.getElementById(id);
 const client = new Client();
@@ -60,6 +62,9 @@ let editorSelection = null;
 let pagesPreviewURL = null;
 let pagesPreviewGeneration = 0;
 let itemMenuEntry = null;
+let filePreviewURL = null;
+let fileContent = "";
+let linkRequest = 0;
 const documentFormats = { docx: "Microsoft Word (.docx)", odt: "OpenDocument Text (.odt)", fodt: "Flat OpenDocument Text (.fodt)", pdf: "PDF (.pdf)", rtf: "Microsoft Word-compatible RTF (.rtf)", pages: "Apple Pages (basic conversion)", html: "HTML (.html)", md: "Markdown (.md)", txt: "Plain text (.txt)" };
 
 function notify(message, error = false) {
@@ -186,8 +191,10 @@ function render() {
   const query = $("search").value.trim().toLowerCase();
   const status = $("statusFilter").value;
   let entries = state.entries.filter(entry => {
-    if (state.section === "documents" && !["text", "document", "spreadsheet", "presentation", "pdf", "iwork"].includes(entry.kind)) return false;
-    if (state.section === "images" && !["image", "svg"].includes(entry.kind)) return false;
+    const originalDocument = entry.kind === "file" && /\.(?:docx?|dotx?|od[tp]|ott|fod[tp]|xlsx?|xls[mb]|xltx|ods|ots|fods|csv|tsv|pptx?|ppsx?|potx|odp|otp|fodp|pages|numbers|key|pdf|rtf|txt|md|markdown)$/i.test(entry.title);
+    const originalImage = entry.kind === "file" && /^data:image\//i.test(entry.content);
+    if (state.section === "documents" && !["text", "document", "spreadsheet", "presentation", "pdf", "iwork"].includes(entry.kind) && !originalDocument) return false;
+    if (state.section === "images" && !["image", "svg"].includes(entry.kind) && !originalImage) return false;
     if (state.section === "cms" && entry.kind === "folder") return false;
     if (state.section === "desktop" && !query && entry.parent_id !== state.folder) return false;
     return (!query || `${entry.title} ${entry.description}`.toLowerCase().includes(query)) && (!status || entry.status === status);
@@ -248,9 +255,9 @@ function card(entry) {
     } catch (error) {
       preview.textContent = error.message;
     }
-  } else if (["pdf", "iwork"].includes(entry.kind)) {
+  } else if (["pdf", "iwork", "file"].includes(entry.kind)) {
     const paper = element("div", "preview-paper");
-    paper.append(element("strong", "", entry.kind === "pdf" ? "PDF" : "Apple iWork"), element("i"), element("i"), element("i"));
+    paper.append(element("strong", "", kinds[entry.kind]), element("i"), element("i"), element("i"));
     preview.append(paper);
   } else if (["spreadsheet", "presentation"].includes(entry.kind)) {
     const paper = element("div", `preview-paper ${entry.kind}-paper`);
@@ -272,7 +279,8 @@ function card(entry) {
     iwork: "▤",
     text: "≡",
     image: "▧",
-    svg: "◇"
+    svg: "◇",
+    file: "▤"
   } [entry.kind]), element("strong", "", entry.title));
   const meta = element("div", "file-meta");
   meta.append(element("span", "", `${kinds[entry.kind]} · ${displayDate(entry.updated_at)}`));
@@ -408,6 +416,7 @@ async function openEditor(entry) {
   }
   productivityEditor?.destroy();
   productivityEditor = null;
+  clearFilePreview();
   clearPagesPreview();
   if (entry.kind === "pdf") pdfPreview.show(entry.content);
   else pdfPreview.clear();
@@ -420,6 +429,10 @@ async function openEditor(entry) {
   rasterSource = entry.kind === "image" ? imageURL(entry) : "";
   $("editorHeading").textContent = entry.title;
   $("download").hidden = entry.kind === "folder";
+  $("downloadSharing").hidden = entry.kind === "folder";
+  setDownloadLink(null);
+  $("downloadLinkStatus").textContent = state.demo ? "Download links require a shared space." : "Checking link…";
+  $("createDownloadLink").hidden = state.demo;
   const formats = entry.kind === "spreadsheet" ? SHEET_EXPORTS : entry.kind === "presentation" ? SLIDE_EXPORTS : documentFormats;
   const previousFormat = $("exportFormat").value;
   $("exportFormat").replaceChildren(...Object.entries(formats).map(([value, name]) => new Option(name, value)));
@@ -443,6 +456,10 @@ async function openEditor(entry) {
   $("spreadsheetEditor").hidden = entry.kind !== "spreadsheet";
   $("presentationEditor").hidden = entry.kind !== "presentation";
   $("iworkStage").hidden = entry.kind !== "iwork";
+  $("fileStage").hidden = entry.kind !== "file";
+  $("replaceFile").value = "";
+  fileContent = entry.kind === "file" ? entry.content : "";
+  if (entry.kind === "file") showFilePreview(fileContent);
   if (entry.kind === "spreadsheet") productivityEditor = new SpreadsheetEditor($("spreadsheetEditor"), model, formulaAPI, markDirty, report, confirmAction);
   if (entry.kind === "presentation") productivityEditor = new PresentationEditor($("presentationEditor"), model, markDirty, report, confirmAction);
   $("richEditor").innerHTML = entry.kind === "document" ? sanitizeHTML(entry.content) : "";
@@ -454,9 +471,24 @@ async function openEditor(entry) {
   if (["image", "svg"].includes(entry.kind)) $("imagePreview").src = imageURL(entry);
   $("imagePreview").style.transform = "";
   $("imagePreview").style.filter = "";
-  $("editorFootnote").textContent = entry.kind === "iwork" ? "Export the original file to edit it in an Apple app." : entry.kind === "pdf" ? "PDF preview is read-only. Save updates the title, description, and publishing status without changing the original PDF." : entry.kind === "folder" ? "Edit folder details in the panel. Only empty folders can be deleted." : entry.kind === "svg" ? "Edit SVG source above the preview. Preview updates when the SVG is valid." : "All changes stay in this editor until you save. Ctrl / ⌘ + S";
+  $("editorFootnote").textContent = entry.kind === "file" ? "Original file preserved. To edit its contents, replace it with a file edited in another application." : entry.kind === "iwork" ? "Export the original file to edit it in an Apple app." : entry.kind === "pdf" ? "PDF preview is read-only. Save updates the title, description, and publishing status without changing the original PDF." : entry.kind === "folder" ? "Edit folder details in the panel. Only empty folders can be deleted." : entry.kind === "svg" ? "Edit SVG source above the preview. Preview updates when the SVG is valid." : "All changes stay in this editor until you save. Ctrl / ⌘ + S";
   $("conflict").hidden = true;
   if (!$("editorDialog").open) $("editorDialog").showModal();
+  if (!state.demo && entry.kind !== "folder") {
+    const request = ++linkRequest;
+    try {
+      const token = await client.rpc("download_link", { target_entry: entry.id, action: "status" });
+      if (request === linkRequest && state.editor?.id === entry.id) {
+        setDownloadLink(token);
+        $("downloadLinkStatus").textContent = "";
+      }
+    } catch (error) {
+      if (request === linkRequest && state.editor?.id === entry.id) {
+        $("downloadLinkStatus").textContent = `Could not check the download link: ${error.message}`;
+        console.error("Could not check Folio download link:", error);
+      }
+    }
+  }
   if (entry.kind === "iwork" && iworkExtension(entry.content) === "pages") await showPagesPreview(entry.content);
 }
 async function closeEditor() {
@@ -464,14 +496,74 @@ async function closeEditor() {
   $("editorDialog").close();
   clearPagesPreview();
   state.editor = null;
+  linkRequest++;
   state.dirty = false;
   $("richEditor").replaceChildren();
   updateDocumentToolbar($("richEditor"), $("formatToolbar"));
   $("textEditor").value = "";
   $("imagePreview").removeAttribute("src");
   pdfPreview.clear();
+  clearFilePreview();
+  fileContent = "";
   productivityEditor?.destroy();
   productivityEditor = null;
+}
+function setDownloadLink(token) {
+  $("createDownloadLink").hidden = Boolean(token) || state.demo;
+  $("downloadLinkControls").hidden = !token;
+  const api = location.hostname === "alphadyn.github.io"
+    ? new URL("https://ai-orcin-eta-15.vercel.app/api/folio-download")
+    : new URL("../api/folio-download", location.href);
+  if (token) api.searchParams.set("token", token);
+  $("downloadLink").value = token ? api.href : "";
+  $("openDownloadLink").href = token ? api.href : "#";
+}
+function clearFilePreview() {
+  const preview = $("filePreview");
+  for (const media of preview.querySelectorAll("audio, video")) {
+    media.pause();
+    media.removeAttribute("src");
+    media.load();
+  }
+  preview.replaceChildren();
+  if (filePreviewURL) URL.revokeObjectURL(filePreviewURL);
+  filePreviewURL = null;
+}
+
+function showFilePreview(content) {
+  const blob = fileBlob(content);
+  clearFilePreview();
+  $("mediaTrim").hidden = !/^(?:audio|video)\//.test(blob.type);
+  const video = blob.type.startsWith("video/");
+  $("trimHelp").textContent = `Trim ${video ? "video to a WebM" : "audio to a WAV"} clip. The original is replaced only when you save.`;
+  $("trimNote").textContent = video ? "Video is re-encoded in real time; timing and browser support may vary. Clips must fit within 5 MB." : "WAV is uncompressed; clips must fit within 5 MB.";
+  $("trimMedia").textContent = video ? "Trim video" : "Trim audio";
+  $("trimStart").value = "0";
+  $("trimEnd").value = "";
+  const status = $("filePreviewStatus");
+  let tag;
+  if (/^image\/(?:png|jpeg|gif|webp|avif|bmp)$/.test(blob.type)) tag = "img";
+  else if (blob.type.startsWith("audio/")) tag = "audio";
+  else if (blob.type.startsWith("video/")) tag = "video";
+  if (!tag) {
+    status.textContent = "No in-app preview for this format. Export the original to open it.";
+    return;
+  }
+  filePreviewURL = URL.createObjectURL(blob);
+  const previewURL = filePreviewURL;
+  const preview = document.createElement(tag);
+  if (tag === "img") preview.alt = "File preview";
+  else { preview.controls = true; preview.preload = "metadata"; }
+  if (tag === "audio" || tag === "video") preview.addEventListener("loadedmetadata", () => {
+    if (filePreviewURL === previewURL && Number.isFinite(preview.duration)) $("trimEnd").value = String(Math.floor(preview.duration * 100) / 100);
+  });
+  preview.style.maxWidth = "100%";
+  preview.addEventListener("error", () => {
+    if (filePreviewURL === previewURL) status.textContent = "This browser cannot preview the file. Export the original to open it.";
+  });
+  preview.src = filePreviewURL;
+  $("filePreview").append(preview);
+  status.textContent = "Preview depends on the formats supported by your browser.";
 }
 async function rasterContent() {
   if (!rotation && !flipped && brightness === 100) return rasterSource;
@@ -497,9 +589,10 @@ async function editorPatch() {
   const title = $("entryTitle").value.trim();
   if (!title) throw new Error("Give this item a title before saving.");
   const kind = state.editor.kind;
-  const content = ["spreadsheet", "presentation"].includes(kind) ? JSON.stringify(productivityEditor.value()) : ["pdf", "iwork"].includes(kind) ? state.editor.content : kind === "folder" ? "" : kind === "document" ? sanitizeHTML($("richEditor").innerHTML) : kind === "image" ? await rasterContent() : $("textEditor").value;
+  const content = ["spreadsheet", "presentation"].includes(kind) ? JSON.stringify(productivityEditor.value()) : ["pdf", "iwork"].includes(kind) ? state.editor.content : kind === "file" ? fileContent : kind === "folder" ? "" : kind === "document" ? sanitizeHTML($("richEditor").innerHTML) : kind === "image" ? await rasterContent() : $("textEditor").value;
   if (kind === "pdf") pdfBlob(content);
   if (kind === "iwork") iworkBlob(content);
+  if (kind === "file") fileBlob(content);
   if (kind === "svg") svgURL(content);
   validateSize(content);
   return {
@@ -546,6 +639,8 @@ async function exportEntry() {
   const kind = state.editor.kind;
   if (kind === "pdf") {
     downloadBlob(pdfBlob(patch.content), `${safeName.replace(/\.pdf$/i, "")}.pdf`);
+  } else if (kind === "file") {
+    downloadBlob(fileBlob(patch.content), safeName);
   } else if (kind === "iwork") {
     const extension = iworkExtension(patch.content);
     downloadBlob(iworkBlob(patch.content), `${safeName.replace(/\.(?:pages|numbers|key)$/i, "")}.${extension}`);
@@ -575,8 +670,7 @@ async function exportEntry() {
     type: kind === "svg" ? "image/svg+xml" : "text/plain"
   }), `${safeName}${kind === "svg" ? (/\.svg$/i.test(safeName) ? "" : ".svg") : (/\.[a-z0-9]+$/i.test(safeName) ? "" : ".txt")}`);
 }
-async function importFile(file, parentId = null) {
-  if (file.size > MAX_BYTES) throw new Error(`${file.name}: uploads must be smaller than 5 MB.`);
+async function convertFile(file) {
   const extension = file.name.split(".").pop().toLowerCase();
   let kind, content;
   if (Object.hasOwn(IWORK_TYPES, extension)) {
@@ -633,11 +727,25 @@ async function importFile(file, parentId = null) {
     kind = extension === "svg" ? "svg" : "text";
     if (kind === "svg") svgURL(content);
     if (kind === "document") content = sanitizeHTML(content);
-  } else throw new Error(`${file.name}: unsupported format. See the format guide for supported browser imports. Legacy DOC and PPT and encrypted office conversions are not supported.`);
+  } else {
+    kind = "file";
+    content = await readFile(file);
+  }
+  return { kind, content };
+}
+async function importFile(file, parentId = null) {
+  if (file.size > MAX_BYTES) throw new Error(`${file.name}: uploads must be smaller than 5 MB.`);
+  let converted;
+  try {
+    converted = await convertFile(file);
+  } catch (error) {
+    if (!await confirmAction("Keep the original file instead?", `${file.name} could not be imported into an editor: ${error.message}\n\nStore the original file without conversion?`)) return false;
+    converted = { kind: "file", content: await readFile(file) };
+  }
+  if (!converted) return false;
   await createEntry({
     title: file.name,
-    kind,
-    content,
+    ...converted,
     description: "",
     status: "draft",
     parent_id: parentId
@@ -707,6 +815,8 @@ $("logout").addEventListener("click", () => run(async () => {
   $("imagePreview").removeAttribute("src");
   rasterSource = "";
   pdfPreview.clear();
+  clearFilePreview();
+  fileContent = "";
   clearPagesPreview();
   productivityEditor?.destroy();
   productivityEditor = null;
@@ -967,6 +1077,57 @@ document.querySelectorAll("dialog:not(#confirmDialog)").forEach(dialog => dialog
 }));
 $("save").addEventListener("click", () => run(save));
 $("download").addEventListener("click", () => run(exportEntry));
+$("createDownloadLink").addEventListener("click", () => run(async () => {
+  if (state.demo) throw new Error("Log in to create a download link.");
+  if (!await confirmAction("Create a public download link?", "Anyone with this link can download the latest saved version, even without a Folio account. You can turn the link off at any time.")) return;
+  const token = await client.rpc("download_link", { target_entry: state.editor.id, action: "create" });
+  if (!token) throw new Error("The server did not return a download link.");
+  setDownloadLink(token);
+  $("downloadLinkStatus").textContent = state.dirty ? "Link created. Unsaved changes are not included." : "Link created.";
+}));
+$("copyDownloadLink").addEventListener("click", () => run(async () => {
+  if (!navigator.clipboard?.writeText) {
+    $("downloadLink").select();
+    throw new Error("Clipboard access is unavailable. The URL is selected; copy it manually.");
+  }
+  await navigator.clipboard.writeText($("downloadLink").value);
+  $("downloadLinkStatus").textContent = "Link copied.";
+}));
+$("revokeDownloadLink").addEventListener("click", () => run(async () => {
+  if (!await confirmAction("Turn off this download link?", "People using this link will no longer be able to download the file. A new link will be different.")) return;
+  await client.rpc("download_link", { target_entry: state.editor.id, action: "revoke" });
+  setDownloadLink(null);
+  $("downloadLinkStatus").textContent = "Link turned off.";
+}));
+$("replaceFile").addEventListener("change", event => run(async () => {
+  const file = event.target.files[0];
+  if (!file) return;
+  const content = await readFile(file);
+  showFilePreview(content);
+  fileContent = content;
+  $("entryTitle").value = file.name.slice(0, 160);
+  $("editorHeading").textContent = $("entryTitle").value;
+  markDirty();
+  $("editorFootnote").textContent = "Replacement selected. Check its title and save to keep the new file bytes.";
+}));
+$("trimMedia").addEventListener("click", () => run(async () => {
+  const start = Number($("trimStart").value);
+  const end = Number($("trimEnd").value);
+  if (!$("trimStart").value || !$("trimEnd").value || !Number.isFinite(start) || !Number.isFinite(end)) throw new Error("Enter a start and end time.");
+  const source = fileBlob(fileContent);
+  const video = source.type.startsWith("video/");
+  if (!await confirmAction(`Trim this ${video ? "video" : "audio"}?`, `The selected section will replace the file when you save. It will be converted to ${video ? "WebM in real time" : "uncompressed WAV"}; export the original first if you need to keep it.`)) return;
+  const blob = video ? await trimVideo($("filePreview").querySelector("video"), start, end) : await trimAudio(source, start, end);
+  const extension = video ? ".webm" : ".wav";
+  const title = `${$("entryTitle").value.replace(/\.[^.]+$/, "").slice(0, 160 - extension.length)}${extension}`;
+  const content = await readFile(new File([blob], title, { type: blob.type }));
+  showFilePreview(content);
+  fileContent = content;
+  $("entryTitle").value = title;
+  $("editorHeading").textContent = title;
+  markDirty();
+  $("editorFootnote").textContent = `${video ? "Video" : "Audio"} trimmed. Save to keep the new ${video ? "WebM" : "WAV"} file.`;
+}));
 $("convertIwork").addEventListener("click", () => run(async () => {
   if (!await confirmAction("Convert an editable copy?", "This conversion is lossy. Pages preserves basic text; Numbers imports cached cell values, not formulas, and converts each table to a separate worksheet; Keynote imports slide titles, body text, other text boxes, and notes. Layout, images, charts, tables, styling, and other features may be omitted. The original remains unchanged.")) return;
   if (state.dirty && !await discard()) return;

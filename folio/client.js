@@ -12,7 +12,8 @@ export const kinds = {
   iwork: "Apple iWork file",
   text: "Text file",
   image: "Image",
-  svg: "SVG design"
+  svg: "SVG design",
+  file: "File"
 };
 
 export function validFontName(value) {

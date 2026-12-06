@@ -107,6 +107,50 @@ label {
   font-weight: 600
 }
 
+.download-sharing {
+  border-top: 1px solid var(--line);
+  margin: 20px 0;
+  padding-top: 20px
+}
+
+.download-sharing .eyebrow {
+  margin-bottom: 8px
+}
+
+.download-sharing label {
+  margin-top: 12px
+}
+
+.share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0
+}
+
+.media-trim {
+  border-top: 1px solid var(--line);
+  margin: 18px 0;
+  padding-top: 18px
+}
+
+.media-trim-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 12px
+}
+
+.media-trim-controls label {
+  flex: 1 1 120px
+}
+
+.download-sharing [role=status] {
+  margin: 8px 0 0
+}
+
 h1,
 h2,
 h3,

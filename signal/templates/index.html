@@ -3,83 +3,76 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f4f5f2">
-  <title>Signal</title>
+  <meta name="theme-color" content="#f5f6f2">
+  <title>Signal — The world in headlines</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='map.css') }}">
   <link rel="stylesheet" href="{{ url_for('responsive_styles') }}">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
   <script src="{{ url_for('static', filename='trends.js') }}" defer></script>
-  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='locations.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='map.js') }}" defer></script>
 </head>
-<body>
-  <div class="app-shell">
+<body data-source="local">
+  <div class="app">
     <header class="topbar">
-      <a class="brand" href="/" aria-label="Signal home">
-        <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
-        <span>signal<span class="brand-period">.</span></span>
-      </a>
-      <div class="topbar-right">
-        <span class="local-indicator"><span class="live-dot" aria-hidden="true"></span> LOCAL WORKSPACE</span>
-        <a class="source-link" href="https://news.google.com/" target="_blank" rel="noopener noreferrer">Google News <span aria-hidden="true">↗</span></a>
-      </div>
+      <a class="brand" href="/" aria-label="Signal home"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>signal<span class="brand-dot">.</span></a>
+      <div class="header-center"><span class="live-dot"></span> A WORLD OF PERSPECTIVE <span class="header-divider">/</span> THE NEWS, MAPPED</div>
+      <div class="header-actions"><span class="edition">LOCAL CAPTURE</span><button class="refresh-button" id="refresh" type="button" aria-label="Capture headlines"><span aria-hidden="true">↻</span> <span class="refresh-label">Capture</span></button></div>
     </header>
-
-    <main>
-      <section class="hero" aria-labelledby="page-title">
-        <div class="hero-copy">
-          <div class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span> SIGNAL / YOUR DAILY BRIEFING</div>
-          <h1 id="page-title">Headlines,<br><span>in focus.</span></h1>
-          <p class="hero-description">Signal turns the latest Google News stories into a focused, searchable reading list you can save as JSON.</p>
-          <button class="capture-button" id="capture-button" type="button">
-            <span class="button-label">Capture today’s headlines</span>
-            <span class="button-icon" aria-hidden="true">↗</span>
-          </button>
-          <p class="button-note"><span class="tiny-lock" aria-hidden="true">⌑</span> Runs privately on this device. No account needed.</p>
+    <main class="workspace">
+      <aside class="sidebar" aria-label="News briefing">
+        <div class="sidebar-intro">
+          <div class="eyebrow"><span class="green-dot"></span> YOUR GLOBAL BRIEFING <span class="intro-index">01 / WORLD VIEW</span></div>
+          <h1>The world,<br><em>in focus.</em></h1>
+          <p>Stories shaping our world, placed on the map. Explore the headlines and see where they lead.</p>
         </div>
-
-        <aside class="hero-aside" aria-label="Capture details">
-          <div class="aside-top"><span class="aside-label">THE PROCESS</span><span class="aside-index">01 — 03</span></div>
-          <div class="process-step"><span class="step-number">01</span><div><strong>Open the feed</strong><small>Google News, live</small></div><span class="step-check" aria-hidden="true">✓</span></div>
-          <div class="process-step"><span class="step-number">02</span><div><strong>Gather stories</strong><small>Headlines + related reads</small></div><span class="step-check" aria-hidden="true">✓</span></div>
-          <div class="process-step"><span class="step-number">03</span><div><strong>Save your brief</strong><small>Download as structured JSON</small></div><span class="step-check" aria-hidden="true">✓</span></div>
-          <div class="aside-foot"><span class="sparkle" aria-hidden="true">✳</span> A little more signal. A little less scroll.</div>
-        </aside>
+        <div class="briefing-heading"><div><span class="eyebrow">THE LATEST</span><h2>News briefing <span class="heading-spark">✳</span></h2></div><span class="story-count" id="story-count">— STORIES</span></div>
+        <label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Search headlines or places" autocomplete="off" aria-label="Search headlines or places"><span class="search-shortcut">/</span></label>
+        <label class="category-select"><span>NEWS TYPE</span><select id="category" aria-label="Filter by news type"><option value="all">All topics</option></select></label>
+        <div class="filters" aria-label="Filter headlines">
+          <button type="button" class="filter active" data-filter="all" aria-pressed="true">All stories</button>
+          <button type="button" class="filter" data-filter="mapped" aria-pressed="false">On the map</button>
+          <button type="button" class="filter" data-filter="unmapped" aria-pressed="false">Unmapped</button>
+        </div>
+        <div class="list-meta"><span id="list-label">LATEST STORIES</span><span id="list-count">—</span></div>
+        <div class="story-list" id="story-list" aria-label="Headlines"></div>
+        <div class="sidebar-footer"><span><span class="green-dot"></span> <span id="snapshot-time">Ready to capture</span></span><button id="download" type="button" disabled>↓ JSON</button></div>
+      </aside>
+      <div class="view-area">
+        <div class="view-tabs" role="tablist" aria-label="Briefing views">
+          <button type="button" role="tab" id="map-tab" aria-controls="map-panel" aria-selected="true">World map</button>
+          <button type="button" role="tab" id="topics-tab" aria-controls="topics-panel" aria-selected="false" tabindex="-1">Trending topics <span id="topics-summary"></span></button>
+        </div>
+        <div class="map-error" id="map-error" role="alert" hidden></div>
+      <section class="map-area" id="map-panel" role="tabpanel" aria-labelledby="map-tab">
+        <div id="map" aria-label="Interactive world map"></div>
+        <div class="map-topline"><div class="map-title"><span class="map-title-icon">✳</span><div><strong>World view</strong><small>THE STORIES BEHIND THE PLACES</small></div></div><div class="map-live"><span class="green-dot"></span> <span id="map-count">READY</span></div></div>
+        <div class="map-hint"><span class="hint-icon">⌖</span><span><strong>Explore the map</strong><small>Zoom in and select a marker to discover stories.</small></span></div>
+        <div class="map-legend"><span class="legend-dot"></span> NEWS LOCATION <span class="legend-separator"></span> <span id="location-count">— LOCATIONS</span></div>
       </section>
-
-      <section class="results-section" aria-labelledby="results-title">
-        <div class="section-heading">
-          <div>
-            <div class="eyebrow section-eyebrow"><span class="eyebrow-line" aria-hidden="true"></span> YOUR COLLECTION</div>
-            <h2 id="results-title">Latest capture</h2>
-          </div>
-          <a class="download-button" id="download-button" href="/api/download" hidden><span aria-hidden="true">↓</span> Download JSON</a>
-        </div>
-        <div class="status-panel" id="status-panel" data-state="idle" role="status" aria-live="polite" aria-atomic="true">
-          <span class="status-icon" id="status-icon" aria-hidden="true">✳</span>
-          <div class="status-copy">
-            <strong id="status-title">Ready when you are</strong>
-            <span id="status-message">Your captured headlines will appear here.</span>
-          </div>
-          <span class="status-meta" id="status-meta">NO CAPTURE YET</span>
-        </div>
-        <div class="error-message" id="error-message" role="alert" hidden></div>
-        <section class="trends" id="trends" aria-labelledby="trends-title" hidden>
-          <h3 id="trends-title">Top 20 trending names &amp; phrases</h3>
-          <p id="trends-hint"></p>
-          <ol id="trend-list"></ol>
-        </section>
-        <div class="story-list" id="story-list" aria-label="Captured headlines"></div>
-        <div class="empty-note" id="empty-note"><span class="empty-star" aria-hidden="true">✳</span><span>Nothing in your briefing yet.<br>Start a capture to bring today’s stories into focus.</span></div>
-        <div class="capture-footer" id="capture-footer" hidden></div>
-      </section>
+    <section class="topics-panel" id="topics-panel" role="tabpanel" aria-labelledby="topics-tab" tabindex="0" hidden>
+      <header class="topics-header"><div><span class="eyebrow">YOUR GLOBAL BRIEFING</span><h2 id="topics-title">Trending topics</h2></div></header>
+      <p class="topics-description">Ranked by the number of headlines in the full capture. Select a topic to filter this briefing.</p>
+      <div class="topics-tabs"><button type="button" id="ranked-tab" aria-pressed="true">Top 20</button><button type="button" id="removed-tab" aria-pressed="false" hidden>Removed topics</button></div>
+      <p class="topics-error" id="topics-error" role="alert" hidden></p>
+      <p class="topics-hint" id="topics-hint" role="status"></p>
+      <label class="topics-search" id="removed-search-label" hidden>Search removed topics <input id="removed-search" type="search" autocomplete="off"></label>
+      <ol class="topics-list" id="topics-list"></ol>
+    </section>
+        <article class="detail" id="detail" aria-live="polite" hidden>
+          <button type="button" class="detail-close" id="detail-close" aria-label="Close story details">×</button>
+          <div class="eyebrow"><span class="green-dot"></span> <span id="detail-location"></span></div>
+          <h2 id="detail-title"></h2>
+          <p id="detail-section"></p>
+          <div id="detail-related"></div>
+          <a id="detail-link" target="_blank" rel="noopener noreferrer">Read the full story <span aria-hidden="true">↗</span></a>
+        </article>
+      </div>
     </main>
-
-    <footer class="footer">
-      <span>Signal Capture <span class="footer-separator">/</span> A focused way to follow the news.</span>
-      <span>MADE FOR THE CURIOUS <span class="footer-spark" aria-hidden="true">✳</span></span>
-    </footer>
   </div>
 </body>
 </html>

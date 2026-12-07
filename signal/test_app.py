@@ -24,6 +24,14 @@ def check_web_home_and_capture_status_routes():
     assert page.status_code == 200
     assert b"Headlines" in page.data
     assert b'href="/assets/responsive.css"' in page.data
+    assert b'id="map"' in page.data
+    assert b'id="category"' in page.data
+    assert b'id="topics-tab"' in page.data
+    assert b'id="topics-panel"' in page.data
+    assert b'/static/trends.js' in page.data
+    assert b'data-source="local"' in page.data
+    for path in ("/static/map.js", "/static/map.css", "/static/locations.js"):
+        assert client.get(path).status_code == 200
     with client.get("/assets/responsive.css") as styles:
         assert styles.status_code == 200
         assert styles.mimetype == "text/css"

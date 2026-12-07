@@ -4,115 +4,104 @@
 
 > Part of [Alphadyn Apps](../README.md) · [Browse the catalog](../index.html)
 
-> Google News headlines with ranked trends, search, and JSON export. See the [repository catalog](../README.md) for shared setup and deployment context.
+Signal puts Google News headlines on an interactive, single-screen world map.
+Zoom and pan the map, then select a numbered marker and a headline to open its
+details. Select the **Reset world view** icon beneath the zoom controls to return to the initial map extent without
+changing your filters. The number is the count of stories mentioning that location. The
+details include the headline, its feed section when available, related links
+when supplied, and a link to read the full article on Google News. The feed
+does not provide full article text.
 
-The GitHub Pages app automatically loads a periodically generated Google News RSS snapshot when the page opens; **Capture today's headlines** can also be selected to refresh it. The app loads that snapshot rather than scraping Google News in the browser. Search headlines, select trending terms to filter stories, and download the original capture timestamp and metadata as JSON.
+Search the briefing by headline or place, filter by news type (including
+Business / Finance, Technology and Entertainment), or show only mapped or
+unmapped stories. **On the map** lists stories with a pin in the current map
+view, updating as you pan and zoom; pins outside the view remain available as
+you navigate. Each tab retains its own search and news-type filters; location
+filters apply only to the map view. The map uses only its own filters. Topic names
+reflect the feed in which an article was first captured, not an independent
+classification; a story first found in Top Stories will appear under that
+section even if it also appeared in another feed. Download JSON saves the
+original complete capture, regardless of filters.
 
-Select the header logo to reload the app's entry page and load the latest available snapshot.
+## Trending topics
 
-A separate local Flask app opens Google News in headless Chromium, scrolls the feed, and extracts headlines, links, and related reads. It also saves a copy as `google_news.json`. Both interfaces share the trend extractor, but the Pages app's shared removed-keyword management is not part of the Flask UI.
+Select the **Trending topics** tab to see up to 20 recurring names and phrases ranked by
+the number of headlines in the full capture. Select a topic to filter the
+trending-view briefing without changing the map. Selecting another topic replaces the current topic filter;
+select the active topic again to clear it. Select **World map** to return to the
+map; selecting a story opens its details in the current view. Search, news-type
+and map filters do not change the ranking.
+The existing headline-based heuristic excludes publisher suffixes, counts each
+term once per headline, and requires at least two matching headlines.
 
-## Trending names and phrases
+On GitHub Pages, use × to remove a topic from the ranking and **Removed topics**
+to search for and restore removed terms. These preferences use the existing
+shared Supabase `signal_removed_trends` table and browser cache. If sharing is
+unavailable, the topics view reports the error and uses the browser's saved copy;
+changes made offline are not shared automatically. Configure the public project
+URL and key in [supabase-config.js](./supabase-config.js) and initialize the
+table with [supabase-schema.sql](./supabase-schema.sql) if needed. The local
+Flask app displays the ranking and allows topic filtering but does not manage
+shared removed topics.
 
-Both versions show up to **20 recurring proper-noun candidates and topic phrases**
-in descending order of headline count. Each term counts at most once per
-`header_title`; publisher suffixes and related-read subtitles are excluded.
-Terms must appear in at least two headlines, so a small capture may show fewer
-than 20 results. Search filters do not change the capture-wide ranking.
+## About locations
 
-The shared browser extractor uses capitalization as a lightweight heuristic for
-names, not a trained named-entity model. Sentence-initial capitalization alone
-does not qualify a single word; acronyms, mixed-case names, and capitalized name
-phrases do. Topic phrases contain two to four consecutive non-stop words and
-cannot cross punctuation. Case and possessives are normalized, numeric-only
-terms are ignored, and equally frequent fragments are replaced by their longer
-phrase. Ties prefer longer phrases, then alphabetical order.
+The feeds do not supply geographic coordinates. Signal matches explicit place
+names in the headline against a local gazetteer, excluding the publisher suffix.
+Pins are approximate place centers, not verified event addresses; a headline
+can mention more than one place, or mention a place without the story occurring
+there. The gazetteer is not exhaustive and ambiguous names can still be
+misidentified. Stories without a recognized place remain accessible under
+**Unmapped** and in **All stories**. No default country is assigned.
 
-On the Pages version, select terms to filter headlines or remove unwanted terms
-from the ranking; removed terms are excluded before selecting the top 20.
-Select **Removed trends**, to the left of **Download JSON**, to search removed
-keywords. Select **+** beside a keyword to restore its eligibility immediately.
-Restored keywords only appear in the top 20 if their headline count qualifies. Removed keywords use the same compact pill layout as the ranked terms.
-
-### Shared removed trends
-
-The Pages frontend stores removed keywords in the Supabase `signal_removed_trends`
-table, not in a writable GitHub Pages JSON file. Run the SQL in [supabase-schema.sql](./supabase-schema.sql) once in the
-Supabase SQL Editor to create and seed the public shared list with the current
-removed keywords. Configure the project URL and public key in [supabase-config.js](./supabase-config.js); never put a service-role key in the frontend.
-
-Anyone visiting the app can add a removed term or restore one. Successful changes are stored in the shared table and loaded by other visitors when they open or reload the app; there is no live cross-browser subscription. A local browser cache is used if the database is temporarily unavailable, and the page reports when a change could not be shared. A browser-only change is not a successful shared save.
-
-The schema intentionally permits public edits. Do not use this table for private data. Run the seed script only for initial setup: rerunning it can reinsert seeded keywords that users have restored.
+The map uses Leaflet and OpenStreetMap tiles, both loaded over the network.
+If the map cannot load, the briefing and article links remain available and an
+error is displayed. The map provider receives tile requests as you navigate.
 
 ## GitHub Pages
 
-The Pages deployment fetches Google News RSS directly with `python3 signal/build_data.py`
-and publishes `signal/news.json` alongside the page. The existing deployment workflow
-is scheduled once an hour (GitHub may delay scheduled runs) and also runs on
-pushes to `main` or manual dispatch. Browser captures load this same-origin snapshot;
-they do not use an RSS conversion or CORS proxy.
+The Pages app automatically loads a periodically generated Google News RSS
+snapshot; **Refresh** reloads the latest available snapshot, not a live feed.
+The deployment workflow runs hourly (GitHub may delay scheduled runs), on pushes
+to `main`, and on manual dispatch. The snapshot includes Top Stories and eight
+topic feeds, deduplicated by article URL. Its original capture time and any
+failed feed sections are displayed. A build with no usable headlines fails
+instead of publishing an empty snapshot.
 
-The snapshot includes Top Stories and eight topic feeds, deduplicated by article URL.
-Feed requests run sequentially with a two-second pause between sections to avoid
-concurrent bursts. HTTP 429 and 503 responses are retried up to three total attempts
-with five- and ten-second backoff, or the server's `Retry-After` delay if longer
-(both seconds and HTTP dates are supported). After the final failed attempt, the
-builder also observes a cooldown (at least 20 seconds) before continuing to another
-section. Retries and exhausted attempts are logged. If the requested
-cooldown exceeds two minutes, the build fails without writing a new snapshot
-rather than retrying before the server allows it.
-After the initial pass, feeds that exhausted their retries for HTTP 429 or 503
-are tried once more after a 60-second pause, using the same retry policy.
-If they still fail, the snapshot remains partial and the page reports them;
-Google's rate limits can persist beyond a build.
-The interface and JSON download preserve the snapshot's actual capture timestamp.
-Failed sections are recorded in `failed_feeds`, logged during the build, and displayed
-in the page. A build with no usable headlines fails instead of publishing an empty
-snapshot. RSS headlines have an empty `subtitles` array; the Flask capture still
-extracts related reads from Google News.
+The builder requests feeds sequentially, retries rate-limited responses, and
+records sections that remain unavailable in `failed_feeds`. Browser captures
+load the same-origin snapshot rather than using an RSS conversion or CORS proxy.
 
-To preview the static page locally, generate the snapshot before serving this directory:
+To preview the static page locally:
 
 ```sh
 python3 build_data.py
 python3 -m http.server 8000
 ```
 
-Open <http://localhost:8000>. The builder uses only Python's standard library.
-The generated `news.json` is ignored by Git and is regenerated during deployment.
+Open <http://localhost:8000>. The builder uses Python's standard library. The
+generated `news.json` is ignored by Git and regenerated during deployment.
 
-The repository-wide test suite runs during deployment. To run it locally from
-the repository root:
+## Local Flask app
 
-```sh
-python3 -m pip install -r requirements-dev.txt
-./run_tests.sh
-```
-
-## Local Flask requirements
-
-- Python 3.10 or newer
-- Flask
-- Playwright and its Chromium browser
-
-Install the dependency and browser once from this directory:
+The local app uses Python 3.10+, Flask, Playwright and its Chromium browser:
 
 ```sh
 python3 -m pip install -r requirements.txt
 python3 -m playwright install chromium
-```
-
-## Run the local Flask app
-
-```sh
 python3 app.py
 ```
 
-Open <http://127.0.0.1:5000> in your browser and select **Capture today’s headlines**. The server scrolls the feed until it stops adding stories (up to 15 passes), then displays the extracted cards and related reads. Select **Download JSON** to save the capture. The app is local-only by default; it binds to `127.0.0.1`.
+Open <http://127.0.0.1:5000> and select **Capture**. The server extracts
+headlines and related reads from Google News and saves `google_news.json`.
+The local Google News capture does not provide topic metadata, so its news-type
+filter is unavailable; search and the mapped/unmapped filters still work. The
+app binds to `127.0.0.1` by default.
 
-Each entry in the `news` array has `header_title`, `header_url`, and a `subtitles` array of `{ "title", "url" }` objects. Google News may change its page markup, and available headlines vary by region and time. An internet connection is required. Only save content you're permitted to download and retain, and follow Google's applicable terms.
+Google News may change its markup, and available headlines vary by region and
+time. An internet connection is required. Only save content you're permitted to
+download and retain, and follow Google's applicable terms.
 
-## Deployment troubleshooting
-
-If the live page does not reflect a push, check the [Pages workflow](../.github/workflows/deploy-pages.yml). The previous site remains live if a test or build fails. After a successful deployment, reload the page. If the removed list cannot load or save, check its visible error message, Supabase table and policies, and public configuration.
+For repository tests, install `requirements-dev.txt` and run `./run_tests.sh`
+from the repository root. If the deployed page is stale, check the
+[Pages workflow](../.github/workflows/deploy-pages.yml).

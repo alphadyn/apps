@@ -55,9 +55,13 @@ input, select { display: block; width: 100%; margin-top: 7px; background: #fff; 
 .filters button { padding: 9px 12px; font-size: 11px; }
 .chart-container { position: relative; }
 .chart svg { width: 100%; height: auto; display: block; }
-.chart[tabindex] { cursor: crosshair; }
+.chart[tabindex] { cursor: crosshair; touch-action: pan-y; }
 .chart circle.selected { r: 7px; }
+.chart-selection { visibility: hidden; fill: #31765a; fill-opacity: .18; stroke: #31765a; stroke-width: 2; pointer-events: none; }
+.chart-pressed .chart-selection { visibility: visible; }
 .chart-readout { position: absolute; top: 8px; right: 8px; padding: 8px 11px; border: 1px solid var(--line); border-radius: 8px; background: #fff; box-shadow: 0 3px 10px #22332218; color: var(--ink); font-size: 12px; font-weight: 600; pointer-events: none; }
+.chart-readout.range { position: static; margin: 0 0 12px; white-space: pre-line; }
+.chart-pressed .chart-readout.range { background: #eaf2e5; border-color: var(--green); box-shadow: 0 0 0 2px #31765a26; }
 .chart-footer { border-top: 1px solid var(--line); padding-top: 17px; display: flex; justify-content: space-between; gap: 12px; align-items: center; }
 .chart-footer p { font-size: 10px; margin: 0; }
 .export-controls, .backup-actions, .dialog-actions { display: flex; align-items: center; gap: 8px; }

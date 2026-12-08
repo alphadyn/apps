@@ -63,6 +63,13 @@ export function dailyAverages(entries, unit, start = "", end = "") {
     .map(([date, day]) => ({ date, weight: fromKg(day.sum / day.count, unit), count: day.count }));
 }
 
+export function weightRange(first, second) {
+  const [start, end] = first.date <= second.date ? [first, second] : [second, first];
+  const days = (Date.parse(`${end.date}T00:00:00Z`) - Date.parse(`${start.date}T00:00:00Z`)) / 86400000;
+  const change = end.weight - start.weight;
+  return { start, end, days, change, weeklyRate: days ? change * 7 / days : null };
+}
+
 export function weightProgressMessage(entries, unit, referenceDate) {
   if (!validDate(referenceDate) || !["kg", "lb"].includes(unit)) {
     throw new Error("Choose a valid date and weight unit.");
@@ -185,8 +192,10 @@ export function escapeXml(value) {
   return String(value).replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[char]);
 }
 
+export const chartPlot = { width: 1000, height: 380, left: 75, right: 40, top: 65, bottom: 65 };
+
 export function chartSvg(days, unit, name) {
-  const width = 1000, height = 380, left = 75, right = 40, top = 65, bottom = 65;
+  const { width, height, left, right, top, bottom } = chartPlot;
   const weights = days.map(day => day.weight);
   const min = weights.length ? weights.reduce((a, b) => Math.min(a, b)) : 0;
   const max = weights.length ? weights.reduce((a, b) => Math.max(a, b)) : 1;

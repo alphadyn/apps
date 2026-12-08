@@ -1,6 +1,6 @@
 import { STORAGE_KEY, today, validDate, toKg, fromKg, validateData, dailyAverages,
   DecryptionError, derivePasswordMaterial, deriveKeyFromMaterial, encryptData, unlockData,
-  unlockDataWithMaterial, chartSvg, weightProgressMessage } from "./model.js?v=4";
+  unlockDataWithMaterial, chartSvg, chartPlot, weightProgressMessage, weightRange } from "./model.js?v=6";
 import { JournalServer } from "./server.js?v=4";
 import { supabaseConfig } from "./supabase-config.js?v=3";
 
@@ -10,6 +10,7 @@ let data = null, key = null, salt = null, saved = null, accountMaterial = null;
 let revision = null, localJournal = null, legacyMigration = false;
 let start = "", end = "", visibleRows = 30, busy = false, statusTimer;
 let chartDays = [], chartPoints = [], chartIndex = -1, chartPinned = false;
+let chartAnchor = -1, chartDrag = null, suppressChartClick = false;
 
 function notify(message, error = false) {
   clearTimeout(statusTimer);
@@ -174,27 +175,57 @@ function filteredEntries() {
 }
 
 function clearChartSelection() {
-  if (chartIndex >= 0) chartPoints[chartIndex]?.classList.remove("selected");
+  chartPoints.forEach(point => point.classList.remove("selected"));
+  $(".chart-container").classList.remove("chart-pressed");
   chartIndex = -1;
+  chartAnchor = -1;
+  chartDrag = null;
   chartPinned = false;
   $("#chart-readout").hidden = true;
   $("#chart-readout").textContent = "";
+  $("#chart-readout").classList.remove("range");
 }
 
 function selectChartDay(index) {
-  if (chartIndex >= 0) chartPoints[chartIndex].classList.remove("selected");
+  chartPoints.forEach(point => point.classList.remove("selected"));
+  chartAnchor = -1;
   chartIndex = index;
   chartPoints[index].classList.add("selected");
   const day = chartDays[index];
+  $("#chart-readout").classList.remove("range");
   $("#chart-readout").textContent = `${day.date} · ${formatWeight(day.weight)} daily average`;
   $("#chart-readout").hidden = false;
 }
 
-function selectChartAt(clientX, clientY) {
-  if (!chartDays.length) return;
+function selectChartRange(anchor, index) {
+  chartPoints.forEach(point => point.classList.remove("selected"));
+  chartAnchor = anchor;
+  chartIndex = index;
+  chartPoints[anchor].classList.add("selected");
+  chartPoints[index].classList.add("selected");
+  const firstX = Number(chartPoints[anchor].getAttribute("cx"));
+  const secondX = Number(chartPoints[index].getAttribute("cx"));
+  const region = $("#chart .chart-selection");
+  region.setAttribute("x", Math.min(firstX, secondX) - (firstX === secondX ? 1 : 0));
+  region.setAttribute("width", Math.max(2, Math.abs(secondX - firstX)));
+  const range = weightRange(chartDays[anchor], chartDays[index]);
+  const signedWeight = value => `${value > 0 ? "+" : ""}${formatWeight(value)}`;
+  const rate = range.weeklyRate === null ? "Not available for the same day"
+    : `${range.weeklyRate >= 0.05 ? "+" : ""}${(Math.abs(range.weeklyRate) < 0.05 ? 0 : range.weeklyRate)
+      .toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ${data.unit}/week`;
+  $("#chart-readout").classList.add("range");
+  $("#chart-readout").textContent = `Start: ${range.start.date} · ${formatWeight(range.start.weight)}\n`
+    + `End: ${range.end.date} · ${formatWeight(range.end.weight)}\n`
+    + `Time between: ${range.days.toLocaleString()} day${range.days === 1 ? "" : "s"}\n`
+    + `Weight change: ${signedWeight(range.change)}\nRate of change: ${rate}`;
+  $("#chart-readout").hidden = false;
+}
+
+function chartIndexAt(clientX, clientY) {
+  if (!chartDays.length) return -1;
   const svg = $("#chart svg");
   const matrix = svg.getScreenCTM();
-  if (!matrix) return;
+  if (!matrix) return -1;
   const point = svg.createSVGPoint();
   point.x = clientX;
   point.y = clientY;
@@ -207,7 +238,7 @@ function selectChartAt(clientX, clientY) {
   }
   if (low > 0 && x - Number(chartPoints[low - 1].getAttribute("cx"))
     <= Number(chartPoints[low].getAttribute("cx")) - x) low--;
-  selectChartDay(low);
+  return low;
 }
 
 function render() {
@@ -234,6 +265,15 @@ function render() {
   chartDays = days;
   chartPoints = [...$("#chart").querySelectorAll("circle")];
   chartPoints.forEach(point => point.querySelector("title")?.remove());
+  if (days.length) {
+    const region = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    region.setAttribute("class", "chart-selection");
+    region.setAttribute("y", chartPlot.top);
+    region.setAttribute("height", chartPlot.height - chartPlot.top - chartPlot.bottom);
+    region.setAttribute("aria-hidden", "true");
+    const svg = $("#chart svg");
+    svg.insertBefore(region, svg.querySelector("polyline"));
+  }
   if (days.length) $("#chart").setAttribute("tabindex", "0");
   else $("#chart").removeAttribute("tabindex");
   if (days.length && document.activeElement === $("#chart")) selectChartDay(0);
@@ -263,15 +303,57 @@ function render() {
   $("#export-chart").disabled = days.length === 0;
 }
 
+$("#chart").addEventListener("pointerdown", event => {
+  if (!event.isPrimary || event.button !== 0 || !chartDays.length) return;
+  const index = chartIndexAt(event.clientX, event.clientY);
+  if (index < 0) return;
+  suppressChartClick = false;
+  chartDrag = { pointerId: event.pointerId, index, x: event.clientX, y: event.clientY, moved: false };
+  $("#chart").setPointerCapture(event.pointerId);
+  $(".chart-container").classList.add("chart-pressed");
+  selectChartRange(index, index);
+});
 $("#chart").addEventListener("pointermove", event => {
-  if (event.pointerType !== "touch") selectChartAt(event.clientX, event.clientY);
+  if (chartDrag?.pointerId === event.pointerId) {
+    if (Math.hypot(event.clientX - chartDrag.x, event.clientY - chartDrag.y) >= 4) chartDrag.moved = true;
+    if (chartDrag.moved) {
+      const index = chartIndexAt(event.clientX, event.clientY);
+      if (index >= 0) selectChartRange(chartDrag.index, index);
+    }
+  } else if (event.pointerType !== "touch" && chartAnchor < 0) {
+    const index = chartIndexAt(event.clientX, event.clientY);
+    if (index >= 0) selectChartDay(index);
+  }
+});
+$("#chart").addEventListener("pointerup", event => {
+  if (chartDrag?.pointerId !== event.pointerId) return;
+  if (chartDrag.moved) {
+    const index = chartIndexAt(event.clientX, event.clientY);
+    if (index >= 0) selectChartRange(chartDrag.index, index);
+    chartPinned = true;
+    suppressChartClick = true;
+  }
+  chartDrag = null;
+  $(".chart-container").classList.remove("chart-pressed");
+});
+$("#chart").addEventListener("pointercancel", event => {
+  if (chartDrag?.pointerId === event.pointerId) clearChartSelection();
+});
+$("#chart").addEventListener("lostpointercapture", event => {
+  if (chartDrag?.pointerId === event.pointerId) clearChartSelection();
 });
 $("#chart").addEventListener("pointerleave", () => {
-  if (!chartPinned && document.activeElement !== $("#chart")) clearChartSelection();
+  if (!chartDrag && !chartPinned && document.activeElement !== $("#chart")) clearChartSelection();
 });
 $("#chart").addEventListener("click", event => {
   if (!chartDays.length) return;
-  selectChartAt(event.clientX, event.clientY);
+  if (suppressChartClick) {
+    suppressChartClick = false;
+    return;
+  }
+  const index = chartIndexAt(event.clientX, event.clientY);
+  if (index < 0) return;
+  selectChartDay(index);
   chartPinned = true;
 });
 $("#chart").addEventListener("focus", () => {
@@ -283,7 +365,8 @@ $("#chart").addEventListener("keydown", event => {
   event.preventDefault();
   const index = event.key === "Home" ? 0 : event.key === "End" ? chartDays.length - 1
     : Math.max(0, Math.min(chartDays.length - 1, chartIndex + (event.key === "ArrowRight" ? 1 : -1)));
-  selectChartDay(index);
+  if (event.shiftKey) selectChartRange(chartAnchor >= 0 ? chartAnchor : Math.max(0, chartIndex), index);
+  else selectChartDay(index);
   chartPinned = true;
 });
 

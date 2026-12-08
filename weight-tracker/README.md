@@ -19,6 +19,8 @@ Choose all time, the last 30/90 calendar days including today, or an inclusive c
 
 Hover over or click the chart to see the date and daily average for the nearest recorded day. On touch devices, tap the chart; with a keyboard, focus it and use the arrow keys, Home, or End to inspect recorded days.
 
+Drag across the chart, or hold Shift while using the arrow keys, Home, or End, to compare the nearest recorded days. While pressing the chart, the selected region and comparison are highlighted. The comparison shows their dates and daily averages, the elapsed calendar days, the weight change, and the average change per week rounded to one decimal place. The dates are ordered chronologically regardless of drag direction; a same-day comparison has no rate.
+
 Changing display units also changes the unit for new entries. New pounds entries must be whole numbers; kilogram entries can include decimals. Existing measurements retain their original precision in kilograms and are converted for display, never reinterpreted. An unsaved weight input is cleared when changing units to prevent mislabeling it.
 
 After saving a check-in, brief encouragement may appear when recorded daily averages show a loss of more than one unit in the past week, weight loss in consecutive weeks, or a continuing loss over the past month. These comparisons use available daily averages in rolling calendar windows; they do not estimate missing days.

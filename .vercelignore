@@ -1,4 +1,5 @@
 .git
+.gitignore
 .github
 .vscode
 .venv
@@ -34,5 +35,8 @@ venv
 **/*.pem
 **/*.key
 **/requirements*.txt
+**/*.md
 pytest.ini
 package-lock.json
+yarn.lock
+pnpm-lock.yaml

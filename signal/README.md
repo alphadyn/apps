@@ -5,12 +5,17 @@
 > Part of [Alphadyn Apps](../README.md) · [Browse the catalog](../index.html)
 
 Signal puts Google News headlines on an interactive, single-screen world map.
-Zoom and pan the map, then select a numbered marker and a headline to open its
-details. Select the **Reset world view** icon beneath the zoom controls to return to the initial map extent without
-changing your filters. The number is the count of stories mentioning that location. The
-details include the headline, its feed section when available, related links
-when supplied, and a link to read the full article on Google News. The feed
-does not provide full article text.
+Selecting a briefing headline shows its details and highlights its recognized
+locations on the map. Selecting an unmapped headline centers the map on the
+contiguous United States without assigning that location to the story. Selecting a pin displays its headline, or a list of
+headlines when it represents multiple stories. Select a headline on the map to
+open the story in a new tab. Opening a pin clears the previous details;
+selecting a briefing headline closes any open marker
+popup. Select the **Reset world view** icon beneath the zoom controls to return
+to the initial map extent without changing your filters. The number on each pin
+is the count of stories mentioning that location. Details include the headline,
+its feed section when available, related links when supplied, and a link to read
+the full article on Google News. The feed does not provide full article text.
 
 Search the briefing by headline or place, filter by news type (including
 Business / Finance, Technology and Entertainment), or show only mapped or
@@ -28,8 +33,9 @@ original complete capture, regardless of filters.
 Select the **Trending topics** tab to see up to 20 recurring names and phrases ranked by
 the number of headlines in the full capture. Select a topic to filter the
 trending-view briefing without changing the map. Selecting another topic replaces the current topic filter;
-select the active topic again to clear it. Select **World map** to return to the
-map; selecting a story opens its details in the current view. Search, news-type
+select the active topic again to clear it. Selecting a briefing headline in this
+view opens the story in a new tab. Select **World map** to return to the map,
+where selecting a story opens its details. Search, news-type
 and map filters do not change the ranking.
 The existing headline-based heuristic excludes publisher suffixes, counts each
 term once per headline, and requires at least two matching headlines.

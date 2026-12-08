@@ -20,8 +20,11 @@
   let timer;
   let map;
   let markers;
+  const placeMarkers = new Map();
   let mapProblem = '';
   let feedProblem = '';
+  let worldZoom = null;
+  const mapArea = document.querySelector('.map-area');
   let activeTopic = null;
   let removedTopics = [];
   let rankedTopics = [];
@@ -188,8 +191,17 @@
     ui.error.hidden = !message;
   }
 
+  function updateZoomState() {
+    if (!map || worldZoom === null) return;
+    mapArea.classList.toggle('map-zoomed', map.getZoom() > worldZoom);
+  }
+
   function resetWorldView() {
-    map.fitBounds([[-60, -170], [80, 170]], { padding: [12, 12] });
+    worldZoom = null;
+    mapArea.classList.remove('map-zoomed');
+    map.fitBounds([[-60, -170], [80, 170]], { padding: [12, 12], animate: false });
+    worldZoom = map.getZoom();
+    mapArea.classList.remove('map-zoomed');
   }
 
   if (typeof L === 'undefined') {
@@ -222,6 +234,8 @@
       showProblems();
     });
     markers = L.layerGroup().addTo(map);
+    map.on('zoom', updateZoomState);
+    map.on('zoomend', updateZoomState);
     map.on('moveend', () => {
       if (currentView === 'map' && viewFilters.map.location === 'mapped') renderList();
     });
@@ -251,13 +265,33 @@
       : matching;
   }
 
+  function updateMarkerHighlights() {
+    const selectedPlaces = new Set(currentView === 'map' && selected
+      ? selected.locations.map((place) => place.name) : []);
+    placeMarkers.forEach((marker, name) => {
+      const highlighted = selectedPlaces.has(name);
+      marker.getElement().classList.toggle('selected', highlighted);
+      marker.setZIndexOffset(highlighted ? 1000 : 0);
+    });
+  }
+
+  function clearSelection() {
+    selected = null;
+    ui.detail.hidden = true;
+    updateMarkerHighlights();
+    renderList();
+  }
+
   function selectStory(story, place, moveMap = false) {
+    if (map) map.closePopup();
     selected = story;
     ui.detailLocation.textContent = currentView === 'topics' ? 'STORY DETAILS'
       : place ? `${place.name} · APPROXIMATE LOCATION` : 'LOCATION NOT IDENTIFIED';
     ui.detailTitle.textContent = story.header_title;
     ui.detailSection.textContent = story.section ? `${story.section} · Google News` : 'Google News';
     ui.detailLink.href = story.header_url;
+    ui.detailLink.target = '_blank';
+    ui.detailLink.rel = 'noopener noreferrer';
     ui.detailRelated.replaceChildren();
     if (story.subtitles && story.subtitles.length) {
       const heading = document.createElement('strong');
@@ -273,7 +307,11 @@
       });
     }
     ui.detail.hidden = false;
-    if (moveMap && currentView === 'map' && map && place) map.setView([place.lat, place.lng], Math.max(map.getZoom(), 4));
+    updateMarkerHighlights();
+    if (moveMap && currentView === 'map' && map) {
+      if (place) map.setView([place.lat, place.lng], Math.max(map.getZoom(), 4));
+      else if (!story.locations.length) map.fitBounds([[24.4, -125], [49.4, -66.9]], { padding: [12, 12] });
+    }
     renderList();
   }
 
@@ -294,9 +332,19 @@
       return;
     }
     visible.forEach((story, index) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = `story${selected === story ? ' selected' : ''}`;
+      const item = currentView === 'topics' ? document.createElement('a') : document.createElement('button');
+      if (item instanceof HTMLAnchorElement) {
+        item.href = story.header_url;
+        item.target = '_blank';
+        item.rel = 'noopener noreferrer';
+      } else {
+        item.type = 'button';
+        item.addEventListener('click', () => {
+          const place = filter === 'mapped' ? story.locations.find(locationInView) : story.locations[0];
+          selectStory(story, place, true);
+        });
+      }
+      item.className = `story${selected === story ? ' selected' : ''}`;
       const number = document.createElement('span');
       number.className = 'story-number';
       number.textContent = String(index + 1).padStart(2, '0');
@@ -313,14 +361,8 @@
       arrow.className = 'story-arrow';
       arrow.textContent = '↗';
       content.append(meta, title);
-      button.append(number, content, arrow);
-      button.addEventListener('click', () => {
-        const place = currentView === 'map'
-          ? filter === 'mapped' ? story.locations.find(locationInView) : story.locations[0]
-          : null;
-        selectStory(story, place, currentView === 'map');
-      });
-      ui.list.append(button);
+      item.append(number, content, arrow);
+      ui.list.append(item);
     });
   }
 
@@ -337,6 +379,7 @@
     if (!markers) return;
     map.closePopup();
     markers.clearLayers();
+    placeMarkers.clear();
     groups.forEach(({ place, stories: items }) => {
       const icon = L.divIcon({
         className: 'news-marker',
@@ -347,25 +390,27 @@
         icon, title: `${place.name}: ${items.length} ${items.length === 1 ? 'story' : 'stories'}`,
         alt: `${place.name}: ${items.length} ${items.length === 1 ? 'story' : 'stories'}`
       });
+      marker.on('popupopen', clearSelection);
       const popup = document.createElement('div');
       popup.className = 'marker-popup';
       const label = document.createElement('strong');
       label.textContent = `${place.name} · ${items.length} ${items.length === 1 ? 'story' : 'stories'}`;
       popup.append(label);
       items.forEach((story) => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.textContent = story.header_title;
-        button.addEventListener('click', () => {
-          marker.closePopup();
-          selectStory(story, place);
-        });
-        popup.append(button);
+        const link = document.createElement('a');
+        link.className = 'marker-story-link';
+        link.href = story.header_url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = story.header_title;
+        popup.append(link);
       });
       marker.bindPopup(popup, { maxHeight: 240, minWidth: 240 });
       marker.addTo(markers);
-      marker.getElement().setAttribute('aria-label', `${place.name}: ${items.length} ${items.length === 1 ? 'story' : 'stories'}`);
+      marker.getElement().setAttribute('aria-label', `${place.name}: ${items.length} ${items.length === 1 ? 'story' : 'stories'}. Show ${items.length === 1 ? 'headline' : 'headlines'}`);
+      placeMarkers.set(place.name, marker);
     });
+    updateMarkerHighlights();
   }
 
   function render() {
@@ -407,11 +452,29 @@
     render();
   }
 
-  async function loadSnapshot() {
+  async function loadSnapshot(refresh = false) {
     ui.refresh.disabled = true;
-    ui.time.textContent = 'Loading headlines…';
+    ui.time.textContent = refresh ? 'Refreshing headlines…' : 'Loading headlines…';
     try {
-      const response = await fetch('./news.json', { cache: 'no-store' });
+      const isLocalServer = ['127.0.0.1', 'localhost'].includes(window.location.hostname);
+      if (refresh && isLocalServer) {
+        const refreshResponse = await fetch('/api/refresh', { method: 'POST', cache: 'no-store' });
+        if (refreshResponse.status !== 202 && refreshResponse.status !== 409) {
+          const payload = await refreshResponse.json().catch(() => ({}));
+          throw new Error(payload.error || `Refresh request failed (${refreshResponse.status}).`);
+        }
+        for (let attempt = 0; attempt < 90; attempt += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+          const statusResponse = await fetch('/api/refresh/status', { cache: 'no-store' });
+          if (!statusResponse.ok) throw new Error(`Refresh status request failed (${statusResponse.status}).`);
+          const status = await statusResponse.json();
+          ui.time.textContent = status.message || 'Refreshing headlines…';
+          if (status.status === 'complete') break;
+          if (status.status === 'error') throw new Error(status.message || 'The headlines could not be refreshed.');
+          if (attempt === 89) throw new Error('The headlines refresh timed out.');
+        }
+      }
+      const response = await fetch(`./news.json?t=${Date.now()}`, { cache: 'no-store' });
       if (!response.ok) throw new Error(`News snapshot request failed (${response.status}).`);
       const data = await response.json();
       if (!data || !Array.isArray(data.news) || !data.news.length || !Array.isArray(data.failed_feeds)
@@ -456,7 +519,7 @@
   }
 
   ui.refresh.addEventListener('click', async () => {
-    if (!local) return loadSnapshot();
+    if (!local) return loadSnapshot(true);
     clearTimeout(timer);
     ui.refresh.disabled = true;
     try {
@@ -547,9 +610,7 @@
     render();
   }));
   $('detail-close').addEventListener('click', () => {
-    ui.detail.hidden = true;
-    selected = null;
-    renderList();
+    clearSelection();
   });
   document.addEventListener('keydown', (event) => {
     if (event.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {

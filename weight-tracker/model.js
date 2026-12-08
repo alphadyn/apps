@@ -191,16 +191,23 @@ export function chartSvg(days, unit, name) {
   const min = weights.length ? weights.reduce((a, b) => Math.min(a, b)) : 0;
   const max = weights.length ? weights.reduce((a, b) => Math.max(a, b)) : 1;
   const pad = Math.max((max - min) * 0.2, 1);
-  const low = Math.max(0, min - pad), high = max + pad;
+  const rangeLow = Math.max(0, min - pad), rangeHigh = max + pad;
+  const rawStep = (rangeHigh - rangeLow) / 4;
+  const magnitude = 10 ** Math.floor(Math.log10(rawStep));
+  const normalizedStep = rawStep / magnitude;
+  const step = Math.max(1, (normalizedStep <= 1 ? 1 : normalizedStep <= 2 ? 2 : normalizedStep <= 5 ? 5 : 10) * magnitude);
+  const low = Math.max(0, Math.floor(rangeLow / step) * step);
+  const high = Math.ceil(rangeHigh / step) * step;
+  const ticks = [];
+  for (let value = low; value <= high; value += step) ticks.push(value);
   const time = date => Date.parse(`${date}T12:00:00Z`);
   const first = days.length ? time(days[0].date) : 0;
   const span = days.length > 1 ? time(days.at(-1).date) - first : 0;
   const x = day => span ? left + (time(day.date) - first) / span * (width - left - right) : (left + width - right) / 2;
   const y = weight => top + (high - weight) / (high - low) * (height - top - bottom);
   let body = "";
-  for (let i = 0; i <= 4; i++) {
-    const value = low + (high - low) * i / 4;
-    body += `<path d="M${left} ${y(value)}H${width - right}" stroke="#e8ede8"/><text x="${left - 14}" y="${y(value) + 4}" text-anchor="end" fill="#718078" font-size="12">${value.toFixed(1)}</text>`;
+  for (const value of ticks) {
+    body += `<path d="M${left} ${y(value)}H${width - right}" stroke="#e8ede8"/><text x="${left - 14}" y="${y(value) + 4}" text-anchor="end" fill="#718078" font-size="12">${value.toFixed(0)}</text>`;
   }
   if (days.length) {
     const points = days.map(day => `${x(day)},${y(day.weight)}`).join(" ");

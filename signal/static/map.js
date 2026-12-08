@@ -321,16 +321,16 @@
     ui.listCount.textContent = `${visible.length} ${visible.length === 1 ? 'STORY' : 'STORIES'}`;
     ui.listLabel.textContent = filter === 'unmapped' ? 'WITHOUT A CLEAR LOCATION'
       : filter === 'mapped' && map && currentView === 'map' ? 'STORIES IN THIS MAP VIEW' : 'LATEST STORIES';
-    ui.list.replaceChildren();
     if (!visible.length) {
       const empty = document.createElement('p');
       empty.className = 'empty';
       empty.textContent = !stories.length ? 'Your headlines will appear here when the briefing is ready.'
         : filter === 'mapped' && map && currentView === 'map' ? 'No matching stories in this map view. Pan, zoom out, or change your filters.'
           : 'No stories match these filters. Try another search or topic.';
-      ui.list.append(empty);
+      ui.list.replaceChildren(empty);
       return;
     }
+    const fragment = document.createDocumentFragment();
     visible.forEach((story, index) => {
       const item = currentView === 'topics' ? document.createElement('a') : document.createElement('button');
       if (item instanceof HTMLAnchorElement) {
@@ -362,8 +362,9 @@
       arrow.textContent = '↗';
       content.append(meta, title);
       item.append(number, content, arrow);
-      ui.list.append(item);
+      fragment.append(item);
     });
+    ui.list.replaceChildren(fragment);
   }
 
   function renderMap() {
@@ -408,6 +409,7 @@
       marker.bindPopup(popup, { maxHeight: 240, minWidth: 240 });
       marker.addTo(markers);
       marker.getElement().setAttribute('aria-label', `${place.name}: ${items.length} ${items.length === 1 ? 'story' : 'stories'}. Show ${items.length === 1 ? 'headline' : 'headlines'}`);
+      marker.getElement().setAttribute('data-scaled-control', '');
       placeMarkers.set(place.name, marker);
     });
     updateMarkerHighlights();

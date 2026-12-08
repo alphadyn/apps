@@ -2,19 +2,19 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f5f6f2">
   <title>Signal — The world in headlines</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="{{ url_for('static', filename='map.css') }}?v=8">
+  <link rel="stylesheet" href="{{ url_for('static', filename='map.css') }}?v=10">
   <link rel="stylesheet" href="{{ url_for('responsive_styles') }}">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
   <script src="{{ url_for('static', filename='trends.js') }}" defer></script>
   <script src="{{ url_for('static', filename='locations.js') }}" defer></script>
-  <script src="{{ url_for('static', filename='map.js') }}?v=12" defer></script>
+  <script src="{{ url_for('static', filename='map.js') }}?v=13" defer></script>
 </head>
 <body data-source="local">
   <div class="app">

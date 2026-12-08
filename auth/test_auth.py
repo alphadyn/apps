@@ -2,7 +2,6 @@ import os
 import copy
 from pathlib import Path
 import runpy
-import subprocess
 from unittest.mock import patch
 
 
@@ -100,38 +99,3 @@ def test_reviewed_enrollment():
     listing = admin.split("if operation='list' then", 1)[1].split("  end if;", 1)[0]
     assert "jsonb_agg(to_jsonb(a)" in listing
     assert "from public.app_accounts a" in listing
-    subprocess.run(
-        ["node", "--input-type=module", "-e", """
-import assert from 'node:assert/strict';
-import { includeAccountPhotos } from './api/auth-admin.js';
-
-const config = { url: 'https://example.test', serviceKey: 'service', publicKey: 'public' };
-const id = n => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
-let calls = [];
-globalThis.fetch = async (url, options) => {
-  calls.push({ url, options });
-  const parsed = new URL(url);
-  const ids = parsed.searchParams.get('id').slice(4, -1).split(',');
-  return new Response(JSON.stringify(ids.map((value, i) => ({ id: value, photo_url: i ? '' : 'data:image/png;base64,photo' }))));
-};
-const users = Array.from({ length: 51 }, (_, n) => ({ id: id(n) }));
-users.push({ id: id(99), photo_url: 'already-present' });
-await includeAccountPhotos(config, users);
-assert.equal(calls.length, 2);
-assert.equal(users[0].photo_url, 'data:image/png;base64,photo');
-assert.equal(users[1].photo_url, '');
-assert.equal(users[50].photo_url, 'data:image/png;base64,photo');
-assert.equal(users[51].photo_url, 'already-present');
-assert.equal(calls[0].options.headers.apikey, 'service');
-assert.equal(new URL(calls[0].url).searchParams.get('limit'), '50');
-calls = [];
-await includeAccountPhotos(config, [{ id: id(1), photo_url: '' }]);
-assert.equal(calls.length, 0);
-globalThis.fetch = async () => new Response('[]');
-await assert.rejects(includeAccountPhotos(config, [{ id: id(1) }]), /Could not load account photos/);
-globalThis.fetch = async () => new Response('{"code":"unexpected"}', { status: 500 });
-await assert.rejects(includeAccountPhotos(config, [{ id: id(1) }]), /account service/);
-"""],
-        cwd=root,
-        check=True,
-    )

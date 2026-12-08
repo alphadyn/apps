@@ -15,6 +15,19 @@ format_capture_json = _app.format_capture_json
 save_news_json = _app.save_news_json
 
 
+def check_static_preview_styles():
+    root = Path(__file__).resolve().parent
+    html = (root / "index.html").read_text(encoding="utf-8")
+    assert 'href="../assets/responsive.css"' in html
+    spec = importlib.util.spec_from_file_location("signal_serve", str(root / "serve.py"))
+    server = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(server)
+    handler = server.Handler.__new__(server.Handler)
+    handler.directory = str(root)
+    assert Path(handler.translate_path("/assets/responsive.css?v=1")) == root.parent / "assets" / "responsive.css"
+    assert Path(handler.translate_path("/assets/favicon.svg")) == root / "assets" / "favicon.svg"
+
+
 def check_web_home_and_capture_status_routes():
     client = app.test_client()
 
@@ -98,6 +111,7 @@ def check_save_news_json_creates_parent_and_writes_text_file(tmp_path):
 
 
 def test_news_capture_and_persistence(tmp_path):
+    check_static_preview_styles()
     check_web_home_and_capture_status_routes()
     check_extract_news_items_normalizes_links_and_deduplicates()
     check_format_capture_json_is_structured_and_preserves_unicode()

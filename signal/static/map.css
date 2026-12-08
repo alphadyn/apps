@@ -43,10 +43,11 @@ h1 em { font-style: normal; color: #8c9f83; }
 .briefing-heading h2 { margin: 7px 0 0; font: 700 18px var(--display); letter-spacing: -.7px; }
 .heading-spark { color: #91a482; font-size: 13px; margin-left: 4px; }
 .story-count { color: #a0ada1; white-space: nowrap; }
-.search { display: flex; align-items: center; gap: 10px; margin: 0 28px; padding: 0 11px; height: 41px; border: 1px solid #e2e8de; border-radius: 5px; background: #fff; color: #94a393; }
+.search { display: flex; align-items: center; gap: 10px; margin: 0 28px; padding: 0 11px; min-height: 44px; border: 1px solid #e2e8de; border-radius: 5px; background: #fff; color: #94a393; }
 .search > span:first-child { font-size: 22px; line-height: 1; }
 .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: #27392e; font-size: 11px; }
 .search input::placeholder { color: #a7b0a7; }
+.search:focus-within { outline: 3px solid #9db792; outline-offset: 2px; }
 .search-shortcut { padding: 2px 6px; border: 1px solid #ecf0ea; border-radius: 3px; font: 10px var(--mono); }
 .category-select { margin: 11px 28px 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #97a498; }
 .category-select select { max-width: 65%; padding: 5px 25px 5px 8px; border: 1px solid #e2e8de; border-radius: 4px; background: #fff; color: #526b58; font-size: 11px; }
@@ -87,7 +88,7 @@ a.story { text-decoration: none; }
 .story-number { font: 10px var(--mono); color: #b4c1b2; padding-top: 2px; }
 .story-content { flex: 1; min-width: 0; }
 .story-meta { display: block; color: #8eaa8b; text-transform: uppercase; line-height: 1.5; margin-bottom: 6px; }
-.story-title { display: block; font: 700 12px/1.5 var(--display); letter-spacing: -.1px; }
+.story-title { display: block; overflow-wrap: anywhere; font: 700 12px/1.5 var(--display); letter-spacing: -.1px; }
 .story-arrow { color: #a1b29d; font-size: 13px; }
 .empty { color: #88968a; font-size: 12px; line-height: 1.6; }
 .sidebar-footer { flex: none; display: flex; justify-content: space-between; align-items: center; padding: 15px 28px; border-top: 1px solid #e8ede6; color: #9aa79b; font-size: 8px; letter-spacing: .02em; }
@@ -121,7 +122,7 @@ a.story { text-decoration: none; }
 .leaflet-control-zoom a.leaflet-control-zoom-out { border-radius: 0; }
 @media (max-width: 760px), (pointer: coarse) {
   .leaflet-touch .leaflet-control-zoom a, .leaflet-touch .leaflet-control-zoom .map-reset,
-  .leaflet-control-zoom a, .leaflet-control-zoom .map-reset { width: 34px; height: 34px; line-height: 34px; }
+  .leaflet-control-zoom a, .leaflet-control-zoom .map-reset { width: 44px; height: 44px; line-height: 44px; }
 }
 .leaflet-control-attribution { font-size: 9px !important; }
 .news-marker { background: transparent; border: 0; }
@@ -153,22 +154,23 @@ a.story { text-decoration: none; }
   .brand { font-size: 21px; }
   .edition { display: none; }
   .workspace { display: flex; flex-direction: column-reverse; }
-  .view-area { height: 58%; flex: none; }
+  .view-area { height: 52%; flex: none; }
   .view-tabs { padding: 0 10px; }
   .view-tabs button { padding: 10px 12px; }
   .topics-panel { padding: 16px; }
-  .sidebar { flex: 1; border-right: 0; border-top: 1px solid #e0e6dd; }
+  .sidebar { flex: 1; overflow-y: auto; border-right: 0; border-top: 1px solid #e0e6dd; }
   .sidebar-intro { display: none; }
   .briefing-heading { padding: 13px 16px 8px; }
   .briefing-heading h2 { margin-top: 3px; font-size: 16px; }
-  .search { margin: 0 16px; height: 38px; }
+  .search { margin: 0 16px; }
+  .search-shortcut { display: none; }
   .category-select { margin: 7px 16px 0; }
   .filters { margin: 7px 16px 0; padding-bottom: 7px; }
   .filter { padding: 5px 9px; }
   .list-meta { padding: 9px 16px 3px; }
-  .story-list { padding-left: 16px; }
+  .story-list { flex: 1 0 100px; padding-left: 16px; }
   .story { padding: 10px 4px 10px 0; }
-  .sidebar-footer { padding: 8px 16px; }
+  .sidebar-footer { padding: 8px 16px max(8px, env(safe-area-inset-bottom)); }
   .map-topline { top: 12px; left: 14px; right: 14px; }
   .map-hint { display: none; }
   .map-legend { left: 15px; bottom: 17px; }
@@ -178,7 +180,13 @@ a.story { text-decoration: none; }
   .map-error { top: 58px; right: 14px; }
 }
 @media (max-height: 650px) and (min-width: 651px) {
+  .sidebar { overflow-y: auto; }
+  .story-list { flex: 1 0 100px; }
   .sidebar-intro { padding-top: 16px; padding-bottom: 14px; }
   h1 { margin: 10px 0 6px; font-size: 30px; }
   .briefing-heading { padding-top: 12px; padding-bottom: 8px; }
+}
+@media (max-height: 500px) and (min-width: 651px) {
+  .topbar { height: 56px; }
+  .sidebar-intro { display: none; }
 }

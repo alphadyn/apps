@@ -82,10 +82,11 @@ To preview the static page locally:
 
 ```sh
 python3 build_data.py
-python3 -m http.server 8000
+python3 serve.py
 ```
 
-Open <http://localhost:8000>. The builder uses Python's standard library. The
+Open <http://localhost:8000>. The local server supports Refresh and serves the
+shared responsive styles. The builder uses Python's standard library. The
 generated `news.json` is ignored by Git and regenerated during deployment.
 
 ## Local Flask app

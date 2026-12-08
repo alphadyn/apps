@@ -39,6 +39,11 @@ class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT), **kwargs)
 
+    def translate_path(self, path):
+        if path.split("?")[0] == "/assets/responsive.css":
+            return str(ROOT.parent / "assets" / "responsive.css")
+        return super().translate_path(path)
+
     def end_headers(self):
         if self.path.split("?")[0] == "/removed_trends.json":
             self.send_header("X-Signal-Preferences-Writable", "true")

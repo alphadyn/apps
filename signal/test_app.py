@@ -121,9 +121,10 @@ def test_news_capture_and_persistence(tmp_path):
     check_extract_news_items_normalizes_links_and_deduplicates()
     check_format_capture_json_is_structured_and_preserves_unicode()
     check_save_news_json_creates_parent_and_writes_text_file(tmp_path)
+    check_briefing_arrow_opens_story_in_new_tab()
 
 
-def test_briefing_arrow_opens_story_in_new_tab():
+def check_briefing_arrow_opens_story_in_new_tab():
     playwright = pytest.importorskip("playwright.sync_api")
     root = Path(__file__).resolve().parents[1]
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=str(root)))

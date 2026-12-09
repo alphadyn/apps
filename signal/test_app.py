@@ -1,9 +1,14 @@
 import json
 from datetime import datetime, timezone
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 import importlib.util
 from pathlib import Path
 import sys
+from threading import Thread
+
+import pytest
 
 _spec = importlib.util.spec_from_file_location("app", str(Path(__file__).with_name("app.py")))
 _app = importlib.util.module_from_spec(_spec)
@@ -116,3 +121,63 @@ def test_news_capture_and_persistence(tmp_path):
     check_extract_news_items_normalizes_links_and_deduplicates()
     check_format_capture_json_is_structured_and_preserves_unicode()
     check_save_news_json_creates_parent_and_writes_text_file(tmp_path)
+
+
+def test_briefing_arrow_opens_story_in_new_tab():
+    playwright = pytest.importorskip("playwright.sync_api")
+    root = Path(__file__).resolve().parents[1]
+    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=str(root)))
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        with playwright.sync_playwright() as browser_tools:
+            if not Path(browser_tools.chromium.executable_path).exists():
+                pytest.skip("Playwright Chromium is not installed")
+            browser = browser_tools.chromium.launch()
+            try:
+                page = browser.new_page()
+                page.route("https://**/*", lambda route: route.fulfill(
+                    status=200, content_type="text/html", body="Article"
+                ) if route.request.url == "https://example.com/story" else route.abort())
+                page.route("**/news.json?*", lambda route: route.fulfill(json={
+                    "news": [{"header_title": "London headline", "header_url": "https://example.com/story",
+                              "subtitles": [], "section": "World"}],
+                    "failed_feeds": [], "source_feeds": [], "captured_at_utc": "2025-01-02T03:04:05Z",
+                }))
+                page.goto(f"http://127.0.0.1:{server.server_port}/signal/")
+                arrow = page.get_by_role("link", name="Open London headline in a new tab")
+                arrow.wait_for()
+                assert arrow.get_attribute("target") == "_blank"
+                assert set(arrow.get_attribute("rel").split()) == {"noopener", "noreferrer"}
+                with page.expect_popup() as popup_info:
+                    arrow.click()
+                popup = popup_info.value
+                popup.wait_for_load_state()
+                assert popup.url == "https://example.com/story"
+                assert page.locator("#detail").is_hidden()
+                popup.close()
+
+                page.get_by_role("button", name="01 World / London London headline").click()
+                assert page.locator("#detail-title").inner_text() == "London headline"
+                arrow = page.get_by_role("link", name="Open London headline in a new tab")
+                arrow.focus()
+                with page.expect_popup() as popup_info:
+                    page.keyboard.press("Enter")
+                popup = popup_info.value
+                popup.wait_for_load_state()
+                assert popup.url == "https://example.com/story"
+                popup.close()
+                assert page.locator("#detail").is_visible()
+
+                page.get_by_role("tab", name="Trending topics").click()
+                with page.expect_popup() as popup_info:
+                    page.locator(".story-headline").click()
+                popup = popup_info.value
+                popup.wait_for_load_state()
+                assert popup.url == "https://example.com/story"
+            finally:
+                browser.close()
+    finally:
+        server.shutdown()
+        thread.join()
+        server.server_close()

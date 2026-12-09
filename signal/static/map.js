@@ -332,19 +332,21 @@
     }
     const fragment = document.createDocumentFragment();
     visible.forEach((story, index) => {
-      const item = currentView === 'topics' ? document.createElement('a') : document.createElement('button');
-      if (item instanceof HTMLAnchorElement) {
-        item.href = story.header_url;
-        item.target = '_blank';
-        item.rel = 'noopener noreferrer';
+      const row = document.createElement('div');
+      row.className = `story${selected === story ? ' selected' : ''}`;
+      const headline = currentView === 'topics' ? document.createElement('a') : document.createElement('button');
+      headline.className = 'story-headline';
+      if (currentView === 'topics') {
+        headline.href = story.header_url;
+        headline.target = '_blank';
+        headline.rel = 'noopener noreferrer';
       } else {
-        item.type = 'button';
-        item.addEventListener('click', () => {
+        headline.type = 'button';
+        headline.addEventListener('click', () => {
           const place = filter === 'mapped' ? story.locations.find(locationInView) : story.locations[0];
           selectStory(story, place, true);
         });
       }
-      item.className = `story${selected === story ? ' selected' : ''}`;
       const number = document.createElement('span');
       number.className = 'story-number';
       number.textContent = String(index + 1).padStart(2, '0');
@@ -357,12 +359,23 @@
       const title = document.createElement('span');
       title.className = 'story-title';
       title.textContent = story.header_title;
-      const arrow = document.createElement('span');
+      const arrow = document.createElement(currentView === 'topics' ? 'span' : 'a');
       arrow.className = 'story-arrow';
       arrow.textContent = '↗';
+      if (currentView === 'topics') {
+        arrow.setAttribute('aria-hidden', 'true');
+      } else {
+        arrow.href = story.header_url;
+        arrow.target = '_blank';
+        arrow.rel = 'noopener noreferrer';
+        arrow.setAttribute('aria-label', `Open ${story.header_title} in a new tab`);
+      }
       content.append(meta, title);
-      item.append(number, content, arrow);
-      fragment.append(item);
+      headline.append(number, content);
+      if (currentView === 'topics') headline.append(arrow);
+      row.append(headline);
+      if (currentView !== 'topics') row.append(arrow);
+      fragment.append(row);
     });
     ui.list.replaceChildren(fragment);
   }

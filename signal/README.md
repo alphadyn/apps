@@ -6,7 +6,8 @@
 
 Signal puts Google News headlines on an interactive, single-screen world map.
 Selecting a briefing headline shows its details and highlights its recognized
-locations on the map. Selecting an unmapped headline centers the map on the
+locations on the map. Select the arrow beside a headline to open its story in
+a new tab. Selecting an unmapped headline centers the map on the
 contiguous United States without assigning that location to the story. Selecting a pin displays its headline, or a list of
 headlines when it represents multiple stories. Select a headline on the map to
 open the story in a new tab. Opening a pin clears the previous details;

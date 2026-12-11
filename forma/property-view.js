@@ -69,10 +69,10 @@ export function renderPropertyView(project, { view = "2d", zoom = 1, pan = { x: 
   markup += `<defs>
     <pattern id="property-grass" width="13" height="13" patternUnits="userSpaceOnUse"><path d="m3 5 1-2m4 7 1-2" stroke="#859e70" stroke-width=".6" opacity=".22"/></pattern>
     <pattern id="property-roof" width="18" height="18" patternUnits="userSpaceOnUse"><rect width="18" height="18" fill="#d9dece"/><path d="M0 9h18M9 0v9" fill="none" stroke="#89917e" stroke-width=".45" opacity=".35"/></pattern>
-    <pattern id="property-facade" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M0 11.5h12" fill="none" stroke="#b3b5a8" stroke-width=".45" opacity=".45"/></pattern>
-    <linearGradient id="property-glass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d0e0d9"/><stop offset=".48" stop-color="#75958d"/><stop offset="1" stop-color="#526d68"/></linearGradient>
-    <linearGradient id="property-facade-light" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f0eee4"/><stop offset="1" stop-color="#d9ddd1"/></linearGradient>
-    <linearGradient id="property-facade-shade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#d7ddd1"/><stop offset="1" stop-color="#bfc9bc"/></linearGradient>
+    <pattern id="property-facade" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#e5e1d4"/><path d="M0 11.5h12M0 5.75h12" fill="none" stroke="#c4bfad" stroke-width=".45" opacity=".55"/></pattern>
+    <linearGradient id="property-glass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e1ede8"/><stop offset=".42" stop-color="#7f9c96"/><stop offset="1" stop-color="#4d6662"/></linearGradient>
+    <linearGradient id="property-facade-light" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f3f0e5"/><stop offset="1" stop-color="#dcd8c8"/></linearGradient>
+    <linearGradient id="property-facade-shade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#e0ddce"/><stop offset="1" stop-color="#c7c3b3"/></linearGradient>
   </defs>`;
   markup += `<g ${itemAttrs("lot", "property lot")}>`;
   markup += polygon(rect(0, 0, p.width, p.depth, -.15), "#b5c5a1", 'data-property-lot="true"');
@@ -149,8 +149,8 @@ export function renderPropertyView(project, { view = "2d", zoom = 1, pan = { x: 
         const facade = vertical ? "url(#property-facade-shade)" : "url(#property-facade-light)";
         let surface = polygon(vertices, facade, `data-exterior-wall="${wall.axis}"`);
         surface += polygon(vertices, "url(#property-facade)", 'style="stroke:none" data-facade-finish="true"');
-        surface += polygon(wallRect(from, to, z, z + .26), "#b8bbae", 'style="stroke:none" data-facade-plinth="true"');
-        surface += `<polyline points="${points([wallPoint(from, z + wallHeight - .12), wallPoint(to, z + wallHeight - .12)])}" fill="none" stroke="#f5f2e8" stroke-width="1.2" opacity=".8"/>`;
+        surface += polygon(wallRect(from, to, z, z + .26), "#a79c85", 'style="stroke:none" data-facade-plinth="true"');
+        surface += `<polyline points="${points([wallPoint(from, z + wallHeight - .12), wallPoint(to, z + wallHeight - .12)])}" fill="none" stroke="#3f4745" stroke-width="1.2" opacity=".9"/>`;
         const span = to - from;
         const specified = (project.features || []).filter(item => item.floorId === f.id && item.roomId === wall.room.id);
         if (!specified.length && roof && span > 1.1 && wall.room.type !== "stairs") {
@@ -158,7 +158,7 @@ export function renderPropertyView(project, { view = "2d", zoom = 1, pan = { x: 
           const low = wall.room.type === "garage" ? z + .15 : z + project.ceiling * .25;
           const high = z + project.ceiling * .79;
           const windowFrom = from + inset, windowTo = to - inset;
-          surface += polygon(wallRect(windowFrom, windowTo, low, high), "#596b63", 'style="stroke:#596b63;stroke-width:1" data-exterior-window="true"');
+          surface += polygon(wallRect(windowFrom, windowTo, low, high), "#424f4d", 'style="stroke:#424f4d;stroke-width:1" data-exterior-window="true"');
           surface += polygon(wallRect(windowFrom + .08, windowTo - .08, low + .08, high - .08), wall.room.type === "garage" ? "#a4ad97" : "url(#property-glass)", 'style="stroke:#d9e1d7;stroke-width:.5" data-window-glass="true"');
           const mullionCount = Math.max(1, Math.floor((windowTo - windowFrom) / 1.6));
           for (let mullion = 1; mullion <= mullionCount; mullion++) {

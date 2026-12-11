@@ -19,7 +19,7 @@ the updated Pages client. Never expose the service-role key.
 
 ## GitHub Pages
 
-The [deploy-pages.yml](.github/workflows/deploy-pages.yml) workflow builds and publishes the repository to GitHub Pages. It runs on pushes to `main`, hourly, and on manual dispatch. Before uploading the Pages artifact, it runs the Python test suite, refreshes the Market Insights and Fund Map data, builds the Signal news snapshot, and generates Pulse and Experiences share-preview pages.
+The [deploy-pages.yml](.github/workflows/deploy-pages.yml) workflow builds and publishes the repository to GitHub Pages. It runs on pushes to `main`, once daily at 00:00 UTC, and on manual dispatch. Before uploading the Pages artifact, it runs the Python test suite, refreshes the Market Insights and Fund Map data, builds the Signal news snapshot, and generates Pulse and Experiences share-preview pages.
 
 GitHub repository settings should use **Settings → Pages → Build and deployment → GitHub Actions**. Do not also publish from a branch source; the workflow owns the deployment artifact.
 
@@ -32,7 +32,7 @@ deployment succeeds.
 
 The preview-page generation steps use public app configuration and do not need deployment secrets. Pulse and Experiences share previews read public data using the public Supabase configuration in their app directories.
 
-After the builds, [stage_pages.py](scripts/stage_pages.py) stages the site in an empty directory outside the source tree. Generated data, histories, and share pages are included. Hidden files (including `.env`), Git metadata, editor settings, caches, dependencies, tests, SQL migrations, Python/shell source, serverless API source, private key files, and SQLite databases and sidecars are excluded. Documentation stays available for in-app help links; database scripts remain in GitHub for administrators. Symlinks are not published. Staging is regression-tested and refuses to overwrite an existing artifact. This does not remove files from Git history or previous deployments.
+After the builds, [stage_pages.py](scripts/stage_pages.py) stages the site in an empty directory outside the source tree. Generated data, histories, and share pages are included. Hidden files (including `.env`), Git metadata, editor settings, caches, dependencies, tests, SQL migrations, Python/shell source, the root serverless API source, private key files, and SQLite databases and sidecars are excluded. Documentation stays available for in-app help links; database scripts remain in GitHub for administrators. Symlinks are not published. Staging is regression-tested and refuses to overwrite an existing artifact. This does not remove files from Git history or previous deployments.
 
 Excluded directories are skipped without traversing them, and staging fails if
 an included directory cannot be read.

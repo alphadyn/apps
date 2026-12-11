@@ -8,7 +8,7 @@ import shutil
 
 EXCLUDED_DIRS = {
     ".git", ".github", ".vscode", ".venv", "venv", "node_modules",
-    "__pycache__", ".pytest_cache", "tests", "api",
+    "__pycache__", ".pytest_cache", "tests",
 }
 EXCLUDED_SUFFIXES = {".py", ".pyc", ".sh", ".sql", ".db", ".sqlite", ".sqlite3", ".pem", ".key"}
 EXCLUDED_FILES = {"package.json", "package-lock.json", "pytest.ini", "requirements-dev.txt"}
@@ -30,6 +30,7 @@ def stage(source: Path, destination: Path) -> int:
         root = Path(directory)
         dirs[:] = sorted(name for name in dirs
                          if not name.startswith(".") and name not in EXCLUDED_DIRS
+                         and not (root == source and name == "api")
                          and not (root / name).is_symlink())
         for name in sorted(files):
             path = root / name

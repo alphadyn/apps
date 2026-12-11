@@ -8,13 +8,14 @@ from scripts.stage_pages import stage
 
 def test_staging_excludes_runtime_files_and_keeps_app_assets(tmp_path):
     source, output = tmp_path / "source", tmp_path / "public"
-    expected = {"index.html", "assets/responsive.css", "assets/brand/alphadyn-signika-mark.svg", "assets/brand/social-preview.png", "folio/index.html", "folio/app.js", "folio/styles.css", "auth/admin.html", "auth/admin.css", "auth/admin.js", "auth/README.md", "DEPLOYMENT.md"}
+    expected = {"index.html", "assets/responsive.css", "assets/brand/alphadyn-signika-mark.svg", "assets/brand/social-preview.png", "folio/index.html", "folio/app.js", "folio/styles.css", "folio/api/metadata.json", "auth/admin.html", "auth/admin.css", "auth/admin.js", "auth/README.md", "DEPLOYMENT.md"}
     excluded = {
         ".env", ".env.production", ".git/config", ".vscode/tasks.json",
         "nexus/cms_database.db", "nexus/cms_database.db-wal", "nexus/cms_database.db-shm",
         "elsewhere/private.sqlite3", "elsewhere/private.sqlite3-wal",
         "folio/tests/workspace.test.js", "folio/check-workspace.js", "folio/test_workspace.js",
         "api/events.js", "scripts/stage_pages.py",
+        "api/nested/handler.js",
         "test_app.py", "run_tests.sh", "node_modules/dependency/index.js",
         ".pytest_cache/state", "app/__pycache__/module.pyc", "private.key",
         "auth/admin.sql", "auth/bootstrap-admin.sql", "folio/supabase-schema.sql",
@@ -36,7 +37,9 @@ def test_staging_excludes_runtime_files_and_keeps_app_assets(tmp_path):
         assert stage(source, output) == len(expected)
     assert source / "node_modules" not in scanned
     assert source / ".git" not in scanned
+    assert source / "api" not in scanned
     assert source / "folio/tests" not in scanned
+    assert source / "folio/api" in scanned
     assert source / "linked-directory" not in scanned
     assert {str(path.relative_to(output)) for path in output.rglob("*") if path.is_file()} == expected
 

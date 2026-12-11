@@ -106,6 +106,71 @@ export function createProject() {
     ],
   };
 }
+export function createThumbnailProject() {
+  return {
+    version: 1,
+    name: "The 2710 Modern",
+    style: "Modern organic",
+    ceiling: 3,
+    property: {
+      width: 32, depth: 30, houseX: 5, houseY: 6, roadName: "2710",
+      landscaping: true, driveway: false,
+      fence: { enabled: true, height: 1.8, style: "slatted", material: "steel" },
+      layout: {
+        driveway: null,
+        routes: [{ type: "path", name: "Entry walk", x: 13.5, y: 16, width: 2, depth: 14, paving: "slabs" }],
+        trees: [{ x: 2, y: 8, radius: 1.3 }, { x: 29, y: 8, radius: 1.3 }],
+      },
+    },
+    roof: { finish: "membrane", parapet: false, height: .35 },
+    exteriorDetails: {
+      canopies: [
+        { x: -.6, y: 9.5, width: 7.2, depth: 1.1, elevation: 3, thickness: .18 },
+        { x: 7.8, y: 9.7, width: 3.5, depth: 1.1, elevation: 3.15, thickness: .18 },
+        { x: 10.8, y: 9.5, width: 11.8, depth: 1.1, elevation: 3, thickness: .18 },
+        { x: -.6, y: 9.6, width: 19.2, depth: 1, elevation: 6, thickness: .18 },
+        { x: 5.7, y: 9.4, width: 2.6, depth: 1.35, elevation: 6.35, thickness: .18 },
+        { x: 18, y: 6, width: 4.6, depth: 4.6, elevation: 3, thickness: .18, posts: true },
+      ],
+      sign: { x: 1.2, y: 17, width: 3, depth: .35, height: .8, text: "2710" },
+    },
+    floors: [
+      { id: "ground", name: "Ground floor", rooms: [
+        room("living-1", "living", "Great room", 0, 0, 6, 6),
+        room("dining-1", "dining", "Dining room", 6, 0, 5, 6),
+        room("kitchen-1", "kitchen", "Kitchen", 11, 0, 7, 6),
+        room("office-1", "office", "Front study", 0, 6, 6, 4),
+        room("stairs-1", "stairs", "Glazed staircase", 6, 6, 2, 4),
+        room("entry-1", "entry", "Entry foyer", 8, 6, 3, 4),
+        room("sitting-1", "living", "Front sitting room", 11, 6, 7, 4),
+        { ...room("terrace-1", "terrace", "Side patio", 18, 6, 4, 4), material: "tile" },
+      ] },
+      { id: "upper", name: "Upper floor", rooms: [
+        room("bed-1", "bedroom", "Primary suite", 0, 0, 6, 5),
+        room("closet-1", "closet", "Dressing room", 6, 0, 3, 3),
+        room("bath-2", "bathroom", "Primary ensuite", 6, 3, 3, 2),
+        room("bed-2", "bedroom", "Bedroom 02", 9, 0, 5, 5),
+        room("hall-1", "hallway", "Upper hall", 0, 5, 6, 1),
+        room("bed-3", "bedroom", "Front bedroom", 0, 6, 6, 4),
+        room("stairs-2", "stairs", "Glazed staircase", 6, 6, 2, 4),
+        room("hall-2", "hallway", "Landing", 8, 5, 3, 5),
+        room("living-2", "living", "Upper lounge", 11, 5, 5, 5),
+        { ...room("balcony-1", "balcony", "Upper balcony", 16, 5, 2, 5), material: "tile", railing: true, railingStyle: "glass", railingHeight: 1.1 },
+      ] },
+    ],
+    features: [
+      { id: "modern-gate", type: "gate", name: "Entry gate", side: "south", offset: 13.5, width: 2, height: 1.8, sill: 0, style: "swing", material: "steel", glazing: "none" },
+      { id: "modern-entry", type: "door", name: "Front pivot door", floorId: "ground", roomId: "entry-1", side: "south", offset: .35, width: 1.2, height: 2.6, sill: 0, style: "pivot", material: "steel", glazing: "none" },
+      { id: "entry-sidelight", type: "window", name: "Entry sidelight", floorId: "ground", roomId: "entry-1", side: "south", offset: 1.7, width: .9, height: 2.4, sill: .15, style: "fixed", material: "aluminum", glazing: "double" },
+      { id: "study-window", type: "window", name: "Front study window", floorId: "ground", roomId: "office-1", side: "south", offset: .7, width: 2.8, height: 2.1, sill: .4, style: "fixed", material: "aluminum", glazing: "double" },
+      { id: "stairs-window-ground", type: "window", name: "Stair glazing lower", floorId: "ground", roomId: "stairs-1", side: "south", offset: .25, width: 1.5, height: 2.6, sill: .15, style: "fixed", material: "aluminum", glazing: "double" },
+      { id: "stairs-window-upper", type: "window", name: "Stair glazing upper", floorId: "upper", roomId: "stairs-2", side: "south", offset: .25, width: 1.5, height: 2.6, sill: .15, style: "fixed", material: "aluminum", glazing: "double" },
+      { id: "sitting-window", type: "window", name: "Front sitting window", floorId: "ground", roomId: "sitting-1", side: "south", offset: 2, width: 3, height: 1.8, sill: .6, style: "fixed", material: "aluminum", glazing: "double" },
+      { id: "bedroom-window", type: "window", name: "Front bedroom glazing", floorId: "upper", roomId: "bed-3", side: "south", offset: .7, width: 4.3, height: 2.1, sill: .4, style: "sliding", material: "aluminum", glazing: "double" },
+      { id: "lounge-window", type: "window", name: "Upper lounge glazing", floorId: "upper", roomId: "living-2", side: "south", offset: .5, width: 3.6, height: 1.7, sill: .7, style: "fixed", material: "aluminum", glazing: "double" },
+    ],
+  };
+}
 export function floorArea(floor) {
   return floor.rooms.reduce((sum, item) => sum + roomArea(item), 0);
 }
@@ -178,7 +243,7 @@ export function propertyStats(project) {
     return b.x + p.houseX < 0 || b.y + p.houseY < 0 || b.x + b.width + p.houseX > p.width || b.y + b.depth + p.houseY > p.depth;
   });
   const roof = roofSettings(project);
-  const height = project.floors.reduce((highest, f, index) => {
+  const floorHeight = project.floors.reduce((highest, f, index) => {
     let levelHeight = Math.max(highest, ...f.rooms.map(r => index * project.ceiling + (isOutdoor(r) ? r.railing ? railingSettings(r).height : .08 : project.ceiling)));
     if (roof.parapet) {
       const coverings = project.floors.slice(index + 1).flatMap(floor => floor.rooms.map(roomVertices));
@@ -188,6 +253,7 @@ export function propertyStats(project) {
     }
     return levelHeight;
   }, 0);
+  const height = Math.max(floorHeight, ...(project.exteriorDetails?.canopies || []).map(canopy => canopy.elevation), project.exteriorDetails?.sign?.height || 0);
   return { lotArea: p.width * p.depth, footprint, coverage: footprint / (p.width * p.depth) * 100, height, outsideRooms };
 }
 export const SITE_STRUCTURE_TYPES = {
@@ -237,6 +303,7 @@ export function validateProperty(property) {
       if (!Array.isArray(layout.routes) || layout.routes.length > 100) throw new Error("A site layout must contain up to 100 roads and paths.");
       for (const route of layout.routes) {
         if (!route || !["road", "path"].includes(route.type) || typeof route.name !== "string" || !route.name.trim() || route.name.length > 60 ||
+          (route.paving !== undefined && (route.type !== "path" || route.paving !== "slabs")) ||
           ![route.x, route.y, route.width, route.depth].every(Number.isFinite) ||
           Math.abs(route.x) > 200 || Math.abs(route.y) > 200 || route.width < .5 || route.depth < .5 || route.width > 200 || route.depth > 200 ||
           route.x + route.width > 200 || route.y + route.depth > 200) {
@@ -362,6 +429,22 @@ export function validateProject(project) {
   if (!Number.isFinite(project.ceiling) || project.ceiling < 2 || project.ceiling > 6) throw new Error("Ceiling height must be between 2 and 6 meters.");
   validateRoof(project);
   validateProperty(project.property);
+  if (project.exteriorDetails !== undefined) {
+    const details = project.exteriorDetails;
+    if (!details || !Array.isArray(details.canopies) || details.canopies.length > 40) throw new Error("Exterior details must contain up to 40 canopies.");
+    for (const canopy of details.canopies) {
+      if (!canopy || ![canopy.x, canopy.y, canopy.width, canopy.depth, canopy.elevation, canopy.thickness].every(Number.isFinite) ||
+        Math.abs(canopy.x) > 200 || Math.abs(canopy.y) > 200 || canopy.width < .1 || canopy.width > 200 ||
+        canopy.depth < .1 || canopy.depth > 200 || canopy.elevation < .1 || canopy.elevation > 50 ||
+        canopy.thickness < .05 || canopy.thickness > 1 || canopy.thickness > canopy.elevation ||
+        (canopy.posts !== undefined && typeof canopy.posts !== "boolean")) throw new Error("Exterior canopy dimensions are invalid.");
+    }
+    const sign = details.sign;
+    if (sign !== undefined && (!sign || ![sign.x, sign.y, sign.width, sign.depth, sign.height].every(Number.isFinite) ||
+      Math.abs(sign.x) > 200 || Math.abs(sign.y) > 200 || sign.width < .3 || sign.width > 20 ||
+      sign.depth < .1 || sign.depth > 5 || sign.height < .2 || sign.height > 5 ||
+      typeof sign.text !== "string" || !sign.text.trim() || sign.text.length > 30)) throw new Error("Exterior sign dimensions or text are invalid.");
+  }
   const ids = new Set();
   for (const entry of buildingEntries(project)) {
     if (!Array.isArray(entry.floors) || entry.floors.length > 8 || (!entry.building && entry.floors.length < 1) || (entry.building && entry.building.floors !== undefined && entry.floors.length < 1)) throw new Error("Each building must have between 1 and 8 floors.");

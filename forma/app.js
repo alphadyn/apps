@@ -1,11 +1,11 @@
-import { TYPES, SITE_STRUCTURE_TYPES, createProject, floorArea, projectStats, propertyStats, bounds, isOutdoor, exteriorRoomWalls, roomOutline, roomArea, roomCentroid, validateRoom, validateProject, validateProperty, makeRoom, parseProject, readProjectFile, hasRectangularOutline } from "./model.js?v=20261207-1";
-import { renderPropertyView } from "./property-view.js?v=20261207-1";
+import { TYPES, SITE_STRUCTURE_TYPES, createProject, defaultProperty, floorArea, projectStats, propertyStats, bounds, isOutdoor, exteriorRoomWalls, roomOutline, roomArea, roomCentroid, validateRoom, validateProject, validateProperty, makeRoom, parseProject, readProjectFile, hasRectangularOutline } from "./model.js?v=20261210-7";
+import { renderPropertyView } from "./property-view.js?v=20261210-5";
 import { propertyFeatures, propertyItem, movePropertyItem, resizePropertyItem, updatePropertyItem, addPropertyItem, removePropertyItem } from "./property-edit.js?v=20261207-1";
 import { setupResponsiveUI } from "./responsive-ui.js?v=20261206-1";
 import { setupLayersUI } from "./layers-ui.js";
 import { renderFloor3D } from "./floor-view.js?v=20261205-1";
 import { cameraFromDrag, createCamera, DEFAULT_CAMERA, normalizeCamera } from "./camera.js";
-import { SAMPLE_DESIGNS, createSampleDesign } from "./samples.js?v=20261205-1";
+import { SAMPLE_DESIGNS, createSampleDesign } from "./samples.js?v=20261210-7";
 import { featureHost, featureVertices, featureMarkup, fenceSettings, FEATURE_MATERIALS, railingMarkup } from "./architecture.js?v=20261205-1";
 import { outdoorControlsMarkup, roofControlsMarkup, readOutdoorControls, readRoofControls } from "./envelope-ui.js?v=20261202-1";
 import { railingSettings, roofSettings } from "./envelope.js?v=20261122-5";
@@ -828,7 +828,7 @@ function newProjectDialog(onCancel = closeDialog) {
   $("#backup-before-new").onclick = projectBackup;
   $("#cancel-new").onclick = onCancel;
   $("#confirm-new").onclick = () => {
-    const blank = { ...createProject(), name: "Untitled home", floors: [{ id: crypto.randomUUID(), name: "Ground floor", rooms: [] }] };
+    const blank = { version: 1, name: "Untitled home", style: "Contemporary", ceiling: 2.8, property: defaultProperty(), floors: [{ id: crypto.randomUUID(), name: "Ground floor", rooms: [] }] };
     if (openDesign(blank)) {
       setUnitSystem($("#new-unit-system").value);
       render();

@@ -1,4 +1,4 @@
-import { createProject, createRoom, isOutdoor, validateProject } from "./model.js?v=20261205-1";
+import { createProject, createThumbnailProject, createRoom, isOutdoor, validateProject } from "./model.js?v=20261210-7";
 import { ROOF_FINISHES } from "./envelope.js?v=20261122-6";
 
 const finishes = (finish, height, material, railingStyle) => ({
@@ -18,6 +18,21 @@ function home(name, style, ceiling, lot, floors) {
 }
 
 const definitions = [
+  {
+    id: "2710-previous", tag: "PREVIOUS DESIGN", description: "The previous two-storey 2710 design.",
+    finishes: { roof: { finish: "membrane", parapet: true, height: .35 } },
+    preserveOriginal: true,
+    story: "The earlier 2710 concept, with a garage, arrival court, balcony and landscaped property. It is an illustrative design rather than a verified reconstruction.",
+    highlights: ["Garage and arrival court", "Upper balcony", "Fenced property"],
+    project: createProject(),
+  },
+  {
+    id: "2710-modern", tag: "REFERENCE-INSPIRED CONCEPT", description: "A broad contemporary home inspired by the 2710 thumbnail.",
+    finishes: { roof: { finish: "membrane", parapet: false, height: .35 }, outdoor: { material: "tile", railingStyle: "glass", railingHeight: 1.1 } },
+    story: "An interpretation of the thumbnail's broad two-storey facade, central entrance, glazed staircase, low rooflines and side patio. Room layouts and dimensions are conceptual: the reference does not provide a floor plan.",
+    highlights: ["Glazed central staircase", "Front entrance and side patio", "Conceptual interior dimensions"],
+    project: { ...createThumbnailProject(), name: "The 2710 Thumbnail Concept" },
+  },
   {
     id: "pocket-retreat", tag: "COMPACT RETREAT", description: "A small footprint, a generous way of living.",
     finishes: finishes("membrane", .25, "deck", "metal"),
@@ -50,7 +65,19 @@ const definitions = [
     finishes: finishes("gravel", .45, "tile", "glass"),
     story: "The familiar three-bedroom starter concept: living, kitchen, dining, utility, and a garden terrace downstairs; bedrooms and a home office above. A compact stacked form leaves generous room around the house.",
     highlights: ["Three bedrooms & office", "Two stacked levels", "Ground-floor garden terrace"],
-    project: createProject(),
+    project: home("The Courtyard House", "Contemporary", 2.8, [26, 32, 8, 7, "Oak Lane"], [
+      [
+        ["living", "Living room", 0, 0, 6, 5], ["kitchen", "Kitchen", 6, 0, 4, 5],
+        ["dining", "Dining room", 0, 5, 6, 4], ["bathroom", "Bathroom", 6, 5, 2.5, 2.5],
+        ["stairs", "Staircase", 8.5, 5, 1.5, 4], ["utility", "Utility", 6, 7.5, 2.5, 1.5],
+        ["terrace", "Garden terrace", 0, 9, 10, 2.5],
+      ],
+      [
+        ["bedroom", "Primary bedroom", 0, 0, 6, 5], ["bedroom", "Bedroom 02", 6, 0, 4, 5],
+        ["bedroom", "Bedroom 03", 0, 5, 4, 4], ["office", "Home office", 4, 5, 2, 4],
+        ["bathroom", "Bathroom", 6, 5, 2.5, 4], ["stairs", "Staircase", 8.5, 5, 1.5, 4],
+      ],
+    ]),
   },
   {
     id: "terrace-townhouse", tag: "NARROW-LOT HOME", description: "Three levels of possibility on an urban lot.",
@@ -327,15 +354,17 @@ definitions.push(
   },
 );
 
-export const SAMPLE_DESIGNS = definitions.map(({ project, finishes, ...details }) => {
+export const SAMPLE_DESIGNS = definitions.map(({ project, finishes, preserveOriginal, ...details }) => {
   const template = structuredClone(project);
-  template.roof = { ...finishes.roof };
-  template.floors.forEach((floor, level) => {
-    for (const room of floor.rooms.filter(isOutdoor)) Object.assign(room, finishes.outdoor, { railing: level > 0 });
-  });
+  if (!preserveOriginal) {
+    template.roof = { ...finishes.roof };
+    template.floors.forEach((floor, level) => {
+      for (const room of floor.rooms.filter(isOutdoor)) Object.assign(room, finishes.outdoor, { railing: level > 0 });
+    });
+  }
   return {
     ...details,
-    highlights: [...details.highlights, `${ROOF_FINISHES[template.roof.finish]} & capped parapets`],
+    highlights: [...details.highlights, `${ROOF_FINISHES[template.roof.finish]}${template.roof.parapet ? " & capped parapets" : " roof"}`],
     create: () => validateProject(structuredClone(template)),
   };
 });

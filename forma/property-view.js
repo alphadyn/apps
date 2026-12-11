@@ -1,4 +1,4 @@
-import { TYPES, bounds, isOutdoor, exteriorWalls, exteriorRoomWalls, roomVertices, roomCentroid, propertyStats } from "./model.js?v=20261207-1";
+import { TYPES, bounds, isOutdoor, exteriorWalls, exteriorRoomWalls, roomVertices, roomCentroid, propertyStats } from "./model.js?v=20261210-5";
 import { createCamera, DEFAULT_CAMERA, sortFaces } from "./camera.js";
 import { featureHost, featureVertices, featureMarkup, railingMarkup, boundaryFence, fenceSettings, fenceMarkup } from "./architecture.js?v=20261205-1";
 import { formatLength } from "./units.js";
@@ -91,6 +91,11 @@ export function renderPropertyView(project, { view = "2d", zoom = 1, pan = { x: 
     markup += `<g ${itemAttrs(`route-${index}`, escape(route.name))}>`;
     const routeFill = route.name === "Infinity pool" ? "#76a9a0" : route.name === "Pool deck" ? "#b5a27d" : route.type === "road" ? "#cbd0c7" : "#e8e2d2";
     markup += polygon(rect(route.x, route.y, route.width, route.depth), routeFill, `data-site-route="${route.type}" data-site-route-name="${escape(route.name)}"`);
+    if (route.paving === "slabs") {
+      for (let y = route.y + .75; y < route.y + route.depth; y += .75) {
+        markup += `<polyline points="${points([[route.x, y, .01], [route.x + route.width, y, .01]])}" fill="none" stroke="#aaa79c" stroke-width=".8" data-paving-joint="true"/>`;
+      }
+    }
     if (labels && !iso) markup += worldText(route.x + route.width / 2, route.y + route.depth / 2, route.name.toUpperCase(), 0, 'style="font-size:7px"');
     markup += "</g>";
   }
@@ -219,6 +224,33 @@ export function renderPropertyView(project, { view = "2d", zoom = 1, pan = { x: 
         }
       }
     });
+    const addBox = (x, y, width, depth, bottom, top, finish, tag, frontContent = "") => {
+      const corners = [[x, y], [x + width, y], [x + width, y + depth], [x, y + depth]];
+      for (let i = 0; i < corners.length; i++) {
+        if (!camera.faces[["north", "east", "south", "west"][i]]) continue;
+        const a = corners[i], b = corners[(i + 1) % corners.length];
+        const vertices = [[...a, bottom], [...b, bottom], [...b, top], [...a, top]];
+        scene.push({ vertices, markup: polygon(vertices, finish, tag) + (i === 2 ? frontContent : "") });
+      }
+      const vertices = rect(x, y, width, depth, top);
+      scene.push({ vertices, markup: polygon(vertices, finish, tag) });
+    };
+    if (roof) for (const canopy of project.exteriorDetails?.canopies || []) {
+      const x = p.houseX + canopy.x, y = p.houseY + canopy.y;
+      addBox(x, y, canopy.width, canopy.depth, canopy.elevation - canopy.thickness, canopy.elevation, "#323c3a", 'data-exterior-canopy="true"');
+      if (canopy.posts) {
+        for (const px of [x + .15, x + canopy.width - .35]) {
+          addBox(px, y + canopy.depth - .35, .2, .2, 0, canopy.elevation - canopy.thickness, "#aa7755", 'data-canopy-post="true"');
+        }
+      }
+    }
+    const sign = project.exteriorDetails?.sign;
+    if (sign) {
+      const x = p.houseX + sign.x, y = p.houseY + sign.y;
+      const label = point(x + sign.width / 2, y + sign.depth + .01, sign.height * .55);
+      const caption = `<text x="${label.x}" y="${label.y}" text-anchor="middle" dominant-baseline="middle" font-family="Arial,sans-serif" font-size="${Math.max(4, Math.min(12, sign.height * scale * .35))}" font-weight="bold" fill="#ffffff" data-property-sign-text="true">${escape(sign.text)}</text>`;
+      addBox(x, y, sign.width, sign.depth, 0, sign.height, "#a8a99f", 'data-property-sign="true"', caption);
+    }
     for (const segment of fenceSegments) {
       scene.push({ vertices: segment.vertices, markup: fenceMarkup(segment.vertices, fence, point, false, units) });
     }
@@ -295,6 +327,11 @@ export function renderPropertyView(project, { view = "2d", zoom = 1, pan = { x: 
       markup += polygon(rect(building.x, building.y, building.width, building.depth), "#d8d5c6", 'style="stroke:#7f8678;stroke-width:1.2"');
       if (labels) markup += worldText(building.x + building.width / 2, building.y + building.depth / 2, building.name.toUpperCase(), 0, `style="font-size:${Math.min(8, building.width * scale / (building.name.length * .65))}px"`);
       markup += "</g>";
+    }
+    const sign = project.exteriorDetails?.sign;
+    if (sign) {
+      markup += polygon(rect(p.houseX + sign.x, p.houseY + sign.y, sign.width, sign.depth), "#a8a99f", 'data-property-sign="true"');
+      if (labels) markup += worldText(p.houseX + sign.x + sign.width / 2, p.houseY + sign.y + sign.depth / 2, sign.text);
     }
     for (const [index, tree] of features.trees.entries()) {
       const v = point(tree.x, tree.y), radius = tree.radius * scale;

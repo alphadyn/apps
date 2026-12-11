@@ -27,7 +27,7 @@
   <link rel="stylesheet" href="styles.css?v=20261128-1">
   <link rel="stylesheet" href="responsive.css?v=20261206-1">
   <link rel="stylesheet" href="workflow.css?v=20261210-3">
-  <script type="module" src="app.js?v=20261210-3"></script>
+  <script type="module" src="app.js?v=20261210-4"></script>
   <link rel="stylesheet" href="../assets/responsive.css">
 </head>
 <body>
@@ -101,7 +101,7 @@
       </section>
 
       <section class="editor" aria-label="Home design editor">
-        <div class="editor-header"><div class="editor-title"><span data-icon="plan"></span><h2 id="editor-title">Design canvas</h2><span class="dot-separator">·</span><span id="canvas-floor-name">Ground floor</span></div><div class="editor-controls"><div class="scope-switch" aria-label="Design scope"><button id="scope-floor" class="active" aria-pressed="true">Floor</button><button id="scope-property" aria-pressed="false">Property</button></div><div class="view-switch" aria-label="Canvas view"><button class="active" id="view-2d" aria-pressed="true"><span data-icon="plan"></span><span id="view-2d-label">2D plan</span></button><button id="view-3d" aria-pressed="false"><span data-icon="cube"></span>3D view</button></div></div></div>
+        <div class="editor-header"><div class="editor-title"><span data-icon="plan"></span><h2 id="editor-title">Property canvas</h2><span class="dot-separator">·</span><span id="canvas-floor-name">All floors &amp; lot</span></div><div class="editor-controls"><div class="scope-switch" aria-label="Design scope"><button id="scope-floor" aria-pressed="false">Floor</button><button id="scope-property" class="active" aria-pressed="true">Property</button></div><div class="view-switch" aria-label="Canvas view"><button id="view-2d" aria-pressed="false"><span data-icon="plan"></span><span id="view-2d-label">Site plan</span></button><button class="active" id="view-3d" aria-pressed="true"><span data-icon="cube"></span>3D view</button></div></div></div>
         <div class="canvas-context-nav">
           <div class="canvas-floor-nav"><span id="canvas-floor-label">Main house floors</span><div id="canvas-floor-list" role="group" aria-labelledby="canvas-floor-label"></div><button type="button" id="canvas-add-floor">+ Add floor</button></div>
           <div class="canvas-building-nav"><span id="canvas-building-label">Buildings</span><div id="canvas-building-list" role="group" aria-labelledby="canvas-building-label"></div></div>

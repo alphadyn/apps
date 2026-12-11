@@ -70,6 +70,7 @@ export function renderPropertyView(project, { view = "2d", zoom = 1, pan = { x: 
     <pattern id="property-grass" width="13" height="13" patternUnits="userSpaceOnUse"><path d="m3 5 1-2m4 7 1-2" stroke="#859e70" stroke-width=".6" opacity=".22"/></pattern>
     <pattern id="property-roof" width="18" height="18" patternUnits="userSpaceOnUse"><rect width="18" height="18" fill="#d9dece"/><path d="M0 9h18M9 0v9" fill="none" stroke="#89917e" stroke-width=".45" opacity=".35"/></pattern>
     <pattern id="property-facade" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#e5e1d4"/><path d="M0 11.5h12M0 5.75h12" fill="none" stroke="#c4bfad" stroke-width=".45" opacity=".55"/></pattern>
+    <pattern id="property-stone" width="14" height="8" patternUnits="userSpaceOnUse"><rect width="14" height="8" fill="#cfc8b5"/><path d="M0 7.5h14M7 0v7.5" fill="none" stroke="#aba390" stroke-width=".5" opacity=".8"/></pattern>
     <linearGradient id="property-glass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e1ede8"/><stop offset=".42" stop-color="#7f9c96"/><stop offset="1" stop-color="#4d6662"/></linearGradient>
     <linearGradient id="property-facade-light" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f3f0e5"/><stop offset="1" stop-color="#dcd8c8"/></linearGradient>
     <linearGradient id="property-facade-shade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#e0ddce"/><stop offset="1" stop-color="#c7c3b3"/></linearGradient>
@@ -88,7 +89,8 @@ export function renderPropertyView(project, { view = "2d", zoom = 1, pan = { x: 
   }
   for (const [index, route] of routes.entries()) {
     markup += `<g ${itemAttrs(`route-${index}`, escape(route.name))}>`;
-    markup += polygon(rect(route.x, route.y, route.width, route.depth), route.type === "road" ? "#cbd0c7" : "#e8e2d2", `data-site-route="${route.type}"`);
+    const routeFill = route.name === "Infinity pool" ? "#76a9a0" : route.name === "Pool deck" ? "#b5a27d" : route.type === "road" ? "#cbd0c7" : "#e8e2d2";
+    markup += polygon(rect(route.x, route.y, route.width, route.depth), routeFill, `data-site-route="${route.type}" data-site-route-name="${escape(route.name)}"`);
     if (labels && !iso) markup += worldText(route.x + route.width / 2, route.y + route.depth / 2, route.name.toUpperCase(), 0, 'style="font-size:7px"');
     markup += "</g>";
   }
@@ -146,9 +148,11 @@ export function renderPropertyView(project, { view = "2d", zoom = 1, pan = { x: 
         const wallHeight = roof ? project.ceiling : Math.min(project.ceiling * .5, 1.5);
         const wallRect = (a, b, low, high) => [wallPoint(a, low), wallPoint(b, low), wallPoint(b, high), wallPoint(a, high)];
         const vertices = wallRect(from, to, z, z + wallHeight);
-        const facade = vertical ? "url(#property-facade-shade)" : "url(#property-facade-light)";
+        const stoneEntry = wall.room.id === "entry-1";
+        const garageWall = wall.room.type === "garage";
+        const facade = stoneEntry ? "url(#property-stone)" : vertical ? "url(#property-facade-shade)" : "url(#property-facade-light)";
         let surface = polygon(vertices, facade, `data-exterior-wall="${wall.axis}"`);
-        surface += polygon(vertices, "url(#property-facade)", 'style="stroke:none" data-facade-finish="true"');
+        surface += polygon(vertices, stoneEntry ? "url(#property-stone)" : garageWall ? "#bfc3ba" : "url(#property-facade)", 'style="stroke:none" data-facade-finish="true"');
         surface += polygon(wallRect(from, to, z, z + .26), "#a79c85", 'style="stroke:none" data-facade-plinth="true"');
         surface += `<polyline points="${points([wallPoint(from, z + wallHeight - .12), wallPoint(to, z + wallHeight - .12)])}" fill="none" stroke="#3f4745" stroke-width="1.2" opacity=".9"/>`;
         const span = to - from;

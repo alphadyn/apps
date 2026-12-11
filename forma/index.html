@@ -25,10 +25,11 @@
   <meta name="twitter:image:alt" content="Forma home design studio: a space for possibility, with an illustrated floor plan.">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css?v=20261128-1">
-  <link rel="stylesheet" href="responsive.css?v=20261206-1">
-  <link rel="stylesheet" href="workflow.css?v=20261210-3">
-  <script type="module" src="app.js?v=20261210-7"></script>
+  <link rel="stylesheet" href="responsive.css?v=20261210-2">
+  <link rel="stylesheet" href="workflow.css?v=20261210-10">
+  <script type="module" src="app.js?v=20261210-10"></script>
   <link rel="stylesheet" href="../assets/responsive.css">
+  <link rel="stylesheet" href="viewport.css?v=20261210-2">
 </head>
 <body>
   <aside class="sidebar" id="workspace-navigation" aria-label="Workspace navigation">
@@ -56,6 +57,7 @@
       <button data-panel="documentation"><span data-icon="plan"></span>Documentation</button>
       <button data-panel="settings"><span data-icon="sliders"></span>Project settings</button>
       <button id="about-button"><span data-icon="house"></span>About Forma</button>
+      <button id="shortcuts-button"><span data-icon="keyboard"></span>Shortcuts</button>
     </nav>
     <div class="sidebar-section-heading spaces-heading">CREATE</div>
     <button class="browse-spaces" id="browse-spaces">Add a space <span data-icon="plus"></span></button>
@@ -76,40 +78,41 @@
     </header>
 
     <main>
-      <div class="page-heading"><div><div class="eyebrow">YOUR HOME, YOUR WAY</div><h1>Design a home that feels like you<span>.</span></h1><p>Start with a template or a blank plan, then shape it one step at a time.</p></div><div class="project-meta"><span class="status-pill"><i></i> In progress</span><span class="meta-date">CONCEPT DESIGN STUDIO</span></div></div>
-      <section class="journey" aria-labelledby="journey-heading">
-        <div class="journey-heading"><div><span class="eyebrow">DESIGN GUIDE</span><h2 id="journey-heading">A simple path to your home.</h2></div></div>
-        <nav class="journey-steps" aria-label="Design steps">
-          <button type="button" data-journey-step="start" aria-current="step"><span>01</span><strong>Start</strong></button>
-          <button type="button" data-journey-step="property"><span>02</span><strong>Home</strong></button>
-          <button type="button" data-journey-step="spaces"><span>03</span><strong>Rooms</strong></button>
-        </nav>
-        <div class="journey-content">
-          <div class="journey-panel" data-journey-panel="start">
-            <div><h3>Choose how to begin.</h3><p class="journey-context">Current design: <strong id="start-current">The Courtyard House</strong></p></div>
-            <div class="journey-actions journey-start-actions"><button class="button primary" id="start-template">Choose a template</button><button class="button" id="start-blank">Start from scratch</button><button class="journey-text-button" id="start-previous"><span data-icon="upload"></span>Open saved design</button><button class="journey-text-button" id="continue-current">Continue design →</button></div>
-          </div>
-          <div class="journey-panel" data-journey-panel="property" hidden>
-            <div><span class="journey-kicker">STEP 02 / HOME</span><h3>Set the scene.</h3><p>Choose the property size and shape your home. Add floors or extra buildings whenever you need them.</p><p class="journey-context" id="building-context"></p></div>
-            <div class="journey-actions"><button class="button primary" id="guide-property">Set up property</button><button class="button" id="quick-design-house">Choose & edit a building</button><details class="journey-more"><summary>More options</summary><div><button class="button" id="guide-site">Arrange the property</button><button class="button" id="quick-add-site">Add a building or feature</button><button class="button" id="guide-floor">Add a floor</button><button class="button" id="guide-settings">Name, roof & ceiling</button></div></details></div>
-          </div>
-          <div class="journey-panel" data-journey-panel="spaces" hidden>
-            <div><span class="journey-kicker">STEP 03 / ROOMS</span><h3>Make room for life.</h3><p>Choose a building and floor, then add rooms. Select a room on the plan to change its size, shape, or finish.</p><p class="journey-context" id="spaces-context"></p></div>
-            <div class="journey-actions"><button class="button primary" id="guide-add-space">Add a room</button><button class="button" id="guide-space">Browse & edit rooms</button><details class="journey-more"><summary>Doors, windows & furniture</summary><div><button class="button" id="guide-openings">Doors & windows</button><button class="button" id="guide-fixtures">Show or hide furniture</button></div></details></div>
+      <h1 class="workspace-heading">Home design workspace</h1>
+      <details class="journey">
+        <summary class="journey-heading"><span><strong>Design guide</strong><span class="journey-summary-description">Templates, property setup &amp; rooms</span></span><span class="journey-disclosure" aria-hidden="true"></span></summary>
+        <div class="journey-popover">
+          <nav class="journey-steps" aria-label="Design steps">
+            <button type="button" data-journey-step="start" aria-current="step"><span>01</span><strong>Start</strong></button>
+            <button type="button" data-journey-step="property"><span>02</span><strong>Home</strong></button>
+            <button type="button" data-journey-step="spaces"><span>03</span><strong>Rooms</strong></button>
+          </nav>
+          <div class="journey-content">
+            <div class="journey-panel" data-journey-panel="start">
+              <div><h3>Choose how to begin.</h3><p class="journey-context">Current design: <strong id="start-current">The Courtyard House</strong></p></div>
+              <div class="journey-actions journey-start-actions"><button class="button primary" id="start-template">Choose a template</button><button class="button" id="start-blank">Start from scratch</button><button class="journey-text-button" id="start-previous"><span data-icon="upload"></span>Open saved design</button><button class="journey-text-button" id="continue-current">Continue design →</button></div>
+            </div>
+            <div class="journey-panel" data-journey-panel="property" hidden>
+              <div><span class="journey-kicker">STEP 02 / HOME</span><h3>Set the scene.</h3><p>Choose the property size and shape your home. Add floors or extra buildings whenever you need them.</p><p class="journey-context" id="building-context"></p></div>
+              <div class="journey-actions"><button class="button primary" id="guide-property">Set up property</button><button class="button" id="quick-design-house">Choose & edit a building</button><details class="journey-more"><summary>More options</summary><div><button class="button" id="guide-site">Arrange the property</button><button class="button" id="quick-add-site">Add a building or feature</button><button class="button" id="guide-floor">Add a floor</button><button class="button" id="guide-settings">Name, roof & ceiling</button></div></details></div>
+            </div>
+            <div class="journey-panel" data-journey-panel="spaces" hidden>
+              <div><span class="journey-kicker">STEP 03 / ROOMS</span><h3>Make room for life.</h3><p>Choose a building and floor, then add rooms. Select a room on the plan to change its size, shape, or finish.</p><p class="journey-context" id="spaces-context"></p></div>
+              <div class="journey-actions"><button class="button primary" id="guide-add-space">Add a room</button><button class="button" id="guide-space">Browse & edit rooms</button><details class="journey-more"><summary>Doors, windows & furniture</summary><div><button class="button" id="guide-openings">Doors & windows</button><button class="button" id="guide-fixtures">Show or hide furniture</button></div></details></div>
+            </div>
           </div>
         </div>
-      </section>
+      </details>
 
       <section class="editor" aria-label="Home design editor">
-        <div class="editor-header"><div class="editor-title"><span data-icon="plan"></span><h2 id="editor-title">Property canvas</h2><span class="dot-separator">·</span><span id="canvas-floor-name">All floors &amp; lot</span></div><div class="editor-controls"><div class="scope-switch" aria-label="Design scope"><button id="scope-floor" aria-pressed="false">Floor</button><button id="scope-property" class="active" aria-pressed="true">Property</button></div><div class="view-switch" aria-label="Canvas view"><button id="view-2d" aria-pressed="false"><span data-icon="plan"></span><span id="view-2d-label">Site plan</span></button><button class="active" id="view-3d" aria-pressed="true"><span data-icon="cube"></span>3D view</button></div></div></div>
-        <div class="canvas-context-nav">
+        <div class="editor-header"><div class="editor-title"><span data-icon="plan"></span><h2 id="editor-title">Property canvas</h2><span class="dot-separator">·</span><span id="canvas-floor-name">All floors &amp; lot</span></div><div class="editor-controls"><div class="scope-switch" aria-label="Design scope"><button id="scope-floor" aria-pressed="false">Floor</button><button id="scope-property" class="active" aria-pressed="true">Property</button></div><div class="view-switch" aria-label="Canvas view"><button id="view-2d" aria-pressed="false"><span data-icon="plan"></span><span id="view-2d-label">Site plan</span></button><button class="active" id="view-3d" aria-pressed="true"><span data-icon="cube"></span>3D view</button></div><button id="toggle-context" aria-controls="canvas-context-nav" aria-expanded="true">Floors &amp; buildings</button></div><div class="mobile-editor-actions"><span class="mobile-save-state" id="mobile-save-state" aria-live="polite"></span><button id="toggle-properties" aria-controls="design-inspector" aria-expanded="false">Properties</button></div></div>
+        <div class="canvas-context-nav" id="canvas-context-nav">
           <div class="canvas-floor-nav"><span id="canvas-floor-label">Main house floors</span><div id="canvas-floor-list" role="group" aria-labelledby="canvas-floor-label"></div><button type="button" id="canvas-add-floor">+ Add floor</button></div>
           <div class="canvas-building-nav"><span id="canvas-building-label">Buildings</span><div id="canvas-building-list" role="group" aria-labelledby="canvas-building-label"></div></div>
         </div>
-        <div class="mobile-editor-actions"><div><span>Select an item, then open its properties.</span><span class="mobile-save-state" id="mobile-save-state" aria-live="polite"></span></div><button id="toggle-properties" aria-controls="design-inspector" aria-expanded="false">Properties</button></div>
         <div class="editor-body">
           <div class="canvas-column">
-            <div class="canvas-toolbar"><div class="tool-group" aria-label="Canvas tools"><button class="tool active" id="tool-select" aria-label="Select and move rooms" title="Select & move (V)"><span data-icon="cursor"></span></button><button class="tool" id="tool-pan" aria-label="Pan canvas" title="Pan (H)"><span data-icon="hand"></span></button><span class="tool-separator"></span><button class="tool" id="toolbar-add" aria-label="Add room" title="Add a space (R)"><span data-icon="room-add"></span></button><button class="tool active" id="toggle-dimensions" aria-label="Toggle dimensions" aria-pressed="true" title="Dimensions"><span data-icon="ruler"></span></button><span class="tool-separator"></span><button class="tool" id="undo" aria-label="Undo" title="Undo (⌘Z)" disabled><span data-icon="undo"></span></button><button class="tool" id="redo" aria-label="Redo" title="Redo (⌘⇧Z)" disabled><span data-icon="redo"></span></button></div><button class="layers-button" id="layers-button" aria-expanded="false" aria-controls="layers-popover"><span data-icon="layers"></span>Layers<span class="layers-number">3</span></button></div>
+            <div class="canvas-toolbar"><div class="tool-group" aria-label="Canvas tools"><button class="tool active" id="tool-select" aria-label="Select and move rooms" title="Select & move (V)"><span data-icon="cursor"></span></button><button class="tool" id="tool-pan" aria-label="Pan canvas" title="Pan (H)"><span data-icon="hand"></span></button><span class="tool-separator"></span><button class="tool" id="toolbar-add" aria-label="Add room" title="Add a space (R)"><span data-icon="room-add"></span><span class="tool-label">Add</span></button><button class="tool active" id="toggle-dimensions" aria-label="Toggle dimensions" aria-pressed="true" title="Dimensions"><span data-icon="ruler"></span></button><button class="tool" id="toggle-orbit" aria-label="3D rotation controls" aria-expanded="false" aria-controls="orbit-controls" title="3D rotation controls"><span data-icon="cube"></span></button><span class="tool-separator"></span><button class="tool" id="undo" aria-label="Undo" title="Undo (⌘Z)" disabled><span data-icon="undo"></span></button><button class="tool" id="redo" aria-label="Redo" title="Redo (⌘⇧Z)" disabled><span data-icon="redo"></span></button></div><button class="layers-button" id="layers-button" aria-expanded="false" aria-controls="layers-popover"><span data-icon="layers"></span>Layers<span class="layers-number">3</span></button></div>
             <div class="alignment-toolbar" id="alignment-toolbar">
               <button id="multi-select" aria-pressed="false" aria-controls="alignment-actions">Select multiple</button>
               <span id="alignment-count" aria-live="polite">Select multiple items to align</span>
@@ -137,7 +140,7 @@
           </aside>
         </div>
       </section>
-      <footer class="workspace-footer"><span><span class="footer-mark">f.</span> Designed for the way you live.</span><span>CONCEPT DESIGN <span class="footer-dot">·</span> NOT FOR CONSTRUCTION<button id="shortcuts-button"><span data-icon="keyboard"></span>Shortcuts</button></span></footer>
+      <footer class="workspace-footer"><span><span class="footer-mark">f.</span> Designed for the way you live.</span><span>CONCEPT DESIGN <span class="footer-dot">·</span> NOT FOR CONSTRUCTION</span></footer>
     </main>
   </div>
   <dialog id="app-dialog"><div class="dialog-heading"><div><span class="eyebrow" id="dialog-eyebrow">MAKE IT YOURS</span><h2 id="dialog-title">Add a space</h2></div><button class="icon-button" id="close-dialog" aria-label="Close dialog"><span data-icon="close"></span></button></div><div id="dialog-content"></div></dialog>

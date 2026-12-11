@@ -1,0 +1,118 @@
+/* Keep the editor in the viewport; longer controls scroll inside their panels. */
+html, body { height: 100%; }
+body { overflow: hidden; }
+.app-shell {
+  height: 100dvh;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.topbar { flex: 0 0 auto; }
+main {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  margin: 0 auto;
+  padding: 10px 16px 16px;
+}
+.journey { position: relative; z-index: 8; flex: 0 0 auto; margin-bottom: 8px; }
+.journey-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: -1px;
+  width: min(760px, calc(100% + 2px));
+  max-height: min(70dvh, 550px);
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid #495a4d;
+  border-radius: 8px;
+  background: #222b25;
+  box-shadow: 0 14px 35px #0008;
+}
+.editor { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: 0; }
+.editor-header, .canvas-context-nav { flex: 0 0 auto; }
+#toggle-context { display: none; }
+.canvas-context-nav {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.canvas-context-nav .canvas-floor-nav, .canvas-context-nav .canvas-building-nav {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+}
+#canvas-floor-list, #canvas-building-list { flex-wrap: nowrap; }
+#canvas-floor-list button, #canvas-building-list button, #canvas-add-floor { flex: 0 0 auto; white-space: nowrap; }
+.editor-body { position: relative; flex: 1 1 auto; min-height: 0; }
+.canvas-column { display: flex; flex-direction: column; min-height: 0; }
+.canvas-toolbar, .canvas-footer { flex: 0 0 auto; }
+#toggle-orbit[aria-expanded="true"] { background: #dcebdd; color: #274c34; }
+.alignment-toolbar { flex: 0 0 auto; max-height: 25%; overflow: auto; }
+.drawing-surface { flex: 1 1 auto; height: auto; min-height: 0; }
+.layers-popover { max-height: calc(100% - 20px); overflow-y: auto; }
+#plan { width: 100%; height: 100%; }
+.inspector { height: 100%; min-height: 0; max-height: none; overflow-y: auto; }
+.floor-totals { flex-wrap: wrap; }
+.floor-totals > div { min-width: 100px; flex: 1 1 100px; }
+.floor-totals strong { font-size: 16px; overflow-wrap: anywhere; }
+.workspace-footer { display: none; }
+
+@media (max-width: 780px) {
+  main { padding: 6px max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); }
+  .journey { margin-bottom: 6px; }
+  .journey-heading { min-height: 40px; }
+  .journey-popover { max-height: 65dvh; }
+  .editor-header { padding: 4px 8px; }
+  .canvas-context-nav { display: flex; gap: 12px; padding: 3px 8px; }
+  .canvas-context-nav .canvas-floor-nav, .canvas-context-nav .canvas-building-nav { display: flex; gap: 4px; }
+  #canvas-floor-list, #canvas-building-list { overflow: visible; padding: 0; }
+  .canvas-column { flex: 1 1 auto; }
+  .canvas-toolbar { flex-wrap: nowrap; }
+  .canvas-toolbar .tool-group { display: flex; flex: 1 1 auto; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+  .layers-button { flex: 0 0 44px; }
+  .canvas-footer { display: none; }
+  .inspector {
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: 6;
+    width: min(100%, 380px);
+    height: 100%;
+    max-height: none;
+    overflow-y: auto;
+    background: #1d2821;
+    box-shadow: -10px 0 25px #0005;
+    border-left: 1px solid #3c463d;
+    border-top: 0;
+    padding: 12px;
+  }
+  #return-to-canvas { margin-bottom: 12px; }
+}
+@media (max-height: 500px) {
+  .topbar { height: 52px; min-height: 52px; }
+  main { padding-top: 4px; padding-bottom: 4px; }
+  .journey { margin-bottom: 4px; }
+  .journey-heading { min-height: 32px; }
+  .editor-header { height: auto; min-height: 44px; padding-top: 3px; padding-bottom: 3px; }
+  .canvas-context-nav { padding-top: 2px; padding-bottom: 2px; }
+  #toggle-context { display: inline-flex; align-items: center; min-height: 44px; padding: 4px 8px; border: 1px solid #526458; border-radius: 5px; color: #d3e2d6; font-size: 11px; }
+  .canvas-footer { display: none; }
+  .orbit-controls { max-height: 100%; overflow-y: auto; top: 0; }
+}
+@media (max-width: 780px) and (max-height: 500px) {
+  .editor-header { grid-template-columns: minmax(0, 1fr) auto; }
+  .editor-title { display: none; }
+  .mobile-save-state { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+  .editor-controls { grid-column: 1; grid-row: 1; justify-content: flex-start; }
+  .mobile-editor-actions { grid-column: 2; grid-row: 1; }
+}
+@media (max-height: 320px) {
+  body { overflow-y: auto; }
+  .app-shell { height: 420px; min-height: 420px; }
+  main { min-height: 360px; }
+  .editor { min-height: 220px; }
+}

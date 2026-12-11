@@ -1,18 +1,51 @@
 .journey {
-  margin: 0 0 20px;
-  padding: 22px;
+  margin: 0 0 12px;
+  padding: 0 16px;
   border: 1px solid #3c4a40;
   border-radius: 8px;
   background: #222b25;
 }
-.journey-heading { margin-bottom: 12px; }
-.journey-heading .eyebrow, .journey-kicker {
+.workspace-heading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.journey-heading {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #e5eee7;
+  cursor: pointer;
+  list-style: none;
+}
+.journey-heading::-webkit-details-marker { display: none; }
+.journey-heading strong { font-size: 13px; }
+.journey-summary-description { margin-left: 12px; color: #a6b8aa; font-size: 12px; }
+.journey-disclosure::after { content: "+"; color: #b9e4cb; font-size: 22px; }
+.journey[open] .journey-disclosure::after { content: "−"; }
+.journey-heading:focus-visible { outline: 2px solid #b9e4cb; outline-offset: -2px; }
+.tool#toolbar-add {
+  width: auto;
+  gap: 6px;
+  padding: 0 10px;
+  background: #dcebdd;
+  color: #274c34;
+}
+.tool-label { font-size: 12px; font-weight: 700; }
+.journey-kicker {
   color: #a9d8b8;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.1px;
 }
-.journey h2 { margin: 6px 0 0; color: #f0f3ef; font-size: 20px; }
 .journey-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .journey-steps button {
   display: grid;
@@ -40,8 +73,7 @@
 .journey-panel[data-journey-panel="start"] > div:first-child { flex: 0 0 auto; }
 .journey-panel[data-journey-panel="start"] .journey-context { font-size: 11px; }
 .journey-panel[data-journey-panel="start"] .journey-context strong { color: #f0f3ef; }
-.journey-text-button { color: #c5e9d1; font-weight: 700; cursor: pointer; }
-.journey-text-button { display: inline-flex; align-items: center; gap: 7px; padding: 8px; }
+.journey-text-button { display: inline-flex; align-items: center; gap: 7px; padding: 8px; color: #c5e9d1; font-weight: 700; cursor: pointer; }
 .journey-text-button .icon { width: 16px; height: 16px; }
 .journey-more { position: relative; }
 .journey-more summary {
@@ -84,8 +116,22 @@
   .journey-actions { justify-content: flex-start; }
 }
 @media (max-width: 780px) {
-  .journey { margin-bottom: 14px; padding: 15px; }
-  .journey-heading { margin-bottom: 10px; }
+  .journey { margin-bottom: 10px; padding: 0 12px; }
+  .journey-summary-description { display: none; }
+  .editor-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
+  .editor-title { min-width: 0; }
+  .editor-controls { grid-column: 1 / -1; grid-row: 2; }
+  .mobile-editor-actions { grid-column: 2; grid-row: 1; padding: 0; border: 0; gap: 8px; }
+  .mobile-save-state { margin: 0; text-align: right; }
+  .canvas-context-nav .canvas-floor-nav, .canvas-context-nav .canvas-building-nav { gap: 4px; }
+  .canvas-floor-nav > span, .canvas-building-nav > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
   .journey-steps { gap: 5px; }
   .journey-steps button { min-height: 44px; display: flex; align-items: center; gap: 6px; padding: 8px; }
   .journey-content { padding: 12px; }
@@ -95,5 +141,12 @@
   .journey-start-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
   .journey-start-actions > button { width: 100%; min-width: 0; justify-content: center; padding-inline: 8px; font-size: 12px; }
   .journey-start-actions .journey-text-button { min-height: 44px; border: 1px solid #495a4d; border-radius: 5px; }
-  .canvas-context-nav { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 8px 12px; }
+}
+@media (max-width: 400px) {
+  .mobile-save-state { max-width: 80px; }
+  .editor-title .dot-separator, .editor-title #canvas-floor-name { display: none; }
+}
+@media (max-width: 360px) {
+  .tool#toolbar-add { width: 44px; padding: 0; }
+  .tool-label { display: none; }
 }

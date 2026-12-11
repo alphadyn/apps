@@ -1,7 +1,7 @@
 import { TYPES, SITE_STRUCTURE_TYPES, createProject, defaultProperty, floorArea, projectStats, propertyStats, bounds, isOutdoor, exteriorRoomWalls, roomOutline, roomArea, roomCentroid, validateRoom, validateProject, validateProperty, makeRoom, parseProject, readProjectFile, hasRectangularOutline } from "./model.js?v=20261210-7";
 import { renderPropertyView } from "./property-view.js?v=20261210-5";
 import { propertyFeatures, propertyItem, movePropertyItem, resizePropertyItem, updatePropertyItem, addPropertyItem, removePropertyItem } from "./property-edit.js?v=20261207-1";
-import { setupResponsiveUI } from "./responsive-ui.js?v=20261206-1";
+import { setupResponsiveUI } from "./responsive-ui.js?v=20261210-1";
 import { setupLayersUI } from "./layers-ui.js";
 import { renderFloor3D } from "./floor-view.js?v=20261205-1";
 import { cameraFromDrag, createCamera, DEFAULT_CAMERA, normalizeCamera } from "./camera.js";
@@ -293,7 +293,8 @@ function render() {
   $("#tool-pan").classList.toggle("active", tool === "pan");
   $("#drawing-surface").classList.toggle("pan-mode", tool === "pan");
   $("#drawing-surface").classList.toggle("orbit-mode", view === "3d" && tool !== "pan");
-  $("#orbit-controls").hidden = view !== "3d";
+  $("#toggle-orbit").hidden = view !== "3d";
+  $("#orbit-controls").hidden = view !== "3d" || $("#toggle-orbit").getAttribute("aria-expanded") !== "true";
   updateCameraControls();
   for (const value of ["floor", "property"]) {
     $(`#scope-${value}`).classList.toggle("active", scope === value);
@@ -325,7 +326,6 @@ function render() {
   $("#canvas-help").textContent = tool === "pan" ? "Drag the canvas to pan · V to select" : view === "3d" ? "Drag to rotate · Click to edit · H to pan" : scope === "property" ? "Click to edit · Drag item to move or handle to resize" : "Click a room to edit · Drag to rearrange";
   renderPlan(); renderInspector();
   updateScale();
-  $(".meta-date").textContent = `${project.style.toUpperCase()} RESIDENTIAL`;
   updateChangeActions();
 }
 function updateScale() {
@@ -953,7 +953,7 @@ function svgPoint(event) {
 hydrateIcons();
 const responsiveUI = setupResponsiveUI();
 const layersUI = setupLayersUI({ button: $("#layers-button"), popover: $("#layers-popover"), openButton: $("#guide-fixtures") });
-const journeySteps = ["start", "property", "spaces"];
+const journey = $(".journey");
 let journeyStep = "start";
 function setJourneyStep(step) {
   journeyStep = step;
@@ -964,22 +964,26 @@ function setJourneyStep(step) {
   document.querySelectorAll("[data-journey-panel]").forEach(panel => { panel.hidden = panel.dataset.journeyPanel !== step; });
 }
 function showEditor() {
-  $(".editor").scrollIntoView({ block: "start" });
+  journey.open = false;
   $("#tool-select").focus({ preventScroll: true });
 }
 document.querySelectorAll("[data-journey-step]").forEach(button => {
   button.onclick = () => setJourneyStep(button.dataset.journeyStep);
 });
 setJourneyStep(journeyStep);
-for (const list of [$("#canvas-floor-list"), $("#canvas-building-list")]) {
-  list.addEventListener("focusin", event => {
-    const button = event.target.closest("button");
-    if (!button || list.scrollWidth <= list.clientWidth) return;
-    const bounds = list.getBoundingClientRect(), item = button.getBoundingClientRect();
-    if (item.left < bounds.left) list.scrollLeft += item.left - bounds.left - 4;
-    else if (item.right > bounds.right) list.scrollLeft += item.right - bounds.right + 4;
-  });
-}
+$(".journey-content").addEventListener("click", event => {
+  if (event.target.closest("button")) journey.open = false;
+});
+document.addEventListener("click", event => {
+  if (journey.open && !journey.contains(event.target)) journey.open = false;
+});
+$("#canvas-context-nav").addEventListener("focusin", event => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  const container = $("#canvas-context-nav"), bounds = container.getBoundingClientRect(), item = button.getBoundingClientRect();
+  if (item.left < bounds.left) container.scrollLeft += item.left - bounds.left - 4;
+  else if (item.right > bounds.right) container.scrollLeft += item.right - bounds.right + 4;
+});
 $("#sample-count").textContent = SAMPLE_DESIGNS.length;
 document.addEventListener("click", event => {
   const building = event.target.closest("#canvas-building-list [data-view-building]");
@@ -1302,14 +1306,12 @@ $("#guide-openings").onclick = () => architecturalFeatures();
 $("#guide-fixtures").onclick = () => {
   view = "2d"; setScope("floor");
   layersUI.open();
-  $("#layers-button").scrollIntoView({ block: "center" });
   $("#layer-furniture").focus({ preventScroll: true });
 };
 $("#quick-design-house").onclick = () => {
   const building = currentBuilding();
   const id = building ? `building-${project.property.layout.structures.indexOf(building)}` : "house";
   view = "2d"; viewBuilding(id);
-  $("#drawing-surface").scrollIntoView({ block: "center" });
   revealSiteProperties();
 };
 $("#quick-add-site").onclick = () => { view = "2d"; tool = "select"; setScope("property"); addToCanvas(); };
@@ -1336,6 +1338,11 @@ $("#alignment-toolbar").addEventListener("click", event => {
 });
 $("#camera-yaw").oninput = event => setCamera({ ...camera, yaw: Number(event.target.value) });
 $("#camera-pitch").oninput = event => setCamera({ ...camera, pitch: Number(event.target.value) });
+$("#toggle-orbit").onclick = () => {
+  const open = $("#toggle-orbit").getAttribute("aria-expanded") !== "true";
+  $("#toggle-orbit").setAttribute("aria-expanded", String(open));
+  $("#orbit-controls").hidden = !open;
+};
 $("#reset-camera").onclick = () => { camera = { ...DEFAULT_CAMERA }; zoom = 1; pan = { x: 0, y: 0 }; render(); };
 $("#tool-select").onclick = () => setTool("select");
 $("#tool-pan").onclick = () => setTool("pan");
@@ -1348,7 +1355,7 @@ $("#zoom-out").onclick = () => setZoom(zoom - .1);
 $("#zoom-fit").onclick = () => { zoom = 1; pan = { x: 0, y: 0 }; render(); };
 $("#close-dialog").onclick = closeDialog;
 $("#app-dialog").addEventListener("click", event => { if (event.target === $("#app-dialog")) { const r = event.currentTarget.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) closeDialog(); } });
-$("#shortcuts-button").onclick = shortcutsDialog;
+$("#shortcuts-button").onclick = () => { responsiveUI.closeNavigation(); shortcutsDialog(); };
 $("#about-button").onclick = () => {
   responsiveUI.closeNavigation();
   showDialog("A space for possibility.", '<p class="dialog-description">Forma is your personal contemporary home-design studio. Compose spaces, explore proportions, and imagine everyday life in a home that feels like you.</p><p class="dialog-description">Your project stays in this browser. Download a project file to keep a backup or continue in another browser. No account, no cloud, just room to create.</p><p class="dialog-note">The Forma logo returns to this workspace. Concept planning only. Walls, doors, windows, and furniture are illustrative; plans are not code-checked or construction-ready.</p>', "WELCOME TO FORMA");
@@ -1360,7 +1367,20 @@ document.addEventListener("keydown", event => {
   }
   if (["opening", "site", "site-resize"].includes(drag?.mode)) { event.preventDefault(); return; }
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") { event.preventDefault(); applyChanges(); return; }
-  if (editing || $("#app-dialog").open) return;
+  if ($("#app-dialog").open) return;
+  if (event.key === "Escape" && journey.open) {
+    event.preventDefault();
+    journey.open = false;
+    $(".journey-heading").focus({ preventScroll: true });
+    return;
+  }
+  if (event.key === "Escape" && !$("#orbit-controls").hidden) {
+    event.preventDefault();
+    $("#toggle-orbit").click();
+    $("#toggle-orbit").focus({ preventScroll: true });
+    return;
+  }
+  if (editing) return;
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") { event.preventDefault(); history(event.shiftKey); }
   else if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); roomDirectory(); }
   else if (event.key === "Escape") {

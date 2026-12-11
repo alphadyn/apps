@@ -5,13 +5,7 @@
   border-radius: 8px;
   background: #222b25;
 }
-.journey-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: end;
-  gap: 20px;
-  margin-bottom: 16px;
-}
+.journey-heading { margin-bottom: 12px; }
 .journey-heading .eyebrow, .journey-kicker {
   color: #a9d8b8;
   font-size: 10px;
@@ -19,19 +13,12 @@
   letter-spacing: 1.1px;
 }
 .journey h2 { margin: 6px 0 0; color: #f0f3ef; font-size: 20px; }
-.journey-heading p {
-  max-width: 310px;
-  margin: 0;
-  color: #b7c5ba;
-  font-size: 12px;
-  line-height: 1.5;
-}
 .journey-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .journey-steps button {
   display: grid;
   grid-template-columns: 30px minmax(0, 1fr);
   gap: 2px 8px;
-  padding: 12px;
+  padding: 9px 12px;
   border: 1px solid #495a4d;
   border-radius: 5px;
   color: #c7d4ca;
@@ -41,20 +28,19 @@
 .journey-steps button[aria-current="step"] { border-color: #a9d8b8; background: #344a3a; color: #f1f8f2; }
 .journey-steps button > span { grid-row: span 2; color: #a9d8b8; font-size: 11px; font-weight: 700; }
 .journey-steps button strong { font-size: 13px; }
-.journey-steps button small { color: #b7c5ba; font-size: 11px; }
-.journey-content { margin-top: 14px; padding: 20px; border-radius: 6px; background: #1b241e; }
-.journey-panel { display: flex; justify-content: space-between; align-items: center; gap: 24px; }
+.journey-content { margin-top: 10px; padding: 14px 16px; border-radius: 6px; background: #1b241e; }
+.journey-panel { display: flex; justify-content: space-between; align-items: center; gap: 18px; }
 .journey-panel > div:first-child { max-width: 520px; }
-.journey-panel h3 { margin: 6px 0; color: #f0f3ef; font-size: 18px; }
+.journey-panel h3 { margin: 0 0 4px; color: #f0f3ef; font-size: 16px; }
 .journey-panel p { margin: 0; color: #b7c5ba; font-size: 12px; line-height: 1.6; }
-.journey-panel .journey-context { margin-top: 8px; color: #d3ecda; }
+.journey-panel .journey-context { margin-top: 4px; color: #d3ecda; }
 .journey-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }
-.journey-actions .button { min-height: 40px; }
-.journey-panel[data-journey-panel="start"] { flex-wrap: wrap; }
+.journey-actions .button { min-height: 38px; }
 .journey-panel[data-journey-panel="start"] .journey-actions { justify-content: flex-start; }
-.journey-current { flex: 1 0 100%; margin-top: -12px !important; color: #b7c5ba; }
-.journey-current button, .journey-text-button { color: #c5e9d1; font-weight: 700; cursor: pointer; }
-.journey-current button { padding: 4px 0; text-align: left; }
+.journey-panel[data-journey-panel="start"] > div:first-child { flex: 0 0 auto; }
+.journey-panel[data-journey-panel="start"] .journey-context { font-size: 11px; }
+.journey-panel[data-journey-panel="start"] .journey-context strong { color: #f0f3ef; }
+.journey-text-button { color: #c5e9d1; font-weight: 700; cursor: pointer; }
 .journey-text-button { display: inline-flex; align-items: center; gap: 7px; padding: 8px; }
 .journey-text-button .icon { width: 16px; height: 16px; }
 .journey-more { position: relative; }
@@ -73,28 +59,41 @@
 .journey-more[open] summary::after { content: "⌃"; }
 .journey-more > div { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
 .journey-more .button { justify-content: flex-start; }
-.journey-footer { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-top: 14px; }
-.journey-footer p { margin: 0; color: #b7c5ba; font-size: 11px; line-height: 1.5; }
-.journey-footer > div { display: flex; gap: 8px; white-space: nowrap; }
-.journey-footer button { padding: 8px; color: #d3ecda; cursor: pointer; font-size: 12px; }
-.journey-footer button:disabled { opacity: .4; cursor: default; }
-.journey-steps button:focus-visible, .journey-footer button:focus-visible, .journey-current button:focus-visible, .journey-text-button:focus-visible, .journey-more summary:focus-visible { outline: 2px solid #b9e4cb; outline-offset: 2px; }
+.journey-steps button:focus-visible, .journey-text-button:focus-visible, .journey-more summary:focus-visible { outline: 2px solid #b9e4cb; outline-offset: 2px; }
+.canvas-context-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  padding: 9px 16px;
+  border-bottom: 1px solid #3c463d;
+  background: #222b25;
+}
+.canvas-context-nav .canvas-floor-nav, .canvas-context-nav .canvas-building-nav {
+  flex: 1 1 max-content;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.alignment-toolbar #multi-select[aria-pressed="false"] ~ #alignment-count,
+.alignment-toolbar #multi-select[aria-pressed="false"] ~ .alignment-actions { display: none; }
 @media (max-width: 1000px) {
   .journey-panel { align-items: flex-start; flex-direction: column; gap: 14px; }
   .journey-actions { justify-content: flex-start; }
-  .journey-current { margin-top: -4px !important; }
 }
 @media (max-width: 780px) {
   .journey { margin-bottom: 14px; padding: 15px; }
-  .journey-heading { display: block; }
-  .journey-heading p { max-width: none; margin-top: 7px; }
+  .journey-heading { margin-bottom: 10px; }
   .journey-steps { gap: 5px; }
-  .journey-steps button { display: block; min-height: 54px; padding: 8px; }
-  .journey-steps button > span, .journey-steps button strong { display: block; }
-  .journey-steps button small { display: none; }
-  .journey-content { padding: 15px; }
+  .journey-steps button { min-height: 44px; display: flex; align-items: center; gap: 6px; padding: 8px; }
+  .journey-content { padding: 12px; }
   .journey-actions { justify-content: flex-start; }
-  .journey-actions .button, .journey-more summary, .journey-footer button { min-height: 44px; }
-  .journey-footer { align-items: flex-start; flex-direction: column; gap: 4px; }
+  .journey-actions .button, .journey-more summary { min-height: 44px; }
   .journey-more > div { align-items: stretch; }
+  .journey-start-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .journey-start-actions > button { width: 100%; min-width: 0; justify-content: center; padding-inline: 8px; font-size: 12px; }
+  .journey-start-actions .journey-text-button { min-height: 44px; border: 1px solid #495a4d; border-radius: 5px; }
+  .canvas-context-nav { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 8px 12px; }
 }

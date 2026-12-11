@@ -758,7 +758,7 @@ function sampleDetails(id) {
     $("#sample-detail-art").innerHTML = sampleArtwork(design, `${design.name}, ${isFloor ? design.floors.find(f => f.id === value).name : value === "2d" ? "site plan" : "whole-house concept"}`, isFloor ? "3d" : value, isFloor ? value : null);
   };
   $("#use-sample").onclick = () => {
-    if (openDesign(design)) { closeDialog(); responsiveUI.closeNavigation(); beginJourney(); toast(`${design.name} is ready. Make it your own.`); }
+    if (openDesign(design)) { closeDialog(); responsiveUI.closeNavigation(); showEditor(); toast(`${design.name} is ready. Make it your own.`); }
   };
 }
 function addRoom(type) {
@@ -833,7 +833,7 @@ function newProjectDialog(onCancel = closeDialog) {
       setUnitSystem($("#new-unit-system").value);
       render();
       closeDialog();
-      beginJourney();
+      showEditor();
       toast("New project ready. Set your property or add a space.");
     }
   };
@@ -926,7 +926,7 @@ function importProject() {
   confirm.onclick = () => {
     if (!pending) return;
     if (openDesign(pending)) {
-      closeDialog(); responsiveUI.closeNavigation(); beginJourney(); toast("Design opened. You can continue editing.");
+      closeDialog(); responsiveUI.closeNavigation(); showEditor(); toast("Design opened. You can continue editing.");
     }
   };
 }
@@ -955,27 +955,21 @@ const responsiveUI = setupResponsiveUI();
 const layersUI = setupLayersUI({ button: $("#layers-button"), popover: $("#layers-popover"), openButton: $("#guide-fixtures") });
 const journeySteps = ["start", "property", "spaces"];
 let journeyStep = "start";
-function setJourneyStep(step, focus = false) {
+function setJourneyStep(step) {
   journeyStep = step;
   document.querySelectorAll("[data-journey-step]").forEach(button => {
     if (button.dataset.journeyStep === step) button.setAttribute("aria-current", "step");
     else button.removeAttribute("aria-current");
   });
   document.querySelectorAll("[data-journey-panel]").forEach(panel => { panel.hidden = panel.dataset.journeyPanel !== step; });
-  $("#journey-back").disabled = step === journeySteps[0];
-  $("#journey-next").disabled = step === journeySteps[journeySteps.length - 1];
-  if (focus) $(`[data-journey-step="${step}"]`).focus();
 }
-function beginJourney() {
-  setJourneyStep("property");
-  $("#journey-heading").scrollIntoView({ block: "start" });
-  $('[data-journey-step="property"]').focus({ preventScroll: true });
+function showEditor() {
+  $(".editor").scrollIntoView({ block: "start" });
+  $("#tool-select").focus({ preventScroll: true });
 }
 document.querySelectorAll("[data-journey-step]").forEach(button => {
   button.onclick = () => setJourneyStep(button.dataset.journeyStep);
 });
-$("#journey-back").onclick = () => setJourneyStep(journeySteps[journeySteps.indexOf(journeyStep) - 1], true);
-$("#journey-next").onclick = () => setJourneyStep(journeySteps[journeySteps.indexOf(journeyStep) + 1], true);
 setJourneyStep(journeyStep);
 for (const list of [$("#canvas-floor-list"), $("#canvas-building-list")]) {
   list.addEventListener("focusin", event => {
@@ -1294,7 +1288,7 @@ $("#canvas-add-floor").onclick = addFloorDialog;
 $("#start-blank").onclick = () => newProjectDialog();
 $("#start-template").onclick = sampleGallery;
 $("#start-previous").onclick = importProject;
-$("#continue-current").onclick = beginJourney;
+$("#continue-current").onclick = showEditor;
 $("#guide-property").onclick = propertyDialog;
 $("#guide-site").onclick = () => {
   view = "2d"; tool = "select"; setScope("property");

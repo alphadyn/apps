@@ -246,7 +246,7 @@ function render() {
   }
   if (view !== "2d" || !(project.features || []).some(feature => feature.id === selectedOpening && (scope === "property" ? feature.type === "gate" : feature.roomId === selected && feature.floorId === activeFloor))) selectedOpening = null;
   const stats = projectStats(project);
-  $("#start-current").textContent = `Currently editing: ${project.name}.`;
+  $("#start-current").textContent = project.name;
   const activeBuildingName = currentBuilding()?.name || "Main house";
   $("#building-context").textContent = `Selected building: ${activeBuildingName}. Use the Buildings row above the canvas to choose another.`;
   const floorOwner = findFloor(project, activeFloor);
@@ -255,12 +255,6 @@ function render() {
   $("#rename-project").textContent = project.name;
   $("#floor-count").textContent = stats.floors;
   $("#room-count").textContent = stats.rooms;
-  $("#stat-area").innerHTML = areaText(stats.area).replace(/ ([^ ]+)$/, " <small>$1</small>");
-  $("#stat-bedrooms").innerHTML = `${stats.bedrooms} <small>${stats.bedrooms === 1 ? "room" : "rooms"}</small>`;
-  $("#stat-bathrooms").innerHTML = `${stats.bathrooms} <small>${stats.bathrooms === 1 ? "room" : "rooms"}</small>`;
-  $("#stat-floors").innerHTML = `${stats.floors} <small>${stats.floors === 1 ? "level" : "levels"}</small>`;
-  $(".floor-mini").innerHTML = `G${stats.floors > 1 ? ` <span>${String(stats.floors - 1).padStart(2, "0")}</span>` : ""}`;
-  $(".floor-mini").hidden = stats.floors !== project.floors.length;
   const floors = currentFloors(), building = currentBuilding();
   $("#canvas-floor-label").textContent = `${building?.name || "Main house"} floors`;
   $("#canvas-floor-label").title = $("#canvas-floor-label").textContent;
@@ -959,8 +953,8 @@ function svgPoint(event) {
 hydrateIcons();
 const responsiveUI = setupResponsiveUI();
 const layersUI = setupLayersUI({ button: $("#layers-button"), popover: $("#layers-popover"), openButton: $("#guide-fixtures") });
-const journeySteps = ["property", "building", "spaces"];
-let journeyStep = "property";
+const journeySteps = ["start", "property", "spaces"];
+let journeyStep = "start";
 function setJourneyStep(step, focus = false) {
   journeyStep = step;
   document.querySelectorAll("[data-journey-step]").forEach(button => {

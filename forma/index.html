@@ -26,8 +26,8 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css?v=20261128-1">
   <link rel="stylesheet" href="responsive.css?v=20261206-1">
-  <link rel="stylesheet" href="workflow.css?v=20261130-2">
-  <script type="module" src="app.js?v=20261207-1"></script>
+  <link rel="stylesheet" href="workflow.css?v=20261210-1">
+  <script type="module" src="app.js?v=20261210-2"></script>
   <link rel="stylesheet" href="../assets/responsive.css">
 </head>
 <body>
@@ -76,45 +76,30 @@
     </header>
 
     <main>
-      <div class="page-heading"><div><div class="eyebrow">A PLACE TO BEGIN</div><h1>Make a place your own<span>.</span></h1><p>From the property to the rooms inside, take it one step at a time.</p></div><div class="project-meta"><span class="status-pill"><i></i> In progress</span><span class="meta-date">CONCEPT DESIGN STUDIO</span></div></div>
-      <section class="start-design" aria-labelledby="start-heading">
-        <div class="start-design-heading"><div><span class="eyebrow">YOUR STARTING POINT</span><h2 id="start-heading">How would you like to begin?</h2></div><p>Choose a starting point, or keep working on the design below.</p></div>
-        <div class="start-options">
-          <button class="start-option" id="start-template"><span class="start-icon" data-icon="sparkles"></span><span><strong>Start with a template</strong><small>Explore ready-made designs and make one yours.</small></span><span class="start-arrow" aria-hidden="true">↗</span></button>
-          <button class="start-option" id="start-blank"><span class="start-icon" data-icon="plus"></span><span><strong>Start from scratch</strong><small>Begin with an empty floor and build your own plan.</small></span><span class="start-arrow" aria-hidden="true">↗</span></button>
-          <button class="start-option" id="start-previous"><span class="start-icon" data-icon="upload"></span><span><strong>Open a previous design</strong><small>Choose a design file you saved to your device.</small></span><span class="start-arrow" aria-hidden="true">↗</span></button>
-        </div>
-        <div class="start-current"><span id="start-current">Your current design is ready below.</span> <button type="button" id="continue-current">Continue this design →</button></div>
-      </section>
-      <section class="summary-grid" aria-label="Project overview">
-        <div class="summary-card"><span class="summary-icon" data-icon="area"></span><div><span class="summary-label">TOTAL FLOOR AREA</span><strong id="stat-area">205.0 <small>m²</small></strong></div><span class="summary-note">All floors</span></div>
-        <div class="summary-card"><span class="summary-icon" data-icon="bed"></span><div><span class="summary-label">BEDROOMS</span><strong id="stat-bedrooms">3 <small>rooms</small></strong></div><span class="stat-decoration">↗</span></div>
-        <div class="summary-card"><span class="summary-icon" data-icon="bath"></span><div><span class="summary-label">BATHROOMS</span><strong id="stat-bathrooms">2 <small>rooms</small></strong></div><span class="stat-decoration">↗</span></div>
-        <div class="summary-card"><span class="summary-icon" data-icon="floors"></span><div><span class="summary-label">FLOORS</span><strong id="stat-floors">2 <small>levels</small></strong></div><span class="floor-mini">G <span>01</span></span></div>
-      </section>
-
+      <div class="page-heading"><div><div class="eyebrow">YOUR HOME, YOUR WAY</div><h1>Design a home that feels like you<span>.</span></h1><p>Start with a template or a blank plan, then shape it one step at a time.</p></div><div class="project-meta"><span class="status-pill"><i></i> In progress</span><span class="meta-date">CONCEPT DESIGN STUDIO</span></div></div>
       <section class="journey" aria-labelledby="journey-heading">
-        <div class="journey-heading"><div><span class="eyebrow">YOUR DESIGN JOURNEY</span><h2 id="journey-heading">A little at a time.</h2></div><p>Follow the steps in order, or go back to any step whenever you like.</p></div>
+        <div class="journey-heading"><div><span class="eyebrow">A SIMPLE PLACE TO START</span><h2 id="journey-heading">Create your home in three steps.</h2></div><p>Start simple. Add details whenever you’re ready.</p></div>
         <nav class="journey-steps" aria-label="Design steps">
-          <button type="button" data-journey-step="property" aria-current="step"><span>01</span><strong>Property</strong><small>The land around it</small></button>
-          <button type="button" data-journey-step="building"><span>02</span><strong>Buildings</strong><small>Shape and floors</small></button>
-          <button type="button" data-journey-step="spaces"><span>03</span><strong>Spaces</strong><small>Rooms and details</small></button>
+          <button type="button" data-journey-step="start" aria-current="step"><span>01</span><strong>Start</strong><small>Choose a starting point</small></button>
+          <button type="button" data-journey-step="property"><span>02</span><strong>Property & building</strong><small>Set the scene</small></button>
+          <button type="button" data-journey-step="spaces"><span>03</span><strong>Rooms</strong><small>Make it yours</small></button>
         </nav>
         <div class="journey-content">
-          <div class="journey-panel" data-journey-panel="property">
-            <div><span class="journey-kicker">STEP 01 / PROPERTY</span><h3>Start with the land.</h3><p>Set the size of your property, then arrange the driveway, trees, and other features around your buildings.</p></div>
-            <div class="journey-actions"><button class="button primary" id="guide-property">Set up property</button><button class="button" id="guide-site">Arrange the property</button></div>
+          <div class="journey-panel" data-journey-panel="start">
+            <div><span class="journey-kicker">STEP 01 / START</span><h3>Pick a starting point.</h3><p>Use a ready-made home as inspiration, or open a blank plan and build from the ground up.</p></div>
+            <div class="journey-actions journey-start-actions"><button class="button primary" id="start-template">Choose a template</button><button class="button" id="start-blank">Start from scratch</button><button class="journey-text-button" id="start-previous"><span data-icon="upload"></span>Open a saved design</button></div>
+            <p class="journey-current">Already started? <button type="button" id="continue-current">Continue <span id="start-current">your current design</span> →</button></p>
           </div>
-          <div class="journey-panel" data-journey-panel="building" hidden>
-            <div><span class="journey-kicker">STEP 02 / BUILDINGS</span><h3>Shape your buildings.</h3><p>Choose a building on the canvas to adjust it, or add another to the property. Add floors as needed; roof and ceiling settings apply to the project.</p><p class="journey-context" id="building-context"></p></div>
-            <div class="journey-actions"><button class="button primary" id="quick-design-house">Choose & edit a building</button><button class="button" id="quick-add-site">Add a building or feature</button><button class="button" id="guide-settings">Name, roof & ceiling</button><button class="button" id="guide-floor">Add a floor</button></div>
+          <div class="journey-panel" data-journey-panel="property" hidden>
+            <div><span class="journey-kicker">STEP 02 / PROPERTY & BUILDING</span><h3>Set the scene.</h3><p>Choose the property size and shape your home. Add floors or extra buildings whenever you need them.</p><p class="journey-context" id="building-context"></p></div>
+            <div class="journey-actions"><button class="button primary" id="guide-property">Set up property</button><button class="button" id="quick-design-house">Choose & edit a building</button><details class="journey-more"><summary>More options</summary><div><button class="button" id="guide-site">Arrange the property</button><button class="button" id="quick-add-site">Add a building or feature</button><button class="button" id="guide-floor">Add a floor</button><button class="button" id="guide-settings">Name, roof & ceiling</button></div></details></div>
           </div>
           <div class="journey-panel" data-journey-panel="spaces" hidden>
-            <div><span class="journey-kicker">STEP 03 / SPACES</span><h3>Make room for life.</h3><p>Choose a building and floor above the canvas, then add spaces. Select a room to change its size, shape, or floor finish.</p><p class="journey-context" id="spaces-context"></p></div>
-            <div class="journey-actions"><button class="button primary" id="guide-add-space">Add a space</button><button class="button" id="guide-space">Edit a space</button><button class="button" id="guide-openings">Doors & windows</button><button class="button" id="guide-fixtures">Show or hide furniture</button></div>
+            <div><span class="journey-kicker">STEP 03 / ROOMS</span><h3>Make room for life.</h3><p>Choose a building and floor, then add rooms. Select a room on the plan to change its size, shape, or finish.</p><p class="journey-context" id="spaces-context"></p></div>
+            <div class="journey-actions"><button class="button primary" id="guide-add-space">Add a room</button><button class="button" id="guide-space">Browse & edit rooms</button><details class="journey-more"><summary>Doors, windows & furniture</summary><div><button class="button" id="guide-openings">Doors & windows</button><button class="button" id="guide-fixtures">Show or hide furniture</button></div></details></div>
           </div>
         </div>
-        <div class="journey-footer"><p>Changes are a draft until you choose <strong>Apply changes</strong>. Export a project file to keep a copy.</p><div><button type="button" id="journey-back">← Previous</button><button type="button" id="journey-next">Next step →</button></div></div>
+        <div class="journey-footer"><p>Your design stays a draft until you choose <strong>Apply changes</strong>.</p><div><button type="button" id="journey-back">← Back</button><button type="button" id="journey-next">Next step →</button></div></div>
       </section>
 
       <section class="editor" aria-label="Home design editor">

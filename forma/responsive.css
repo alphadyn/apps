@@ -84,16 +84,6 @@ body.navigation-open { overflow: hidden; }
   .header-actions .button-label, .header-actions .export-button>span:last-child, .project-badge { display: none; }
   .header-actions .export-button>span:first-child { display: inline-flex; }
   main { padding: 18px max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); }
-  .page-heading { margin-bottom: 14px; padding: 0; }
-  .page-heading h1 { font-size: 22px; max-width: none; }
-  .page-heading p, .page-heading .eyebrow { display: none; }
-  .summary-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 16px; }
-  .summary-card { padding: 10px 7px; min-height: 66px; display: block; min-width: 0; }
-  .summary-card .summary-icon, .summary-note, .stat-decoration, .floor-mini { display: none; }
-  .summary-label { font-size: 7px; letter-spacing: .4px; }
-  .summary-label { white-space: normal; overflow-wrap: anywhere; }
-  .summary-card strong { font-size: 19px; overflow-wrap: anywhere; }
-  .summary-card strong small { display: block; font-size: 10px; margin-top: 3px; }
   .editor-header { height: auto; min-height: 62px; padding: 12px; flex-wrap: wrap; gap: 10px; }
   .editor-title { flex-basis: 100%; }
   .editor-title h2 { font-size: 13px; }

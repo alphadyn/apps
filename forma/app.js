@@ -157,8 +157,9 @@ function updateChangeActions() {
   $("#apply-button").disabled = !pending && saved;
   $("#revert-button").disabled = !pending;
   const status = !saved ? "Not saved locally" : pending ? "Changes not applied" : "All changes applied";
+  const mobileStatus = !saved ? "Not saved" : pending ? "Unapplied" : "Applied";
   $("#save-state").innerHTML = `<i></i>${status}`;
-  if ($("#mobile-save-state").textContent !== status) $("#mobile-save-state").textContent = status;
+  if ($("#mobile-save-state").textContent !== mobileStatus) $("#mobile-save-state").textContent = mobileStatus;
 }
 function applyChanges() {
   if (!hasPendingChanges() && saved) return;

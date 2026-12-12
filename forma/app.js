@@ -122,6 +122,8 @@ const areaText = value => {
 };
 const inputLengthAttrs = (min, max, step) => `min="${inputLengthLimit(min, unitSystem, "min")}" max="${inputLengthLimit(max, unitSystem, "max")}" step="${unitSystem === "imperial" ? "any" : step}"`;
 const nudgeText = value => `${unitSystem === "imperial" ? "about " : ""}${formatLength(value, unitSystem)}`;
+const boundaryNudge = () => unitSystem === "imperial" ? toMeters(3 / 12, "imperial") : .1;
+const boundaryNudgeText = (multiple = 1) => unitSystem === "imperial" ? `${3 * multiple} in` : formatLength(.1 * multiple);
 function setUnitSystem(nextUnits) {
   if (!UNIT_SYSTEMS.includes(nextUnits) || nextUnits === unitSystem) return;
   unitSystem = nextUnits;
@@ -338,7 +340,7 @@ function updateCameraControls() {
   $("#camera-yaw-value").textContent = `${Math.round(camera.yaw)}°`;
   $("#camera-pitch-value").textContent = `${Math.round(camera.pitch)}°`;
   const angle = (project.property.northAngle ?? 0) * Math.PI / 180;
-  const north = view === "3d" ? createCamera(camera).project(Math.sin(angle), -Math.cos(angle)) : { x: Math.sin(angle), y: -Math.cos(angle) };
+  const north = view === "3d" ? createCamera({ ...camera, yaw: camera.yaw + (scope === "property" ? project.property.planRotation ?? 0 : 0) }).project(Math.sin(angle), -Math.cos(angle)) : { x: Math.sin(angle), y: -Math.cos(angle) };
   const rotation = Math.atan2(north.x, -north.y) * 180 / Math.PI + (view === "2d" && scope === "property" ? project.property.planRotation ?? 0 : 0);
   $(".north-marker svg").style.transform = `rotate(${rotation}deg)`;
 }
@@ -415,7 +417,7 @@ function renderPlan() {
     const isSelected = multiSelect ? multiSelection.includes(item.id) : item.id === selected;
     markup += `<g class="room-shape ${isSelected ? "selected" : ""}" data-room="${escape(item.id)}" transform="translate(${x} ${y})" tabindex="0" role="button" aria-pressed="${isSelected}" aria-label="${escape(item.name)}, ${areaText(roomArea(item))}"><title>${escape(item.name)} · ${lengthText(item.width)} × ${lengthText(item.depth)}</title><defs><clipPath id="room-clip-${roomIndex}"><polygon points="${points}"/></clipPath></defs><polygon class="room-outline" points="${points}" fill="${spec.color}" stroke="#58644b" stroke-width="4"/><polygon points="${points}" fill="${item.material === "concrete" ? "#b9bdb42a" : `url(#${item.material})`}" pointer-events="none"/>`;
     if ($("#layer-furniture").checked) markup += `<g clip-path="url(#room-clip-${roomIndex})">${furniture(item.type, w, h)}</g>`;
-    if ($("#layer-labels").checked) markup += `<g class="room-label"><text x="${cx * scale}" y="${cy * scale}" text-anchor="middle" class="room-name" style="font-size:${labelSize}px;letter-spacing:${w < 90 ? .6 : 1.3}px">${escape(item.name.toUpperCase())}</text><text x="${cx * scale}" y="${cy * scale + 15}" text-anchor="middle" class="room-area" style="font-size:${w < 75 ? 7 : 9}px">${areaText(roomArea(item))}${w > 110 ? ` <tspan fill="#abb39b">/</tspan> ${lengthText(item.width)} × ${lengthText(item.depth)}` : ""}</text></g>`;
+    if ($("#layer-labels").checked) markup += `<g class="room-label"><text x="${cx * scale}" y="${cy * scale}" text-anchor="middle" class="room-name" style="font-size:${labelSize}px;letter-spacing:${w < 90 ? .6 : 1.3}px">${escape(item.name.toUpperCase())}</text><text x="${cx * scale}" y="${cy * scale + 15}" text-anchor="middle" class="room-area" style="font-size:${w < 75 ? 7 : 9}px">${areaText(roomArea(item))}${w > 110 || isSelected ? ` <tspan fill="#abb39b">/</tspan> ${lengthText(item.width)} × ${lengthText(item.depth)}` : ""}</text></g>`;
     if (!item.outline && !isOutdoor(item) && !(project.features || []).some(f => f.roomId === item.id)) {
       const windowWidth = Math.min(w * .4, 90);
       markup += `<path d="M${w * .25} 0h${windowWidth}" stroke="#f1f3e8" stroke-width="5"/><path d="M${w * .25} -1.6h${windowWidth}m${-windowWidth} 3.2h${windowWidth}" stroke="#91a28a" stroke-width=".7"/>`;
@@ -431,10 +433,10 @@ function renderPlan() {
       outline.forEach(([px, py], index) => {
         const [nx, ny] = outline[(index + 1) % outline.length];
         boundaryHandles += `<line data-wall="${index}" x1="${px * scale}" y1="${py * scale}" x2="${nx * scale}" y2="${ny * scale}" stroke="transparent" stroke-width="12" style="cursor:move;pointer-events:stroke"/>`;
-        boundaryHandles += `<rect data-wall="${index}" x="${(px + nx) * scale / 2 - 4}" y="${(py + ny) * scale / 2 - 4}" width="8" height="8" fill="#f4f3e8" stroke="#38885c" stroke-width="2" tabindex="0" role="button" aria-label="Move wall ${index + 1}" style="cursor:move"><title>Drag to shift wall; arrow keys adjust by ${nudgeText(.1)}, Shift by ${nudgeText(.5)}</title></rect>`;
+        boundaryHandles += `<rect data-wall="${index}" x="${(px + nx) * scale / 2 - 4}" y="${(py + ny) * scale / 2 - 4}" width="8" height="8" fill="#f4f3e8" stroke="#38885c" stroke-width="2" tabindex="0" role="button" aria-label="Move wall ${index + 1}" style="cursor:move"><title>Drag to shift wall; arrow keys adjust by ${boundaryNudgeText()}, Shift by ${boundaryNudgeText(5)}</title></rect>`;
       });
       outline.forEach(([px, py], index) => {
-        boundaryHandles += `<circle data-corner="${index}" cx="${px * scale}" cy="${py * scale}" r="5" fill="${selectedCorner === index ? "#e4a95c" : "#f4f3e8"}" stroke="#38885c" stroke-width="2" tabindex="0" role="button" aria-label="Move corner ${index + 1}" style="cursor:move"><title>Drag to reshape; arrow keys adjust by ${nudgeText(.1)}, Shift by ${nudgeText(.5)}</title></circle>`;
+        boundaryHandles += `<circle data-corner="${index}" cx="${px * scale}" cy="${py * scale}" r="5" fill="${selectedCorner === index ? "#e4a95c" : "#f4f3e8"}" stroke="#38885c" stroke-width="2" tabindex="0" role="button" aria-label="Move corner ${index + 1}" style="cursor:move"><title>Drag to reshape; arrow keys adjust by ${boundaryNudgeText()}, Shift by ${boundaryNudgeText(5)}</title></circle>`;
       });
       boundaryHandles += "</g>";
     }
@@ -500,7 +502,7 @@ function renderInspector() {
       <div class="area-readout"><span>Total space area</span><strong>${areaText(roomArea(item))}</strong></div>
       <button class="button primary room-update-button" type="submit">Update space</button>
     </form>
-    ${roomBoundaryControlsMarkup({ roomHasFeatures, cornerCount: corners.length, selectedCorner, keepRightAngles, shiftSharedBoundaries, icon, nudge: nudgeText(.1), largeNudge: nudgeText(.5) })}
+    ${roomBoundaryControlsMarkup({ roomHasFeatures, cornerCount: corners.length, selectedCorner, keepRightAngles, shiftSharedBoundaries, icon, nudge: boundaryNudgeText(), largeNudge: boundaryNudgeText(5) })}
     <div class="room-actions"><button id="duplicate-room">${icon("copy")}Duplicate</button><button class="danger" id="delete-room" aria-label="Delete space">${icon("trash")}</button></div>`;
   $("#deselect-room").onclick = () => { selected = null; selectedCorner = null; render(); };
   $("#keep-right-angles").onchange = event => { keepRightAngles = event.target.checked; };
@@ -655,7 +657,7 @@ function propertyDialog() {
   const fence = fenceSettings(project);
   const field = (name, label, value, min, max) => `<div class="property-field"><label for="property-${name}">${label} (${lengthUnit(unitSystem)})</label><input id="property-${name}" name="${name}" type="number" value="${inputLength(value, unitSystem)}" ${inputLengthAttrs(min, max, "any")} required></div>`;
   showDialog("A place in the world.", `<form id="property-form" class="dialog-form"><p class="dialog-description">Define a rectangular lot and place the whole house on it. All floors share the same house origin.</p><div class="field-row">${field("width", "Lot width", p.width, 8, 200)}${field("depth", "Lot depth", p.depth, 8, 200)}</div><div class="field-row">${field("houseX", "House origin X", p.houseX, -200, 200)}${field("houseY", "House origin Y", p.houseY, -200, 200)}</div><p class="dialog-note property-origin-note">X is measured from the left boundary; Y from the rear boundary. Room positions are relative to this origin. The street is along the front (bottom) boundary.</p><div class="property-field"><label for="property-roadName">Street name</label><input id="property-roadName" name="roadName" value="${escape(p.roadName)}" maxlength="60" required></div><div class="property-checks"><label class="property-checkbox"><input type="checkbox" name="landscaping" ${p.landscaping ? "checked" : ""}>Show conceptual landscaping</label><label class="property-checkbox"><input type="checkbox" name="driveway" ${p.driveway ? "checked" : ""}>Show driveway to street</label></div><p class="dialog-note">House placement outside the lot is allowed for exploration, but will display a warning. Setbacks, zoning, and legal boundaries are not checked.</p><div class="dialog-actions"><button class="button primary" type="submit">Apply property settings</button></div></form>`, "LOT & HOUSE PLACEMENT");
-  $("#property-form .property-checks").insertAdjacentHTML("beforebegin", `<div class="field-row">${field("streetWidth", "Street width", p.streetWidth ?? 4.5, .5, 50)}<div class="property-field"><label for="property-northAngle">North direction (°)</label><input id="property-northAngle" name="northAngle" type="number" min="0" max="359.999" step="any" value="${p.northAngle ?? 0}" required></div></div><div class="property-field"><label for="property-planRotation">Rotate property plan (°)</label><input id="property-planRotation" name="planRotation" type="number" min="0" max="359.999" step="any" value="${p.planRotation ?? 0}" required></div><p class="dialog-note">North is measured clockwise from the top of the unrotated plan. Rotating the property changes the 2D view only; positions remain relative to the lot. Wall and gate side names refer to the unrotated plan.</p>`);
+  $("#property-form .property-checks").insertAdjacentHTML("beforebegin", `<div class="field-row">${field("streetWidth", "Street width", p.streetWidth ?? 4.5, .5, 50)}<div class="property-field"><label for="property-northAngle">North direction (°)</label><input id="property-northAngle" name="northAngle" type="number" min="0" max="359.999" step="any" value="${p.northAngle ?? 0}" required></div></div><div class="property-field"><label for="property-planRotation">Property orientation (°)</label><input id="property-planRotation" name="planRotation" type="number" min="0" max="359.999" step="any" value="${p.planRotation ?? 0}" required></div><p class="dialog-note">North is measured clockwise from the top of the unrotated plan. Property orientation rotates the complete site view in 2D and 3D without changing coordinates; floor plans remain unrotated. Wall and gate side names refer to the unrotated plan.</p>`);
   $("#property-form .property-checks").insertAdjacentHTML("afterbegin", `<label class="property-checkbox"><input type="checkbox" name="streetVisible" ${p.streetVisible !== false ? "checked" : ""}>Show front street</label>`);
   $("#property-form .property-checks").insertAdjacentHTML("beforebegin", `<fieldset class="fence-settings"><legend>BOUNDARY FENCING</legend><label class="property-checkbox"><input type="checkbox" name="fence-enabled" id="fence-enabled" ${fence.enabled ? "checked" : ""}>Show perimeter fence (with gate openings)</label><div class="field-row"><div class="property-field"><label for="fence-height">Fence height (${lengthUnit(unitSystem)})</label><input id="fence-height" name="fence-height" type="number" ${inputLengthAttrs(.5, 4, "any")} value="${inputLength(fence.height, unitSystem)}" required></div><div class="property-field"><label for="fence-style">Style</label><select id="fence-style" name="fence-style">${["slatted", "solid"].map(s => `<option ${fence.style === s ? "selected" : ""}>${s}</option>`).join("")}</select></div></div><div class="property-field"><label for="fence-material">Material</label><select id="fence-material" name="fence-material">${Object.keys(FEATURE_MATERIALS).map(s => `<option ${fence.material === s ? "selected" : ""}>${s}</option>`).join("")}</select></div><p class="dialog-note">Gates cut openings in the fence along their selected boundary. Fence dimensions are conceptual, not certified security or structural specifications.</p></fieldset>`);
   $("#property-form").onsubmit = event => {
@@ -1134,8 +1136,9 @@ $("#plan").addEventListener("pointermove", event => {
   } else if (drag.mode === "corner" || drag.mode === "wall") {
     const before = JSON.parse(drag.before);
     const originalFloor = findFloor(before, activeFloor).floor;
-    const dx = Math.round((point.x - drag.start.x) / (zoom * drag.scale) * 10) / 10;
-    const dy = Math.round((point.y - drag.start.y) / (zoom * drag.scale) * 10) / 10;
+    const step = boundaryNudge();
+    const dx = Math.round((point.x - drag.start.x) / (zoom * drag.scale) / step) * step;
+    const dy = Math.round((point.y - drag.start.y) / (zoom * drag.scale) / step) * step;
     try {
       originalFloor.rooms = shiftSpaceBoundary(originalFloor.rooms, drag.id, drag.mode, drag.index, dx, dy, shiftSharedBoundaries, keepRightAngles);
       validateProject(before);
@@ -1257,7 +1260,7 @@ $("#plan").addEventListener("keydown", event => {
     event.preventDefault();
     const mode = handle.dataset.corner !== undefined ? "corner" : "wall";
     const index = Number(handle.dataset[mode]);
-    const distance = event.shiftKey ? .5 : .1;
+    const distance = boundaryNudge() * (event.shiftKey ? 5 : 1);
     const [dx, dy] = arrows[event.key].map(value => value * distance);
     change(() => { floor().rooms = shiftSpaceBoundary(floor().rooms, selected, mode, index, dx, dy, shiftSharedBoundaries, keepRightAngles); });
     $(`#plan [data-${mode}="${index}"][tabindex]`)?.focus();

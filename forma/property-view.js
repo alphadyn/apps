@@ -13,8 +13,8 @@ const number = value => Number(value.toFixed(2));
 
 export function renderPropertyView(project, { view = "2d", zoom = 1, pan = { x: 0, y: 0 }, dimensions = true, labels = true, roof = true, viewportWidth = 900, camera: angles = DEFAULT_CAMERA, units = "metric", idPrefix = "", editable = false, selectedSite = null, selectedSites = null, selectedOpening = null, framing = null, focusBuilding = null } = {}) {
   const iso = view === "3d";
-  const camera = createCamera(angles), projectPoint = camera.project;
   const p = project.property;
+  const camera = createCamera({ ...angles, yaw: angles.yaw + (view === "3d" ? p.planRotation ?? 0 : 0) }), projectPoint = camera.project;
   const structures = p.layout?.structures || [];
   const routes = p.layout?.routes || [];
   const allRooms = project.floors.flatMap(f => f.rooms);
